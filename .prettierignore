@@ -1,0 +1,13 @@
+node_modules/
+.local/
+dist/
+build/
+coverage/
+web/models/
+web/vendor/
+seed/
+package-lock.json
+*.tflite
+*.wasm
+*.min.js
+*.min.css
