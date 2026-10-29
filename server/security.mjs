@@ -1,0 +1,124 @@
+import { randomBytes, scryptSync, timingSafeEqual, createHash, createHmac } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { local, id, now } from './db.mjs';
+export class HttpError extends Error {
+    constructor(status, code, message) {
+        super(message);
+        Object.assign(this, { status, code });
+    }
+}
+export const fail = (s, c, m) => {
+    throw new HttpError(s, c, m);
+};
+export const hash = (v) => createHash('sha256').update(v).digest('hex');
+export function passwordHash(p) {
+    const s = randomBytes(16).toString('hex');
+    return s + ':' + scryptSync(p, s, 64).toString('hex');
+}
+export function passwordOK(p, h) {
+    try {
+        const [s, v] = h.split(':');
+        return timingSafeEqual(Buffer.from(v, 'hex'), scryptSync(p, s, 64));
+    } catch {
+        return false;
+    }
+}
+const prod = process.env.NODE_ENV === 'production';
+let secret = process.env.JWT_SECRET;
+if (prod && (!secret || secret.length < 32)) throw Error('JWT_SECRET >= 32 required');
+if (!secret) {
+    const path = resolve(local, 'secret');
+    try {
+        secret = readFileSync(path, 'utf8');
+    } catch {
+        secret = randomBytes(48).toString('hex');
+        writeFileSync(path, secret, { mode: 0o600 });
+    }
+}
+const enc = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
+const sign = (v) => createHmac('sha256', secret).update(v).digest('base64url');
+export function jwt(u, sid) {
+    const data =
+        enc({ alg: 'HS256', typ: 'JWT' }) +
+        '.' +
+        enc({ sub: u.id, sid, exp: Math.floor(Date.now() / 1000) + 900 });
+    return data + '.' + sign(data);
+}
+export function decode(t) {
+    try {
+        const [a, b, c, ...extra] = t.split('.');
+        if (extra.length || !timingSafeEqual(Buffer.from(sign(a + '.' + b)), Buffer.from(c)))
+            return null;
+        const p = JSON.parse(Buffer.from(b, 'base64url'));
+        return p.exp > Date.now() / 1000 ? p : null;
+    } catch {
+        return null;
+    }
+}
+export const publicUser = (u) => ({
+    id: u.id,
+    email: u.email,
+    displayName: u.display_name,
+    role: u.role,
+    status: u.status,
+});
+export const cookie = (t) =>
+    `fb_refresh=${t}; Path=/api/v1/auth; HttpOnly; SameSite=Lax; ${prod ? 'Secure; ' : ''}Max-Age=${t ? 604800 : 0}`;
+export const refreshCookie = (req) =>
+    (req.headers.cookie || '')
+        .split(';')
+        .map((x) => x.trim())
+        .find((x) => x.startsWith('fb_refresh='))
+        ?.slice(11) || '';
+export async function session(d, u, family = id()) {
+    const token = randomBytes(32).toString('hex'),
+        sid = id();
+    await d.run(
+        'INSERT INTO sessions(id,user_id,family_id,token_hash,expires_at) VALUES(?,?,?,?,?)',
+        sid,
+        u.id,
+        family,
+        hash(token),
+        new Date(Date.now() + 604800000).toISOString()
+    );
+    return { sid, token, data: { user: publicUser(u), accessToken: jwt(u, sid) } };
+}
+export async function authenticate(d, req) {
+    const p = decode((req.headers.authorization || '').replace(/^Bearer /, ''));
+    if (!p) return null;
+    return await d.get(
+        "SELECT u.*,s.id AS sid,s.family_id FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.id=? AND s.id=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='ACTIVE'",
+        p.sub,
+        p.sid,
+        now()
+    );
+}
+export function text(v, min, max, name) {
+    if (typeof v !== 'string' || v.trim().length < min || v.trim().length > max)
+        fail(422, 'INVALID_FIELD', `${name}: cần ${min}–${max} ký tự.`);
+    return v.trim();
+}
+export function uuid(v) {
+    if (
+        typeof v !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
+    )
+        fail(422, 'INVALID_ID', 'Mã định danh không hợp lệ.');
+    return v;
+}
+export function choice(v, values) {
+    if (!values.includes(v)) fail(422, 'INVALID_FIELD', 'Giá trị lựa chọn không hợp lệ.');
+    return v;
+}
+const limits = new Map();
+export function rate(key, count, ms) {
+    let a = limits.get(key);
+    const t = Date.now();
+    if (!a || a.end < t) {
+        a = { end: t + ms, n: 0 };
+        limits.set(key, a);
+    }
+    if (++a.n > count) fail(429, 'RATE_LIMIT', 'Bạn thao tác quá nhiều. Vui lòng thử lại sau.');
+    if (limits.size > 10000) for (const [k, v] of limits) if (v.end < t) limits.delete(k);
+}

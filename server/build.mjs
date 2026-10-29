@@ -1,0 +1,32 @@
+import { cp, mkdir, rm, access, writeFile, stat, readdir } from 'node:fs/promises';
+const file = 'web/models/mobilenet_v3_small.tflite';
+try {
+    await access(file);
+} catch {
+    if (process.env.FETCH_MODEL === '1') {
+        const r = await fetch(
+            'https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite'
+        );
+        if (!r.ok) throw Error('Model download failed: ' + r.status);
+        const b = Buffer.from(await r.arrayBuffer());
+        if (b.length > 30000000 || b.toString('ascii', 4, 8) !== 'TFL3')
+            throw Error('Invalid TFLite');
+        await writeFile(file, b);
+    } else console.log('Model not present: AI will be unavailable.');
+}
+await rm('dist', { recursive: true, force: true });
+await mkdir('dist', { recursive: true });
+await cp('web', 'dist', { recursive: true });
+try {
+    await access('node_modules/@mediapipe/tasks-vision/vision_bundle.mjs');
+    const wasm = 'node_modules/@mediapipe/tasks-vision/wasm';
+    const names = await readdir(wasm);
+    for (const n of names)
+        if ((await stat(wasm + '/' + n)).size > 25 * 1024 * 1024)
+            throw Error('WASM exceeds Cloudflare file limit');
+    await cp(wasm, 'dist/wasm', { recursive: true });
+    await cp('node_modules/@mediapipe/tasks-vision/vision_bundle.mjs', 'dist/vision_bundle.mjs');
+} catch (e) {
+    console.log('Runtime uses pinned CDN fallback: ' + e.message);
+}
+console.log('dist ready');
