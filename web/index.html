@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta name="theme-color" content="#154d48" />
+        <title>FindBack — Tìm lại đồ thất lạc</title>
+        <link rel="stylesheet" href="/style.css" />
+    </head>
+    <body>
+        <header id="header"></header>
+        <main id="app" tabindex="-1"><div class="loading">Đang kết nối FindBack…</div></main>
+        <footer>
+            <div class="shell foot">
+                <strong>FindBack</strong
+                ><span>Đồ thất lạc · Kết nối cộng đồng · Bàn giao an toàn</span
+                ><span>Dự án học tập, không phải cổng thông tin chính thức của trường.</span>
+            </div>
+        </footer>
+        <div id="toast" role="status" aria-live="polite"></div>
+        <dialog id="dialog">
+            <form id="dialog-form">
+                <h2 id="dialog-title"></h2>
+                <p id="dialog-note"></p>
+                <label id="dialog-field"
+                    >Lý do<textarea
+                        name="reason"
+                        minlength="10"
+                        maxlength="1000"
+                        required
+                    ></textarea>
+                </label>
+                <div class="actions">
+                    <button type="button" class="secondary" id="dialog-cancel">Hủy</button
+                    ><button class="primary" id="dialog-ok">Xác nhận</button>
+                </div>
+            </form>
+        </dialog>
+        <script type="module" src="/app.js"></script>
+    </body>
+</html>

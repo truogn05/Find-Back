@@ -1,0 +1,321 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+let proc, dir;
+const origin = 'http://localhost:3199';
+const clients = {};
+const env = {
+    ...process.env,
+    DATA_DIR: '',
+    PORT: '3199',
+    FRONTEND_ORIGIN: origin,
+    NODE_ENV: 'test',
+    DATABASE_URL: '',
+    STORAGE_DRIVER: 'local',
+    PROXY_SECRET: '',
+    IMAGE_MAGICK: process.env.IMAGE_MAGICK || '',
+};
+async function req(path, method = 'GET', b, client = '', expected = 200, headers = {}) {
+    const c = clients[client] || {};
+    const r = await fetch(origin + '/api/v1' + path, {
+        method,
+        headers: {
+            Origin: origin,
+            ...(c.token ? { Authorization: 'Bearer ' + c.token } : {}),
+            ...(c.cookie ? { Cookie: c.cookie } : {}),
+            ...(b !== undefined && !(b instanceof FormData)
+                ? { 'Content-Type': 'application/json' }
+                : {}),
+            ...headers,
+        },
+        body: b === undefined || b instanceof FormData ? b : JSON.stringify(b),
+    });
+    const ct = r.headers.get('content-type') || '';
+    const out = ct.includes('json') ? await r.json() : await r.arrayBuffer();
+    assert.equal(r.status, expected, `${method} ${path}: ${JSON.stringify(out).slice(0, 500)}`);
+    if (r.headers.get('set-cookie')) {
+        clients[client] ??= {};
+        clients[client].cookie = r.headers.get('set-cookie').split(';')[0];
+    }
+    if (out?.data?.accessToken) {
+        clients[client] ??= {};
+        clients[client].token = out.data.accessToken;
+        clients[client].user = out.data.user;
+    }
+    return out.data ?? out;
+}
+const login = (key, email = key + '@findback.test') =>
+    req('/auth/login', 'POST', { email, password: 'FindBack123!' }, key);
+let lost, found, claim, other, cat, area;
+const embedding = Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0));
+const feat = { modelVersion: 'mobilenet-v3-small-f32-v1', embedding };
+before(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fb-test-'));
+    env.DATA_DIR = dir;
+    execFileSync(process.execPath, ['server/seed.mjs'], { env, stdio: 'ignore' });
+    proc = spawn(process.execPath, ['server/index.mjs'], {
+        env,
+        stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    for (let i = 0; i < 80; i++) {
+        try {
+            if ((await fetch(origin + '/api/v1/health')).ok) return;
+        } catch {}
+        await new Promise((r) => setTimeout(r, 100));
+    }
+    throw Error('server failed');
+});
+after(async () => {
+    if (proc) {
+        proc.kill();
+        await new Promise((r) => proc.once('exit', r));
+    }
+    await rm(dir, { recursive: true, force: true });
+});
+test('T01 account, private fields, refresh rotation and logout', async () => {
+    await req(
+        '/auth/register',
+        'POST',
+        { displayName: 'Người thử', email: 'test@findback.test', password: 'FindBack123!' },
+        'test',
+        201
+    );
+    await req(
+        '/auth/register',
+        'POST',
+        { displayName: 'Người thử', email: 'TEST@findback.test', password: 'FindBack123!' },
+        'test',
+        409
+    );
+    await login('test');
+    assert.equal(clients.test.user.role, 'USER');
+    const old = { ...clients.test };
+    await req('/auth/refresh', 'POST', {}, 'test');
+    clients.old = old;
+    await req('/me', 'GET', undefined, 'old', 401);
+    await req('/auth/logout', 'POST', {}, 'test', 204);
+    await req('/me', 'GET', undefined, 'test', 401);
+    await req(
+        '/auth/register',
+        'POST',
+        { displayName: 'Người thử', email: 'other@findback.test', password: 'FindBack123!' },
+        'x',
+        403,
+        { Origin: 'https://evil.example' }
+    );
+    await login('an');
+    await login('binh');
+    await login('chi');
+    await login('admin');
+    await req('/admin/users', 'GET', undefined, 'an', 403);
+});
+test('T02/T03 pending visibility, filter, edits, uploads and moderation', async () => {
+    const posts = await req('/posts');
+    assert.equal(posts.length, 4);
+    lost = posts.find((x) => x.type === 'LOST' && x.title.includes('Tai nghe'));
+    found = posts.find((x) => x.type === 'FOUND' && x.title.includes('tai nghe'));
+    const pending = (await req('/admin/posts?status=PENDING', 'GET', undefined, 'admin'))[0];
+    await req('/posts/' + pending.id, 'GET', undefined, '', 404);
+    await req(
+        '/posts/' + pending.id + '/images/' + pending.images[0].id,
+        'GET',
+        undefined,
+        '',
+        404
+    );
+    cat = lost.categoryId;
+    area = lost.areaId;
+    const base = {
+        type: 'LOST',
+        title: 'Tin mới kiểm thử',
+        description: 'Mô tả đầy đủ cho kiểm thử.',
+        categoryId: cat,
+        areaId: area,
+        eventAt: new Date().toISOString(),
+        imageFeatures: [],
+    };
+    let p = await req('/posts', 'POST', base, 'an', 201);
+    assert.equal(p.status, 'PENDING');
+    await req('/posts/' + p.id, 'PATCH', { ...base, version: p.version }, 'chi', 404);
+    await req(
+        '/posts/' + p.id,
+        'PATCH',
+        { ...base, title: 'Tin đã chỉnh sửa', version: p.version, keepImageIds: [] },
+        'an'
+    );
+    await req(
+        '/admin/posts/' + p.id + '/moderate',
+        'POST',
+        { action: 'APPROVE', version: 2 },
+        'admin'
+    );
+    assert.equal((await req('/posts/' + p.id)).status, 'OPEN');
+    await req('/posts', 'POST', { ...base, type: 'FOUND' }, 'binh', 422);
+    const form = new FormData();
+    form.append(
+        'payload',
+        JSON.stringify({ ...base, type: 'FOUND', title: 'Ảnh mẫu kiểm thử', imageFeatures: [feat] })
+    );
+    form.append(
+        'images',
+        new Blob([await readFile('seed/book.jpg')], { type: 'image/jpeg' }),
+        'book.jpg'
+    );
+    p = await req('/posts', 'POST', form, 'binh', 201);
+    assert.equal(p.images[0].hasEmbedding, true);
+    await req('/posts/' + p.id + '/images/' + p.images[0].id, 'GET', undefined, '', 404);
+    await req(
+        '/admin/posts/' + p.id + '/moderate',
+        'POST',
+        { action: 'APPROVE', version: p.version },
+        'admin'
+    );
+    assert.ok((await req('/posts/' + p.id + '/images/' + p.images[0].id)).byteLength > 100);
+    const bad = new FormData();
+    bad.append(
+        'payload',
+        JSON.stringify({ ...base, type: 'FOUND', imageFeatures: [{ embedding: null }] })
+    );
+    bad.append('images', new Blob(['not image'], { type: 'image/jpeg' }), 'fake.jpg');
+    await req('/posts', 'POST', bad, 'binh', 415);
+});
+test('T04/T05 synthetic vectors, ranking and image query (not real model)', async () => {
+    await req(
+        `/posts/${lost.id}/images/${lost.images[0].id}/embedding`,
+        'PUT',
+        { ...feat, embedding: [1] },
+        'an',
+        422
+    );
+    await req(`/posts/${lost.id}/images/${lost.images[0].id}/embedding`, 'PUT', feat, 'an');
+    await req(`/posts/${found.id}/images/${found.images[0].id}/embedding`, 'PUT', feat, 'binh');
+    const r = await req(`/posts/${lost.id}/matches`, 'GET', undefined, 'an');
+    assert.equal(r.ai[0].post.id, found.id);
+    assert.ok(r.ai[0].score > 0.9);
+    assert.ok(r.metadata.length >= 1);
+    const im = await req('/search/image', 'POST', { ...feat, type: 'FOUND' }, 'an');
+    assert.ok(im.some((x) => x.post.id === found.id && x.score === 1));
+});
+test('T06/T07/T08 concurrent accept, private chat, independent confirmation and replay', async () => {
+    claim = await req(
+        '/claims',
+        'POST',
+        {
+            foundPostId: found.id,
+            lostPostId: lost.id,
+            evidence: 'Vết xước riêng của người sở hữu.',
+        },
+        'an',
+        201
+    );
+    other = await req(
+        '/claims',
+        'POST',
+        { foundPostId: found.id, evidence: 'Một dấu hiệu khác chưa xác minh.' },
+        'chi',
+        201
+    );
+    await req('/claims/' + claim.id, 'GET', undefined, 'chi', 404);
+    await req('/claims/' + claim.id + '/messages', 'GET', undefined, 'admin', 404);
+    const msg = { body: 'Bàn giao tại thư viện.', clientMsgId: randomUUID() };
+    const a = await req('/claims/' + claim.id + '/messages', 'POST', msg, 'an');
+    const b = await req('/claims/' + claim.id + '/messages', 'POST', msg, 'an');
+    assert.equal(a.id, b.id);
+    const send = (c) =>
+        fetch(origin + '/api/v1/claims/' + c.id + '/accept', {
+            method: 'POST',
+            headers: {
+                Origin: origin,
+                Authorization: 'Bearer ' + clients.binh.token,
+                'Content-Type': 'application/json',
+            },
+            body: '{}',
+        });
+    const [x, y] = await Promise.all([send(claim), send(other)]);
+    assert.deepEqual([x.status, y.status].sort(), [200, 409]);
+    if (x.status !== 200) {
+        [claim, other] = [other, claim];
+    }
+    const claimant = claim.claimantId === clients.an.user.id ? 'an' : 'chi';
+    assert.equal(
+        (
+            await req(
+                '/claims/' + other.id,
+                'GET',
+                undefined,
+                other.claimantId === clients.an.user.id ? 'an' : 'chi'
+            )
+        ).status,
+        'CANCELLED'
+    );
+    let c = await req('/claims/' + claim.id + '/confirm', 'POST', {}, claimant);
+    assert.equal(c.status, 'ACCEPTED');
+    assert.equal((await req('/posts/' + found.id)).status, 'RESERVED');
+    c = await req('/claims/' + claim.id + '/confirm', 'POST', {}, 'binh');
+    assert.equal(c.status, 'COMPLETED');
+    await req('/claims/' + claim.id + '/confirm', 'POST', {}, 'binh');
+    assert.equal((await req('/posts/' + found.id, 'GET', undefined, 'binh')).status, 'RESOLVED');
+    await req('/posts/' + found.id, 'GET', undefined, '', 404);
+});
+test('T09/T10/T17 report, dispute, audit, lock', async () => {
+    const p = (await req('/posts?type=FOUND')).find((x) => x.authorId === clients.chi.user.id);
+    const c = await req(
+        '/claims',
+        'POST',
+        { foundPostId: p.id, evidence: 'Tôi có dấu hiệu nhận biết riêng.' },
+        'an',
+        201
+    );
+    await req('/claims/' + c.id + '/accept', 'POST', {}, 'chi');
+    await req('/claims/' + c.id + '/cancel-intent', 'POST', { agree: true }, 'an');
+    await req('/claims/' + c.id + '/confirm', 'POST', {}, 'chi', 409);
+    await req('/claims/' + c.id + '/cancel-intent', 'POST', { agree: false }, 'an');
+    await req(
+        '/claims/' + c.id + '/dispute',
+        'POST',
+        { reason: 'Hai bên chưa thống nhất việc bàn giao.' },
+        'an'
+    );
+    const d = (await req('/admin/disputes', 'GET', undefined, 'admin')).find(
+        (x) => x.claim_id === c.id
+    );
+    await req('/admin/disputes/' + d.id, 'GET', undefined, 'admin');
+    await req(
+        '/admin/disputes/' + d.id + '/resolve',
+        'POST',
+        { action: 'CANCEL', reason: 'Hủy theo kết quả xem xét vụ việc.' },
+        'admin'
+    );
+    assert.equal((await req('/posts/' + p.id)).status, 'OPEN');
+    const rp = await req(
+        '/reports',
+        'POST',
+        { postId: p.id, reason: 'Nội dung cần được xem xét thêm.' },
+        'an',
+        201
+    );
+    await req('/admin/reports/' + rp.id, 'GET', undefined, 'admin');
+    await req(
+        '/admin/reports/' + rp.id + '/resolve',
+        'POST',
+        { action: 'DISMISS', reason: 'Không phát hiện nội dung vi phạm.' },
+        'admin'
+    );
+    const n = await req('/notifications', 'GET', undefined, 'an');
+    assert.ok(n.length);
+    await req('/notifications/' + n[0].id + '/read', 'PATCH', { read: true }, 'chi', 404);
+    await req('/notifications/read-all', 'POST', {}, 'an');
+    assert.ok((await req('/notifications', 'GET', undefined, 'an')).every((x) => x.read_at));
+    assert.ok((await req('/admin/audit', 'GET', undefined, 'admin')).length);
+    await req(
+        '/admin/users/' + clients.chi.user.id + '/status',
+        'PATCH',
+        { status: 'LOCKED', reason: 'Khóa tài khoản kiểm thử.' },
+        'admin'
+    );
+    await req('/me', 'GET', undefined, 'chi', 401);
+});
