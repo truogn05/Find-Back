@@ -1,0 +1,327 @@
+import { id, now } from '../../db.mjs';
+import { fail, uuid, text, choice, rate } from '../../security.mjs';
+import { save, sanitize, load } from '../../storage.mjs';
+import { requireRow, conflict, other, notice, postFor, limit } from '../common/helpers.mjs';
+async function member(d, cid, uid) {
+    return requireRow(
+        await d.get(
+            'SELECT * FROM conversations WHERE id=? AND (user_a=? OR user_b=?)',
+            uuid(cid),
+            uid,
+            uid
+        )
+    );
+}
+async function blocked(d, a, b) {
+    return !!(await d.get(
+        'SELECT user_id FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)',
+        a,
+        b,
+        b,
+        a
+    ));
+}
+async function view(d, c, uid) {
+    const peer = other(c, uid),
+        person = await d.get('SELECT id,display_name,status FROM users WHERE id=?', peer);
+    const own = await d.get(
+        'SELECT * FROM conversation_members WHERE conversation_id=? AND user_id=?',
+        c.id,
+        uid
+    );
+    const remote = await d.get(
+        'SELECT read_at,delivered_at,typing_until FROM conversation_members WHERE conversation_id=? AND user_id=?',
+        c.id,
+        peer
+    );
+    const last = await d.get(
+        'SELECT * FROM chat_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT 1',
+        c.id
+    );
+    const unread = Number(
+        (
+            await d.get(
+                'SELECT COUNT(*) AS n FROM chat_messages WHERE conversation_id=? AND sender_id<>? AND created_at>?',
+                c.id,
+                uid,
+                own.read_at || ''
+            )
+        ).n
+    );
+    const post = await d.get('SELECT id,title,status FROM posts WHERE id=?', c.post_id);
+    const presence = await d.get('SELECT seen_at FROM presence WHERE user_id=?', peer);
+    return {
+        id: c.id,
+        status: c.status,
+        requestedBy: c.requested_by,
+        peer: person,
+        post,
+        own,
+        remote,
+        unread,
+        last: last
+            ? {
+                  ...last,
+                  body: last.removed_at ? 'Tin nhắn đã thu hồi' : last.body,
+                  storage_key: undefined,
+              }
+            : null,
+        online: !!presence && Date.now() - Date.parse(presence.seen_at) < 35000,
+        blocked: await blocked(d, uid, peer),
+    };
+}
+export function registerMessenger(route) {
+    route('POST', '/messenger/conversations', 'user', async ({ d, u, b }) => {
+        rate('conversation:' + u.id, 20, 3600000);
+        const p = await postFor(d, b.postId, u.id);
+        if (p.author_id === u.id || !['OPEN', 'RESERVED'].includes(p.status)) conflict();
+        if (await blocked(d, u.id, p.author_id)) conflict('Không thể mở cuộc trò chuyện.');
+        const [a, z] = [u.id, p.author_id].sort();
+        let c = await d.get(
+            'SELECT * FROM conversations WHERE user_a=? AND user_b=? AND post_id=?',
+            a,
+            z,
+            p.id
+        );
+        if (!c) {
+            const cid = id();
+            await d.run(
+                'INSERT INTO conversations(id,user_a,user_b,post_id,status,requested_by,created_at) VALUES(?,?,?,?,?,?,?)',
+                cid,
+                a,
+                z,
+                p.id,
+                'REQUESTED',
+                u.id,
+                now()
+            );
+            for (const uid of [a, z])
+                await d.run(
+                    'INSERT INTO conversation_members(conversation_id,user_id) VALUES(?,?)',
+                    cid,
+                    uid
+                );
+            await notice(d, p.author_id, 'conversation:' + cid, 'CHAT_REQUEST', {
+                conversationId: cid,
+            });
+            c = await member(d, cid, u.id);
+        }
+        return view(d, c, u.id);
+    });
+    route('GET', '/messenger/conversations', 'user', async ({ d, u, q }) => {
+        await d.run(
+            'INSERT INTO presence(user_id,seen_at) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET seen_at=excluded.seen_at',
+            u.id,
+            now()
+        );
+        const rows = await d.all(
+            'SELECT * FROM conversations WHERE user_a=? OR user_b=? ORDER BY created_at DESC LIMIT 300',
+            u.id,
+            u.id
+        );
+        const out = [];
+        for (const c of rows) {
+            const x = await view(d, c, u.id);
+            if (q.get('archived') === '1' ? x.own.archived : !x.own.archived) out.push(x);
+        }
+        return out.sort(
+            (a, b) =>
+                b.own.pinned - a.own.pinned ||
+                (b.last?.created_at || '').localeCompare(a.last?.created_at || '')
+        );
+    });
+    route('GET', '/messenger/conversations/:cid', 'user', async ({ d, u, p }) =>
+        view(d, await member(d, p.cid, u.id), u.id)
+    );
+    route('POST', '/messenger/conversations/:cid/decision', 'user', async ({ d, u, b, p }) => {
+        const c = await member(d, p.cid, u.id);
+        if (c.status !== 'REQUESTED' || c.requested_by === u.id) conflict();
+        const status = choice(b.status, ['ACTIVE', 'DECLINED']);
+        if (await blocked(d, u.id, other(c, u.id))) conflict();
+        await d.run('UPDATE conversations SET status=? WHERE id=?', status, c.id);
+        return { status };
+    });
+    route('PATCH', '/messenger/conversations/:cid/settings', 'user', async ({ d, u, b, p }) => {
+        const c = await member(d, p.cid, u.id);
+        for (const k of ['muted', 'archived', 'pinned'])
+            if (typeof b[k] === 'boolean')
+                await d.run(
+                    `UPDATE conversation_members SET ${k}=? WHERE conversation_id=? AND user_id=?`,
+                    +b[k],
+                    c.id,
+                    u.id
+                );
+        return { ok: true };
+    });
+    route('POST', '/messenger/conversations/:cid/typing', 'user', async ({ d, u, p }) => {
+        const c = await member(d, p.cid, u.id);
+        if (c.status !== 'ACTIVE' || (await blocked(d, u.id, other(c, u.id)))) conflict();
+        rate('typing:' + u.id, 60, 60000);
+        await d.run(
+            'UPDATE conversation_members SET typing_until=? WHERE conversation_id=? AND user_id=?',
+            new Date(Date.now() + 5000).toISOString(),
+            c.id,
+            u.id
+        );
+        return { ok: true };
+    });
+    route('POST', '/messenger/conversations/:cid/read', 'user', async ({ d, u, p, b }) => {
+        const c = await member(d, p.cid, u.id);
+        const m = await d.get(
+            'SELECT created_at FROM chat_messages WHERE id=? AND conversation_id=?',
+            uuid(b.messageId),
+            c.id
+        );
+        requireRow(m);
+        await d.run(
+            'UPDATE conversation_members SET read_at=CASE WHEN read_at IS NULL OR read_at<? THEN ? ELSE read_at END WHERE conversation_id=? AND user_id=?',
+            m.created_at,
+            m.created_at,
+            c.id,
+            u.id
+        );
+        return { ok: true };
+    });
+    route('GET', '/messenger/conversations/:cid/messages', 'user', async ({ d, u, p, q }) => {
+        const c = await member(d, p.cid, u.id);
+        const rows = await d.all(
+            'SELECT * FROM chat_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT ?',
+            c.id,
+            limit(q, 200)
+        );
+        if (rows.length)
+            await d.run(
+                'UPDATE conversation_members SET delivered_at=CASE WHEN delivered_at IS NULL OR delivered_at<? THEN ? ELSE delivered_at END WHERE conversation_id=? AND user_id=?',
+                rows[0].created_at,
+                rows[0].created_at,
+                c.id,
+                u.id
+            );
+        return rows
+            .reverse()
+            .map((m) => ({
+                ...m,
+                body: m.removed_at ? 'Tin nhắn đã thu hồi' : m.body,
+                image:
+                    m.storage_key && !m.removed_at
+                        ? `/api/v1/messenger/messages/${m.id}/image`
+                        : null,
+                storage_key: undefined,
+            }));
+    });
+    route(
+        'POST',
+        '/messenger/conversations/:cid/messages',
+        'user',
+        async ({ d, u, p, b, files, newKeys }) => {
+            const c = await member(d, p.cid, u.id);
+            const peer = other(c, u.id),
+                client = uuid(b.clientId);
+            const prev = await d.get(
+                'SELECT id FROM chat_messages WHERE conversation_id=? AND sender_id=? AND client_id=?',
+                c.id,
+                u.id,
+                client
+            );
+            if (prev) return prev;
+            if (c.status !== 'ACTIVE' || (await blocked(d, u.id, peer)))
+                conflict('Cuộc trò chuyện chưa được chấp nhận hoặc đã bị chặn.');
+            rate('chat:' + u.id, 60, 60000);
+            if (files.length > 1) fail(422, 'INVALID_IMAGE', 'Tối đa một ảnh mỗi tin.');
+            const body = text(b.body || '', files.length ? 0 : 1, 2000, 'Tin nhắn');
+            if (b.replyId)
+                requireRow(
+                    await d.get(
+                        'SELECT id FROM chat_messages WHERE id=? AND conversation_id=?',
+                        uuid(b.replyId),
+                        c.id
+                    )
+                );
+            let key = null;
+            if (files.length) {
+                key = await save(await sanitize(files[0]));
+                newKeys.push(key);
+            }
+            const mid = id();
+            await d.run(
+                'INSERT INTO chat_messages(id,conversation_id,sender_id,client_id,body,storage_key,reply_id,created_at) VALUES(?,?,?,?,?,?,?,?)',
+                mid,
+                c.id,
+                u.id,
+                client,
+                body,
+                key,
+                b.replyId || null,
+                now()
+            );
+            const pref = await d.get(
+                'SELECT muted FROM conversation_members WHERE conversation_id=? AND user_id=?',
+                c.id,
+                peer
+            );
+            if (!pref.muted)
+                await notice(d, peer, 'chat:' + mid, 'CHAT_MESSAGE', { conversationId: c.id });
+            return { id: mid };
+        }
+    );
+    route('GET', '/messenger/messages/:mid/image', 'user', async ({ d, u, p }) => {
+        const m = requireRow(await d.get('SELECT * FROM chat_messages WHERE id=?', uuid(p.mid)));
+        await member(d, m.conversation_id, u.id);
+        requireRow(m.storage_key && !m.removed_at);
+        return { __image: await load(m.storage_key) };
+    });
+    route('POST', '/messenger/messages/:mid/recall', 'user', async ({ d, u, p }) => {
+        const m = requireRow(
+            await d.get('SELECT * FROM chat_messages WHERE id=? AND sender_id=?', uuid(p.mid), u.id)
+        );
+        await member(d, m.conversation_id, u.id);
+        if (Date.now() - Date.parse(m.created_at) > 600000) conflict('Chỉ thu hồi trong 10 phút.');
+        await d.run(
+            'UPDATE chat_messages SET removed_at=COALESCE(removed_at,?) WHERE id=?',
+            now(),
+            m.id
+        );
+        return { ok: true };
+    });
+    route('POST', '/messenger/messages/:mid/report', 'user', async ({ d, u, p, b }) => {
+        const m = requireRow(await d.get('SELECT * FROM chat_messages WHERE id=?', uuid(p.mid)));
+        await member(d, m.conversation_id, u.id);
+        if (m.sender_id === u.id) conflict();
+        await d.run(
+            'INSERT INTO chat_reports(id,message_id,reporter_id,reason,created_at) VALUES(?,?,?,?,?) ON CONFLICT(message_id,reporter_id) DO NOTHING',
+            id(),
+            m.id,
+            u.id,
+            text(b.reason, 10, 1000, 'Lý do'),
+            now()
+        );
+        return { ok: true };
+    });
+    route('PUT', '/messenger/blocks/:uid', 'user', async ({ d, u, p, b }) => {
+        const peer = uuid(p.uid);
+        requireRow(await d.get('SELECT id FROM users WHERE id=?', peer));
+        if (peer === u.id) conflict();
+        if (typeof b.blocked !== 'boolean') fail(422, 'INVALID_FIELD', 'Thiếu lựa chọn.');
+        if (b.blocked)
+            await d.run('INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING', u.id, peer);
+        else await d.run('DELETE FROM blocks WHERE user_id=? AND blocked_id=?', u.id, peer);
+        return { ok: true };
+    });
+    route('GET', '/admin/chat-reports', 'admin', async ({ d }) =>
+        d.all(
+            'SELECT r.*,m.body,m.sender_id FROM chat_reports r JOIN chat_messages m ON m.id=r.message_id ORDER BY r.created_at DESC LIMIT 100'
+        )
+    );
+    route('POST', '/admin/chat-reports/:rid/resolve', 'admin', async ({ d, u, p, b }) => {
+        const r = requireRow(await d.get('SELECT * FROM chat_reports WHERE id=?', uuid(p.rid)));
+        if (r.status !== 'OPEN') conflict();
+        await d.run(
+            'UPDATE chat_reports SET status=?,resolution=?,resolved_by=? WHERE id=?',
+            choice(b.status, ['DISMISSED', 'ACTIONED']),
+            text(b.reason, 10, 1000, 'Kết luận'),
+            u.id,
+            r.id
+        );
+        return { ok: true };
+    });
+}

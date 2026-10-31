@@ -1,3 +1,5 @@
+import { startJobs } from './modules/notifications/jobs.mjs';
+import { streamEvents } from './modules/messenger/events.mjs';
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -21,6 +23,7 @@ const types = {
     '.mjs': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.json': 'application/json',
+    '.webmanifest': 'application/manifest+json',
     '.wasm': 'application/wasm',
     '.tflite': 'application/octet-stream',
     '.svg': 'image/svg+xml',
@@ -95,7 +98,7 @@ const server = http.createServer(async (req, res) => {
         newKeys = [];
     res.setHeader('X-Request-Id', requestId);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Frame-Options', 'DENY');
     try {
         const url = new URL(req.url, 'http://local');
@@ -110,6 +113,8 @@ const server = http.createServer(async (req, res) => {
                 fail(403, 'PROXY_REQUIRED', 'Truy cập qua giao diện FindBack.');
             if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== origin)
                 fail(403, 'INVALID_ORIGIN', 'Nguồn yêu cầu không hợp lệ.');
+            if (path === '/messenger/events' && req.method === 'GET')
+                return await streamEvents(req, res);
             const { b, files } = await parse(req);
             const data = await transaction((d) =>
                 dispatch(
@@ -170,7 +175,7 @@ const server = http.createServer(async (req, res) => {
         }
         res.setHeader(
             'Content-Security-Policy',
-            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; frame-src https://accounts.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         );
         res.setHeader('Content-Type', types[extname(p)] || 'application/octet-stream');
         res.end(req.method === 'HEAD' ? undefined : await readFile(p));
@@ -191,6 +196,7 @@ const server = http.createServer(async (req, res) => {
         });
     }
 });
+startJobs();
 server.listen(PORT, () =>
     console.log(
         `FindBack: http://localhost:${PORT} | ${process.env.DATABASE_URL ? 'PostgreSQL' : 'SQLite'}`

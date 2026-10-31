@@ -1,3 +1,4 @@
+import { distance } from './modules/geo/service.mjs';
 import { fail } from './security.mjs';
 export const MODEL = 'mobilenet-v3-small-f32-v1';
 export function vector(f) {
@@ -23,7 +24,14 @@ export function score(a, b, va, vb) {
     const h = (Date.parse(found.event_at) - Date.parse(lost.event_at)) / 3600000;
     if (h < -24 || Math.abs(h) > 720) return null;
     const C = +(a.category_id === b.category_id),
-        L = a.area_id === b.area_id ? 1 : a.zone === b.zone ? 0.5 : 0,
+        L =
+            a.location && b.location
+                ? Math.exp(-distance(a.location, b.location) / 500)
+                : a.area_id === b.area_id
+                  ? 1
+                  : a.zone === b.zone
+                    ? 0.5
+                    : 0,
         T = Math.exp(-Math.abs(h) / 168);
     const base = 0.15 * C + 0.15 * L + 0.1 * T;
     let V = null;
