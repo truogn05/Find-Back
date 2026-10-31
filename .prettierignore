@@ -1,8 +1,6 @@
 node_modules/
 .local/
 dist/
-build/
-coverage/
 web/models/
 web/vendor/
 seed/

@@ -1,3 +1,7 @@
+# FindBack 2.0
+
+**Hướng dẫn nâng cấp, cấu hình và kiểm thử:** [docs/V2.md](docs/V2.md). Nội dung dưới là hướng dẫn nền tảng v1 còn áp dụng; xem V2.md để biết các thay đổi.
+
 # FindBack — Hệ thống tìm kiếm và hoàn trả đồ thất lạc
 
 Ứng dụng Web tiếng Việt, giao diện nền sáng, có đăng ký/đăng nhập, phân quyền, tin mất/nhặt, kiểm duyệt, gợi ý ảnh và thông tin, tìm bằng ảnh, yêu cầu nhận đồ, trao đổi riêng, bàn giao hai phía, thông báo, báo cáo vi phạm, tranh chấp, trang quản trị và nhật ký. Ảnh mẫu là hình minh họa tự tạo. Không phải cổng chính thức của trường.
@@ -90,4 +94,3 @@ docs/         đặc tả gốc, quyết định thay đổi, kiểm thử thự
 ```
 
 Đọc `docs/decisions.md` và `docs/verification.md` để đối chiếu bản phân tích thiết kế: bản này dùng Node HTTP + JS SPA + SQLite local, không phải React/Express/pgvector như phương án ban đầu. Có adapter PostgreSQL/R2 chưa chạy thử. Chưa kiểm thử mô hình thật, UI end-to-end, triển khai cloud, hiệu năng và chất lượng AI. Không xem là đã nghiệm thu production. Các tính năng P1 (WebSocket, phục hồi mật khẩu, điểm uy tín) chưa triển khai. Cần kiểm tra bảo mật và chính sách lưu giữ nếu đưa dữ liệu thật lên hệ thống.
-# findback

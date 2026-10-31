@@ -2,4 +2,8 @@ node_modules/
 .env
 .local/
 dist/
+web/models/*.tflite
 web/wasm/
+.findback-backups/
+*.sqlite-wal
+*.sqlite-shm
