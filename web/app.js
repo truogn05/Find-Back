@@ -1,3 +1,13 @@
+import { googleButton, antiBot } from './features/identity.js';
+import {
+    isV2,
+    publicV2,
+    mountV2,
+    locationFields,
+    mountPicker,
+    readLocation,
+} from './features/index.js';
+let v2Cleanup;
 import { embed } from './ai.js';
 const $ = (s) => document.querySelector(s),
     app = $('#app');
@@ -149,7 +159,7 @@ function requireUser(admin = false) {
 function header() {
     const n = (p, t) => link(p, t, location.pathname === p ? 'active' : '');
     $('#header').innerHTML =
-        `<div class="shell nav"><a href="/" data-nav class="brand"><span class="logo">⌕</span>FindBack</a><nav class="navlinks">${n('/posts', 'Khám phá')}${n('/image-search', 'Tìm bằng ảnh')}${user ? n('/me/posts', 'Tin của tôi') + n('/me/claims', 'Yêu cầu') : ''}</nav><div class="navend">${user ? link('/notifications', 'Thông báo', 'secondary') + link('/new', '+ Đăng tin', 'btn primary') : link('/login', 'Đăng nhập', 'secondary') + link('/register', 'Đăng ký', 'btn primary')}</div></div>${user ? `<div class="subnav"><div class="shell"><span>${esc(user.displayName)}</span>${n('/profile', 'Hồ sơ')}${user.role === 'ADMIN' ? n('/admin', 'Quản trị') : ''}<span style="margin-left:auto"></span>${btn('Đăng xuất', 'logout', 'linkbtn')}</div></div>` : ''}`;
+        `<div class="shell nav"><a href="/" data-nav class="brand"><span class="logo">⌕</span>FindBack</a><nav class="navlinks">${n('/posts', 'Khám phá')}${n('/image-search', 'Tìm bằng ảnh')}${n('/map', 'Bản đồ')}${user ? n('/messenger', 'Tin nhắn') : ''}${user ? n('/me/posts', 'Tin của tôi') + n('/me/claims', 'Yêu cầu') : ''}</nav><div class="navend">${user ? link('/notifications', 'Thông báo', 'secondary') + link('/new', '+ Đăng tin', 'btn primary') : link('/login', 'Đăng nhập', 'secondary') + link('/register', 'Đăng ký', 'btn primary')}</div></div>${user ? `<div class="subnav"><div class="shell"><span>${esc(user.displayName)}</span>${n('/profile', 'Hồ sơ')}${n('/account', 'Bảo mật')}${n('/watches', 'Theo dõi')}${n('/centers', 'Điểm tiếp nhận')}${user.role === 'ADMIN' ? n('/admin', 'Quản trị') + n('/admin/insights', 'Phân tích') : ''}<span style="margin-left:auto"></span>${btn('Đăng xuất', 'logout', 'linkbtn')}</div></div>` : ''}`;
 }
 function img(p, i) {
     return `<img ${!['OPEN', 'RESERVED'].includes(p.status) ? `data-private="${esc(i.url)}"` : `src="${esc(i.url)}"`} alt="${esc(p.title)}" loading="lazy">`;
@@ -212,7 +222,7 @@ async function listPosts(mode = 'public') {
     );
 }
 function auth(reg) {
-    return `<div class="auth">${head(reg ? 'Tạo tài khoản' : 'Chào mừng trở lại', reg ? 'Tham gia cộng đồng FindBack.' : 'Đăng nhập để quản lý tin và yêu cầu nhận đồ.')}<div class="panel"><form data-form="${reg ? 'register' : 'login'}">${reg ? '<label>Tên hiển thị<input name="displayName" required minlength="2" maxlength="80"></label>' : ''}<label>Email<input name="email" type="email" required autocomplete="email"></label><label>Mật khẩu<input name="password" type="password" required minlength="${reg ? 8 : 1}" maxlength="128" autocomplete="${reg ? 'new-password' : 'current-password'}"></label><button class="primary">${reg ? 'Đăng ký' : 'Đăng nhập'}</button><p>${reg ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} ${link(reg ? '/login' : '/register', reg ? 'Đăng nhập' : 'Đăng ký')}</p></form></div></div>`;
+    return `<div class="auth">${head(reg ? 'Tạo tài khoản' : 'Chào mừng trở lại', reg ? 'Tham gia cộng đồng FindBack.' : 'Đăng nhập để quản lý tin và yêu cầu nhận đồ.')}<div class="panel"><form data-form="${reg ? 'register' : 'login'}">${reg ? '<label>Tên hiển thị<input name="displayName" required minlength="2" maxlength="80"></label>' : ''}<label>Email<input name="email" type="email" required autocomplete="email"></label><label>Mật khẩu<input name="password" type="password" required minlength="${reg ? 8 : 1}" maxlength="128" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>${reg ? '<div id="turnstile-box"></div>' : '<label>Mã xác thực hai bước (nếu đã bật)<input name="mfaCode" autocomplete="one-time-code" maxlength="20"></label>'}<button class="primary">${reg ? 'Đăng ký' : 'Đăng nhập'}</button>${reg ? '' : link('/forgot-password', 'Quên mật khẩu?')}<p>${reg ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} ${link(reg ? '/login' : '/register', reg ? 'Đăng nhập' : 'Đăng ký')}</p></form><div id="google-login"></div></div></div>`;
 }
 async function detail(pid) {
     const p = await get('/posts/' + pid),
@@ -246,6 +256,8 @@ async function detail(pid) {
                 action: 'HIDE',
             });
     }
+    if (user && !own && ['OPEN', 'RESERVED'].includes(p.status))
+        a += btn('Nhắn tin', 'v2-conversation', 'primary', { id: pid });
     if (user && !own) a += btn('Báo cáo tin', 'report-post', 'secondary', { id: pid });
     if (!own && p.type === 'FOUND' && p.status === 'OPEN') {
         if (user) {
@@ -259,7 +271,7 @@ async function detail(pid) {
     }
     return (
         link('/posts', '← Danh sách tin', 'back') +
-        `<div class="detail"><div class="panel gallery">${p.images.length ? p.images.map((i) => `<div>${img(p, i)}${own && !i.hasEmbedding && ['OPEN', 'PENDING', 'REJECTED'].includes(p.status) ? btn('Bổ sung đặc trưng AI', 'reembed', 'secondary', { pid, iid: i.id }) : ''}</div>`).join('') : empty('Chưa có hình ảnh.')}</div><div><div class="panel"><div class="row">${badge(p.type)}${badge(p.status)}</div><h1 style="margin-top:14px">${esc(p.title)}</h1><div class="info">${esc(p.categoryName)} · ${esc(p.areaName)} · ${date(p.eventAt)}</div><p class="description">${esc(p.description)}</p><p>Người đăng: <strong>${esc(p.authorName)}</strong></p>${p.moderationReason ? `<div class="notice warn">${esc(p.moderationReason)}</div>` : ''}${p.closeReason ? `<div class="notice">${esc(p.closeReason)}</div>` : ''}<div class="actions">${a}</div></div>${cf}</div></div>`
+        `<div class="detail"><div class="panel gallery">${p.images.length ? p.images.map((i) => `<div>${img(p, i)}${own && !i.hasEmbedding && ['OPEN', 'PENDING', 'REJECTED'].includes(p.status) ? btn('Bổ sung đặc trưng AI', 'reembed', 'secondary', { pid, iid: i.id }) : ''}</div>`).join('') : empty('Chưa có hình ảnh.')}</div><div><div class="panel"><div class="row">${badge(p.type)}${badge(p.status)}</div><h1 style="margin-top:14px">${esc(p.title)}</h1><div class="info">${esc(p.categoryName)} · ${esc(p.areaName)} · ${date(p.eventAt)}</div><p class="description">${esc(p.description)}</p><p>Người đăng: <strong>${esc(p.authorName)}</strong></p>${p.location ? `<p>Vị trí gần đúng: ${Number(p.location.lat).toFixed(4)}, ${Number(p.location.lng).toFixed(4)} · ${link('/map', 'Xem bản đồ')}</p>` : ''}${p.moderationReason ? `<div class="notice warn">${esc(p.moderationReason)}</div>` : ''}${p.closeReason ? `<div class="notice">${esc(p.closeReason)}</div>` : ''}<div class="actions">${a}</div></div>${cf}</div></div>`
     );
 }
 async function postForm(pid) {
@@ -273,7 +285,7 @@ async function postForm(pid) {
             p ? 'Chỉnh sửa tin' : 'Đăng tin mới',
             'Không đưa thông tin giấy tờ hoặc dấu hiệu bí mật vào mô tả công khai.'
         ) +
-        `<form class="panel formgrid" data-form="post" data-id="${p?.id || ''}" data-version="${p?.version || ''}"><label>Loại tin<select name="type" ${p ? 'disabled' : ''}>${enums(['LOST', 'FOUND'], p?.type || 'LOST')}</select></label><label>Danh mục<select name="categoryId" required>${opts(cats, p?.categoryId, 'Chọn danh mục')}</select></label><label class="full">Tiêu đề<input name="title" minlength="5" maxlength="120" required value="${esc(p?.title)}"></label><label class="full">Mô tả<textarea name="description" minlength="10" maxlength="2000" required>${esc(p?.description)}</textarea></label><label>Khu vực<select name="areaId" required>${opts(areas, p?.areaId, 'Chọn khu vực')}</select></label><label>Thời điểm (giờ Việt Nam)<input name="eventAt" type="datetime-local" required value="${dt}"></label>${p?.images.length ? `<div class="full"><h3>Ảnh hiện tại</h3><div class="preview">${p.images.map((i) => `<label>${img(p, i)}<span><input name="keep" type="checkbox" value="${i.id}" checked> Giữ ảnh</span></label>`).join('')}</div></div>` : ''}<label class="full">Hình ảnh (tối đa 3, 5 MB mỗi ảnh)<input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="preview full" id="previews"></div><label class="full" style="display:block"><input type="checkbox" name="useAI" checked> Trích xuất đặc trưng bằng AI</label><p class="full" id="ai-progress">Mô hình được tải khi cần. Nếu AI lỗi, vẫn có thể đăng tin.</p><div class="notice full">Tin nhặt được cần ít nhất một ảnh. Tin đăng phải được duyệt.</div><div class="actions full"><button class="primary">Gửi tin để kiểm duyệt</button>${link('/me/posts', 'Quay lại', 'secondary')}</div></form>`
+        `<form class="panel formgrid" data-form="post" data-id="${p?.id || ''}" data-version="${p?.version || ''}"><label>Loại tin<select name="type" ${p ? 'disabled' : ''}>${enums(['LOST', 'FOUND'], p?.type || 'LOST')}</select></label><label>Danh mục<select name="categoryId" required>${opts(cats, p?.categoryId, 'Chọn danh mục')}</select></label><label class="full">Tiêu đề<input name="title" minlength="5" maxlength="120" required value="${esc(p?.title)}"></label><label class="full">Mô tả<textarea name="description" minlength="10" maxlength="2000" required>${esc(p?.description)}</textarea></label><label>Khu vực<select name="areaId" required>${opts(areas, p?.areaId, 'Chọn khu vực')}</select></label><label>Thời điểm (giờ Việt Nam)<input name="eventAt" type="datetime-local" required value="${dt}"></label>${locationFields(p)}${p?.images.length ? `<div class="full"><h3>Ảnh hiện tại</h3><div class="preview">${p.images.map((i) => `<label>${img(p, i)}<span><input name="keep" type="checkbox" value="${i.id}" checked> Giữ ảnh</span></label>`).join('')}</div></div>` : ''}<label class="full">Hình ảnh (tối đa 3, 5 MB mỗi ảnh)<input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="preview full" id="previews"></div><label class="full" style="display:block"><input type="checkbox" name="useAI" checked> Trích xuất đặc trưng bằng AI</label><p class="full" id="ai-progress">Mô hình được tải khi cần. Nếu AI lỗi, vẫn có thể đăng tin.</p><div class="notice full">Tin nhặt được cần ít nhất một ảnh. Tin đăng phải được duyệt.</div><div class="actions full"><button class="primary">Gửi tin để kiểm duyệt</button>${p ? '' : '<button type="button" class="secondary" id="save-draft">Lưu bản nháp trên thiết bị</button><button type="button" class="secondary" id="load-draft">Khôi phục bản nháp</button>'}${link('/me/posts', 'Quay lại', 'secondary')}</div></form>`
     );
 }
 async function matches(pid) {
@@ -345,12 +357,13 @@ async function claimDetail(cid) {
     return (
         link('/me/claims', '← Yêu cầu nhận đồ', 'back') +
         head(c.foundTitle) +
-        `<div class="detail"><div class="panel"><div class="row"><h2>Thông tin yêu cầu</h2>${badge(c.status)}</div><p>Người yêu cầu: ${esc(c.claimantName)}</p><p>Người nhặt: ${esc(c.finderName)}</p><p>${link('/posts/' + c.foundPostId, 'Tin nhặt được')}${c.lostPostId ? ' · ' + link('/posts/' + c.lostPostId, 'Tin mất đồ') : ''}</p><h3>Dấu hiệu nhận biết riêng tư</h3><p class="description">${esc(c.evidence)}</p>${c.decisionReason ? `<div class="notice">${esc(c.decisionReason)}</div>` : ''}<h3>Bàn giao</h3><p>Người nhặt: ${c.finderConfirmedAt ? 'Đã giao · ' + date(c.finderConfirmedAt) : 'Chưa xác nhận'}</p><p>Người nhận: ${c.claimantConfirmedAt ? 'Đã nhận · ' + date(c.claimantConfirmedAt) : 'Chưa xác nhận'}</p>${c.finderCancelAt || c.claimantCancelAt ? '<div class="notice warn">Đang có ý định hủy. Chưa thể xác nhận bàn giao.</div>' : ''}<div class="actions">${actions}</div></div><div class="panel"><h2>Trao đổi riêng</h2><p>Hãy thống nhất nơi bàn giao công cộng.</p><div class="chat" id="chat" data-id="${cid}">${await chat(cid)}</div>${['SUBMITTED', 'ACCEPTED', 'DISPUTED'].includes(c.status) ? `<form data-form="message" data-id="${cid}"><label>Tin nhắn<textarea name="body" required maxlength="2000" style="min-height:65px"></textarea></label><div class="actions"><button class="primary">Gửi</button></div></form>` : '<div class="notice">Cuộc trò chuyện đã kết thúc.</div>'}</div></div>`
+        `<div class="detail"><div class="panel"><div class="row"><h2>Thông tin yêu cầu</h2>${badge(c.status)}</div><p>Người yêu cầu: ${esc(c.claimantName)}</p><p>Người nhặt: ${esc(c.finderName)}</p><p>${link('/posts/' + c.foundPostId, 'Tin nhặt được')}${c.lostPostId ? ' · ' + link('/posts/' + c.lostPostId, 'Tin mất đồ') : ''}</p><h3>Dấu hiệu nhận biết riêng tư</h3><p class="description">${esc(c.evidence)}</p>${c.decisionReason ? `<div class="notice">${esc(c.decisionReason)}</div>` : ''}<h3>Bàn giao</h3>${link('/handover/' + cid, 'Lịch hẹn, QR và đánh giá', 'secondary')}<p>Người nhặt: ${c.finderConfirmedAt ? 'Đã giao · ' + date(c.finderConfirmedAt) : 'Chưa xác nhận'}</p><p>Người nhận: ${c.claimantConfirmedAt ? 'Đã nhận · ' + date(c.claimantConfirmedAt) : 'Chưa xác nhận'}</p>${c.finderCancelAt || c.claimantCancelAt ? '<div class="notice warn">Đang có ý định hủy. Chưa thể xác nhận bàn giao.</div>' : ''}<div class="actions">${actions}</div></div><div class="panel"><h2>Trao đổi riêng</h2><p>Hãy thống nhất nơi bàn giao công cộng.</p><div class="chat" id="chat" data-id="${cid}">${await chat(cid)}</div>${['SUBMITTED', 'ACCEPTED', 'DISPUTED'].includes(c.status) ? `<form data-form="message" data-id="${cid}"><label>Tin nhắn<textarea name="body" required maxlength="2000" style="min-height:65px"></textarea></label><div class="actions"><button class="primary">Gửi</button></div></form>` : '<div class="notice">Cuộc trò chuyện đã kết thúc.</div>'}</div></div>`
     );
 }
 async function notifications() {
     const r = await api('/notifications?' + location.search.slice(1));
     const labels = {
+        NEW_LOGIN: 'Có phiên đăng nhập mới',
         MATCH: 'Có gợi ý mới',
         MODERATED: 'Tin đã được kiểm duyệt',
         MESSAGE: 'Tin nhắn mới',
@@ -362,10 +375,17 @@ async function notifications() {
         CLAIM_COMPLETED: 'Bàn giao hoàn tất',
         CONFIRMED: 'Đối tác đã xác nhận bàn giao',
         CANCEL_INTENT: 'Ý định hủy thay đổi',
+        CHAT_REQUEST: 'Yêu cầu trò chuyện mới',
+        CHAT_MESSAGE: 'Tin nhắn mới',
+        WATCH_MATCH: 'Có tin phù hợp theo dõi',
+        APPOINTMENT: 'Lịch bàn giao thay đổi',
+        APPOINTMENT_REMINDER: 'Sắp đến lịch bàn giao',
+        QR_VERIFIED: 'Mã bàn giao đã được kiểm tra',
+        POST_EXPIRING: 'Tin đã quá 25 ngày',
     };
     return (
         head('Thông báo') +
-        `<div class="actions" style="margin-bottom:15px">${btn('Đọc tất cả', 'read-all')}</div><div class="list">${r.data.length ? r.data.map((n) => `<div class="listrow"><div><h3>${esc(labels[n.type] || n.type)} ${!n.read_at ? '<span class="badge found">Mới</span>' : ''}</h3><p>${date(n.created_at)}</p>${n.payload.claimId ? link('/claims/' + n.payload.claimId, 'Xem yêu cầu') : n.payload.postId ? link('/posts/' + n.payload.postId, 'Xem tin') : ''}</div>${!n.read_at ? btn('Đã đọc', 'read', 'secondary', { id: n.id }) : ''}</div>`).join('') : empty('Chưa có thông báo.')}</div>${pager(r.meta)}`
+        `<div class="actions" style="margin-bottom:15px">${btn('Đọc tất cả', 'read-all')}</div><div class="list">${r.data.length ? r.data.map((n) => `<div class="listrow"><div><h3>${esc(labels[n.type] || n.type)} ${!n.read_at ? '<span class="badge found">Mới</span>' : ''}</h3><p>${date(n.created_at)}</p>${n.payload.conversationId ? link('/messenger/' + n.payload.conversationId, 'Xem tin nhắn') : n.payload.claimId ? link('/claims/' + n.payload.claimId, 'Xem yêu cầu') : n.payload.postId ? link('/posts/' + n.payload.postId, 'Xem tin') : ''}</div>${!n.read_at ? btn('Đã đọc', 'read', 'secondary', { id: n.id }) : ''}</div>`).join('') : empty('Chưa có thông báo.')}</div>${pager(r.meta)}`
     );
 }
 function profile() {
@@ -454,6 +474,8 @@ async function caseDetail(k, rid) {
 }
 async function render() {
     const e = ++epoch;
+    v2Cleanup?.();
+    v2Cleanup = null;
     clearInterval(timer);
     urls.forEach(URL.revokeObjectURL);
     urls = [];
@@ -462,6 +484,22 @@ async function render() {
     const p = location.pathname;
     try {
         let out, m;
+        if (isV2(p)) {
+            if (!publicV2(p) && !requireUser(p === '/admin/insights')) return;
+            const root = document.createElement('section');
+            app.replaceChildren(root);
+            const cleanup = await mountV2(
+                root,
+                { get, post, api, esc, user, toast, nav, token: () => token },
+                p
+            );
+            if (e !== epoch) {
+                cleanup?.();
+                return;
+            }
+            v2Cleanup = typeof cleanup === 'function' ? cleanup : null;
+            return;
+        }
         if (p === '/') out = await home();
         else if (p === '/posts') out = await listPosts();
         else if (p === '/login' || p === '/register') out = auth(p === '/register');
@@ -502,6 +540,68 @@ async function render() {
         if (e !== epoch) return;
         app.innerHTML = out || empty('Không tìm thấy trang.');
         await hydrate();
+        if (p === '/login' || p === '/register') {
+            try {
+                const cfg = await get('/account/google/config');
+                if (e !== epoch) return;
+                if (p === '/register')
+                    v2Cleanup = await antiBot($('#turnstile-box'), cfg.turnstileSiteKey);
+                await googleButton($('#google-login'), cfg.clientId, async (credential) => {
+                    try {
+                        const r = await post('/auth/google', {
+                            credential,
+                            mfaCode: $('#app [name=mfaCode]')?.value || '',
+                        });
+                        token = r.accessToken;
+                        user = r.user;
+                        nav('/');
+                    } catch (err) {
+                        toast(err.message);
+                    }
+                });
+            } catch (err) {
+                toast(err.message);
+            }
+        }
+        if (p === '/new' || p.endsWith('/edit')) {
+            const cleanup = await mountPicker(app);
+            if (e !== epoch) {
+                cleanup?.();
+                return;
+            }
+            v2Cleanup = cleanup;
+            if (p === '/new') {
+                const f = app.querySelector('[data-form=post]'),
+                    key = 'findback-draft:' + user.id;
+                $('#save-draft').onclick = () => {
+                    const b = fm(f);
+                    delete b.images;
+                    delete b.keep;
+                    localStorage.setItem(key, JSON.stringify(b));
+                    toast('Đã lưu bản nháp văn bản trên thiết bị; ảnh không được lưu.');
+                };
+                $('#load-draft').onclick = () => {
+                    try {
+                        const b = JSON.parse(localStorage.getItem(key) || '{}');
+                        for (const k of [
+                            'type',
+                            'categoryId',
+                            'title',
+                            'description',
+                            'areaId',
+                            'eventAt',
+                            'lat',
+                            'lng',
+                            'precision',
+                        ])
+                            if (b[k] != null && f.elements[k]) f.elements[k].value = b[k];
+                        toast('Đã khôi phục văn bản; kiểm tra lại vị trí và ảnh.');
+                    } catch {
+                        toast('Không đọc được bản nháp.');
+                    }
+                };
+            }
+        }
         if (p.startsWith('/claims/')) {
             const x = $('#chat');
             if (x) x.scrollTop = x.scrollHeight;
@@ -638,6 +738,7 @@ app.addEventListener('submit', async (e) => {
                         eventAt: b.eventAt + ':00+07:00',
                         keepImageIds: new FormData(f).getAll('keep'),
                         imageFeatures: features,
+                        location: readLocation(b),
                         version: Number(f.dataset.version),
                     })
                 );
@@ -690,6 +791,11 @@ app.addEventListener('submit', async (e) => {
     }
 });
 async function act(el) {
+    if (el.dataset.act === 'v2-conversation') {
+        const c = await post('/messenger/conversations', { postId: el.dataset.id });
+        nav('/messenger/' + c.id);
+        return;
+    }
     const a = el.dataset.act,
         d = el.dataset;
     let r;
@@ -704,6 +810,16 @@ async function act(el) {
         return;
     }
     if (a === 'logout') {
+        try {
+            if ('serviceWorker' in navigator) {
+                const reg = await navigator.serviceWorker.getRegistration();
+                const sub = await reg?.pushManager?.getSubscription();
+                if (sub) {
+                    await post('/push/unsubscribe', { endpoint: sub.endpoint });
+                    await sub.unsubscribe();
+                }
+            }
+        } catch {}
         await post('/auth/logout');
         token = null;
         user = null;
@@ -780,3 +896,4 @@ document.addEventListener('click', async (e) => {
 });
 await refresh();
 render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
