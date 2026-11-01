@@ -29,4 +29,16 @@ try {
 } catch (e) {
     console.log('Runtime uses pinned CDN fallback: ' + e.message);
 }
+try {
+    await access('node_modules/leaflet/dist/leaflet.js');
+    await mkdir('dist/vendor/leaflet', { recursive: true });
+    await cp('node_modules/leaflet/dist/leaflet.js', 'dist/vendor/leaflet/leaflet.js');
+    await cp('node_modules/leaflet/dist/leaflet.css', 'dist/vendor/leaflet/leaflet.css');
+    await cp('node_modules/leaflet/dist/images', 'dist/vendor/leaflet/images', {
+        recursive: true,
+    });
+} catch (e) {
+    if (e.code === 'ENOENT') console.log('Leaflet local fallback unavailable: ' + e.message);
+    else throw e;
+}
 console.log('dist ready');

@@ -197,17 +197,13 @@ export function registerMessenger(route) {
                 c.id,
                 u.id
             );
-        return rows
-            .reverse()
-            .map((m) => ({
-                ...m,
-                body: m.removed_at ? 'Tin nhắn đã thu hồi' : m.body,
-                image:
-                    m.storage_key && !m.removed_at
-                        ? `/api/v1/messenger/messages/${m.id}/image`
-                        : null,
-                storage_key: undefined,
-            }));
+        return rows.reverse().map((m) => ({
+            ...m,
+            body: m.removed_at ? 'Tin nhắn đã thu hồi' : m.body,
+            image:
+                m.storage_key && !m.removed_at ? `/api/v1/messenger/messages/${m.id}/image` : null,
+            storage_key: undefined,
+        }));
     });
     route(
         'POST',

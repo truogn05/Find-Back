@@ -29,6 +29,7 @@ const types = {
     '.svg': 'image/svg+xml',
     '.jpg': 'image/jpeg',
     '.png': 'image/png',
+    '.map': 'application/json',
 };
 function reply(res, status, obj) {
     res.statusCode = status;
@@ -166,6 +167,10 @@ const server = http.createServer(async (req, res) => {
             const runtime = resolve('node_modules/@mediapipe/tasks-vision');
             p = resolve(runtime, relative);
             if (!p.startsWith(runtime + sep)) fail(404, 'NOT_FOUND', 'Không tìm thấy.');
+        } else if (relative.startsWith('vendor/leaflet/')) {
+            const leafletDist = resolve('node_modules/leaflet/dist');
+            p = resolve(leafletDist, relative.slice('vendor/leaflet/'.length));
+            if (!p.startsWith(leafletDist + sep)) fail(404, 'NOT_FOUND', 'Không tìm thấy.');
         } else if (!p.startsWith(web + sep)) fail(404, 'NOT_FOUND', 'Không tìm thấy.');
         try {
             if (!(await stat(p)).isFile()) throw Error();
@@ -175,7 +180,7 @@ const server = http.createServer(async (req, res) => {
         }
         res.setHeader(
             'Content-Security-Policy',
-            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; frame-src https://accounts.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; connect-src 'self' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; frame-src https://accounts.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         );
         res.setHeader('Content-Type', types[extname(p)] || 'application/octet-stream');
         res.end(req.method === 'HEAD' ? undefined : await readFile(p));

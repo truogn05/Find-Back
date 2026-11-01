@@ -1,6 +1,7 @@
 import { init, transaction, id, now, close } from './db.mjs';
 import { passwordHash } from './security.mjs';
 import { save } from './storage.mjs';
+import { setLocation } from './modules/geo/service.mjs';
 import { readFile } from 'node:fs/promises';
 await init();
 const onlyAdmin = process.argv.includes('--admin-only');
@@ -47,7 +48,7 @@ await transaction(async (d) => {
     if (onlyAdmin) return;
     const cats = await d.all('SELECT * FROM categories'),
         areas = await d.all('SELECT * FROM areas');
-    for (const [user, type, status, title, description, cat, area, file, days] of [
+    for (const [user, type, status, title, description, cat, area, file, days, loc] of [
         [
             'an',
             'LOST',
@@ -58,6 +59,7 @@ await transaction(async (d) => {
             'Thư viện',
             'headphones.jpg',
             1,
+            { lat: 21.0047, lng: 105.8443, precision: 150 },
         ],
         [
             'binh',
@@ -69,6 +71,7 @@ await transaction(async (d) => {
             'Thư viện',
             'headphones2.jpg',
             0,
+            { lat: 21.0047, lng: 105.8443, precision: 150 },
         ],
         [
             'chi',
@@ -80,6 +83,7 @@ await transaction(async (d) => {
             'Sân thể thao',
             'bottle.jpg',
             1,
+            { lat: 21.0031, lng: 105.8468, precision: 200 },
         ],
         [
             'an',
@@ -91,6 +95,7 @@ await transaction(async (d) => {
             'Khu giảng đường',
             'book.jpg',
             2,
+            { lat: 21.0063, lng: 105.8431, precision: 150 },
         ],
         [
             'binh',
@@ -102,10 +107,22 @@ await transaction(async (d) => {
             'Căn tin',
             'wallet.jpg',
             0,
+            { lat: 21.0054, lng: 105.8456, precision: 150 },
         ],
     ]) {
-        if (await d.get('SELECT id FROM posts WHERE title=? AND author_id=?', title, users[user]))
+        const existing = await d.get(
+            'SELECT id FROM posts WHERE title=? AND author_id=?',
+            title,
+            users[user]
+        );
+        if (existing) {
+            if (
+                loc &&
+                !(await d.get('SELECT post_id FROM post_locations WHERE post_id=?', existing.id))
+            )
+                await setLocation(d, existing.id, loc);
             continue;
+        }
         const pid = id();
         await d.run(
             'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
@@ -121,6 +138,7 @@ await transaction(async (d) => {
             now(),
             now()
         );
+        if (loc) await setLocation(d, pid, loc);
         const bytes = await readFile(new URL('../seed/' + file, import.meta.url)),
             key = await save(bytes);
         await d.run(
