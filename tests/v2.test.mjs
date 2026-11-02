@@ -102,6 +102,12 @@ test('V2-01: map privacy, moderation, radius, owner-only changes', async () => {
         'binh',
         422
     );
+    const initialMap = await req('/map/posts');
+    assert.ok(initialMap.length >= 4);
+    assert.ok(initialMap.every((x) => x.area_name && x.category_name && x.thumb_url));
+    assert.equal((await fetch(origin + '/vendor/leaflet/leaflet.js')).status, 200);
+    assert.equal((await fetch(origin + '/vendor/leaflet/leaflet.css')).status, 200);
+    await req('/geo/search?q=a', 'GET', undefined, '', 422);
     const result = await req(
         '/posts/' + foundPost.id + '/location',
         'PUT',
@@ -109,7 +115,10 @@ test('V2-01: map privacy, moderation, radius, owner-only changes', async () => {
         'binh'
     );
     assert.notEqual(result.location.lat, 21.005123);
-    assert.equal((await req('/map/posts')).length, 0);
+    assert.equal(
+        (await req('/map/posts')).some((x) => x.id === foundPost.id),
+        false
+    );
     const p = await req('/posts/' + foundPost.id, 'GET', undefined, 'binh');
     await req(
         '/admin/posts/' + p.id + '/moderate',
@@ -117,7 +126,11 @@ test('V2-01: map privacy, moderation, radius, owner-only changes', async () => {
         { action: 'APPROVE', version: p.version },
         'admin'
     );
-    assert.equal((await req('/map/posts?lat=21.005&lng=105.843&radius=1000')).length, 1);
+    assert.ok(
+        (await req('/map/posts?lat=21.005&lng=105.843&radius=1000')).some(
+            (x) => x.id === foundPost.id
+        )
+    );
     assert.equal((await req('/map/posts?lat=0&lng=0&radius=1000')).length, 0);
 });
 test('V2-02: messenger request, authorization, replay, receipt, recall and block', async () => {

@@ -9,6 +9,8 @@
     min-width: 125px;
 }
 .v2-map {
+    position: relative;
+    isolation: isolate;
     height: 260px;
     background: #eef3f1;
     border: 1px solid #d7e3df;
@@ -154,6 +156,109 @@
 }
 .v2-location button {
     margin-top: 8px;
+}
+.v2-map-tools {
+    display: grid;
+    gap: 10px;
+}
+.v2-geo-search {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.v2-geo-search input {
+    flex: 1;
+    min-width: 220px;
+}
+.v2-geo-search button {
+    margin-top: 0;
+}
+.v2-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.v2-chip {
+    border: 1px solid #cdd9d3;
+    background: #f5f9f7;
+    color: #172b2a;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 0.82rem;
+    font-weight: 550;
+    margin-top: 0 !important;
+}
+.v2-chip:hover {
+    background: #e1efe9;
+    border-color: #14564f;
+}
+.v2-geo-results {
+    display: grid;
+    gap: 4px;
+    max-height: 180px;
+    overflow: auto;
+    border: 1px solid #d7e3df;
+    border-radius: 8px;
+    background: white;
+    padding: 6px;
+}
+.v2-geo-item {
+    text-align: left;
+    border: 0;
+    background: transparent;
+    padding: 7px 9px;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    color: #172b2a;
+    margin-top: 0 !important;
+}
+.v2-geo-item:hover {
+    background: #eaf3ef;
+}
+.v2-map-status {
+    margin: 0;
+}
+.v2-map-popup {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    min-width: 190px;
+    max-width: 260px;
+}
+.v2-popup-thumb {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 6px;
+    flex: none;
+    background: #eef3f1;
+}
+.v2-popup-meta {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+.v2-popup-meta a {
+    overflow-wrap: anywhere;
+}
+.v2-map-cluster-list {
+    display: grid;
+    gap: 6px;
+    max-height: 180px;
+    overflow: auto;
+}
+.v2-map-row {
+    align-items: center;
+}
+.v2-map-row > a {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+.v2-map-row > a:hover strong {
+    text-decoration: underline;
 }
 @media (max-width: 760px) {
     .v2-map-layout,
