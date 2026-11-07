@@ -1,0 +1,25 @@
+import {
+    createReport,
+    listCases,
+    getCase,
+    resolveCase,
+    listUsers,
+    setUserStatus,
+    getStats,
+    listAudit,
+} from './admin.controller.mjs';
+
+export function register(route) {
+    route('POST', '/reports', 'user', createReport);
+    for (const table of ['reports', 'disputes']) {
+        route('GET', '/admin/' + table, 'admin', (ctx) => listCases(ctx, table));
+        route('GET', '/admin/' + table + '/:rid', 'admin', (ctx) => getCase(ctx, table));
+        route('POST', '/admin/' + table + '/:rid/resolve', 'admin', (ctx) =>
+            resolveCase(ctx, table)
+        );
+    }
+    route('GET', '/admin/users', 'admin', listUsers);
+    route('PATCH', '/admin/users/:uid/status', 'admin', setUserStatus);
+    route('GET', '/admin/stats', 'admin', getStats);
+    route('GET', '/admin/audit', 'admin', listAudit);
+}
