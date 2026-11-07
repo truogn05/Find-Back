@@ -56,8 +56,8 @@ const feat = { modelVersion: 'mobilenet-v3-small-f32-v1', embedding };
 before(async () => {
     dir = await mkdtemp(join(tmpdir(), 'fb-test-'));
     env.DATA_DIR = dir;
-    execFileSync(process.execPath, ['server/seed.mjs'], { env, stdio: 'ignore' });
-    proc = spawn(process.execPath, ['server/index.mjs'], {
+    execFileSync(process.execPath, ['scripts/seed.mjs'], { env, stdio: 'ignore' });
+    proc = spawn(process.execPath, ['backend/src/server.mjs'], {
         env,
         stdio: ['ignore', 'ignore', 'inherit'],
     });
@@ -307,7 +307,7 @@ test('V2-05: watch alert and admin analytics, actual background job preparation'
         { action: 'APPROVE', version: p.version },
         'admin'
     );
-    execFileSync(process.execPath, ['server/jobs-once.mjs'], { env, stdio: 'pipe' });
+    execFileSync(process.execPath, ['scripts/jobs-once.mjs'], { env, stdio: 'pipe' });
     const alerts = await req('/notifications?limit=50', 'GET', undefined, 'an');
     assert.ok(alerts.some((n) => n.type === 'WATCH_MATCH' && n.payload.postId === p.id));
     assert.ok((await req('/admin/insights', 'GET', undefined, 'admin')).categories.length);

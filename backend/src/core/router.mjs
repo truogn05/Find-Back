@@ -1,11 +1,11 @@
-import { authenticate, fail } from './security.mjs';
-import { registerV2 } from './modules/index.mjs';
-import { notfound } from './modules/legacy/services.mjs';
-import { register as accounts } from './modules/legacy/accounts.mjs';
-import { register as posts } from './modules/legacy/posts.mjs';
-import { register as claims } from './modules/legacy/claims.mjs';
-import { register as notifications } from './modules/legacy/notifications.mjs';
-import { register as admin } from './modules/legacy/admin.mjs';
+import { authenticate, fail } from '../middlewares/security.mjs';
+import { registerV2 } from '../modules/index.mjs';
+import { notfound } from '../modules/common/errors.mjs';
+import { register as accounts } from '../modules/auth/auth.routes.mjs';
+import { register as posts } from '../modules/posts/posts.routes.mjs';
+import { register as claims } from '../modules/claims/claims.routes.mjs';
+import { register as notifications } from '../modules/notifications/notifications.routes.mjs';
+import { register as admin } from '../modules/admin/admin.routes.mjs';
 const routes = [];
 const route = (method, path, auth, fn) => {
     const keys = [];

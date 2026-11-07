@@ -1,5 +1,5 @@
-import { transaction, now } from '../../db.mjs';
-import { authenticate, fail } from '../../security.mjs';
+import { transaction, now } from '../database/connection.mjs';
+import { authenticate, fail } from '../middlewares/security.mjs';
 // Authenticated, short-lived server-sent events. REST persists every message;
 // reconnect always reloads state, so no correctness depends on event delivery.
 export async function streamEvents(req, res) {

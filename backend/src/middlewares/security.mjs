@@ -1,7 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash, createHmac } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { local, id, now } from './db.mjs';
+import { local, id, now } from '../database/connection.mjs';
 export class HttpError extends Error {
     constructor(status, code, message) {
         super(message);

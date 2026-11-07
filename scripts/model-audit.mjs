@@ -1,6 +1,7 @@
+import { MODEL_PATH } from '../shared/paths.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-const p = 'web/models/mobilenet_v3_small.tflite';
+const p = MODEL_PATH;
 const b = await readFile(p);
 if (b.toString('ascii', 4, 8) !== 'TFL3' || b.length > 30000000)
     throw Error('Invalid TFLite or too large');

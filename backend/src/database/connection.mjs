@@ -11,9 +11,9 @@ let db,
     queue = Promise.resolve();
 export async function init() {
     const schema =
-        readFileSync(new URL('./schema.sql', import.meta.url), 'utf8') +
+        readFileSync(new URL('./migrations/001-core.sql', import.meta.url), 'utf8') +
         '\n' +
-        readFileSync(new URL('./modules/schema.sql', import.meta.url), 'utf8');
+        readFileSync(new URL('./migrations/002-community.sql', import.meta.url), 'utf8');
     if (process.env.DATABASE_URL) {
         const { Pool } = await import('pg');
         pool = new Pool({ connectionString: process.env.DATABASE_URL });

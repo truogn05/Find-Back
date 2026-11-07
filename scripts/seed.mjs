@@ -1,7 +1,7 @@
-import { init, transaction, id, now, close } from './db.mjs';
-import { passwordHash } from './security.mjs';
-import { save } from './storage.mjs';
-import { setLocation } from './modules/geo/service.mjs';
+import { init, transaction, id, now, close } from '../backend/src/database/connection.mjs';
+import { passwordHash } from '../backend/src/middlewares/security.mjs';
+import { save } from '../backend/src/integrations/storage/images.mjs';
+import { setLocation } from '../backend/src/modules/geolocation/geolocation.service.mjs';
 import { readFile } from 'node:fs/promises';
 await init();
 const onlyAdmin = process.argv.includes('--admin-only');

@@ -56,8 +56,8 @@ const feat = { modelVersion: 'mobilenet-v3-small-f32-v1', embedding };
 before(async () => {
     dir = await mkdtemp(join(tmpdir(), 'fb-test-'));
     env.DATA_DIR = dir;
-    execFileSync(process.execPath, ['server/seed.mjs'], { env, stdio: 'ignore' });
-    proc = spawn(process.execPath, ['server/index.mjs'], {
+    execFileSync(process.execPath, ['scripts/seed.mjs'], { env, stdio: 'ignore' });
+    proc = spawn(process.execPath, ['backend/src/server.mjs'], {
         env,
         stdio: ['ignore', 'ignore', 'inherit'],
     });

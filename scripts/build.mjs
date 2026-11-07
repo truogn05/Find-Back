@@ -1,5 +1,6 @@
+import { MODEL_PATH, PUBLIC_DIR, FRONTEND_SOURCE_DIR } from '../shared/paths.mjs';
 import { cp, mkdir, rm, access, writeFile, stat, readdir } from 'node:fs/promises';
-const file = 'web/models/mobilenet_v3_small.tflite';
+const file = MODEL_PATH;
 try {
     await access(file);
 } catch {
@@ -16,7 +17,8 @@ try {
 }
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
-await cp('web', 'dist', { recursive: true });
+await cp(PUBLIC_DIR, 'dist', { recursive: true });
+await cp(FRONTEND_SOURCE_DIR, 'dist/src', { recursive: true });
 try {
     await access('node_modules/@mediapipe/tasks-vision/vision_bundle.mjs');
     const wasm = 'node_modules/@mediapipe/tasks-vision/wasm';

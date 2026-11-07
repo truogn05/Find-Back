@@ -7,18 +7,19 @@
         "node": ">=22.13.0"
     },
     "scripts": {
-        "start": "node --env-file-if-exists=.env server/index.mjs",
+        "start": "node --env-file-if-exists=.env backend/src/server.mjs",
         "dev": "npm start",
-        "seed:demo": "node --env-file-if-exists=.env server/seed.mjs",
-        "test": "node --test tests/*.test.mjs",
-        "build": "node server/build.mjs",
-        "db:migrate": "node --env-file-if-exists=.env server/migrate.mjs",
-        "model:audit": "node server/model-audit.mjs",
-        "seed:admin": "node --env-file-if-exists=.env server/seed.mjs --admin-only",
-        "check": "node server/check.mjs",
+        "seed:demo": "node --env-file-if-exists=.env scripts/seed.mjs",
+        "test": "node --test tests/integration/*.test.mjs",
+        "build": "node scripts/build.mjs",
+        "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+        "model:audit": "node scripts/model-audit.mjs",
+        "seed:admin": "node --env-file-if-exists=.env scripts/seed.mjs --admin-only",
+        "check": "node scripts/check.mjs",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
-        "jobs:once": "node --env-file-if-exists=.env server/jobs-once.mjs"
+        "jobs:once": "node --env-file-if-exists=.env scripts/jobs-once.mjs",
+        "check:layout": "node scripts/check-layout.mjs"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.926.0",
