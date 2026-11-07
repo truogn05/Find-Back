@@ -21,14 +21,15 @@
         "jobs:once": "node --env-file-if-exists=.env server/jobs-once.mjs"
     },
     "dependencies": {
-        "@mediapipe/tasks-vision": "0.10.21",
-        "pg": "8.16.3",
-        "sharp": "0.34.5",
         "@aws-sdk/client-s3": "3.926.0",
+        "@mediapipe/tasks-vision": "0.10.21",
+        "google-auth-library": "9.15.1",
+        "leaflet": "^1.9.4",
         "nodemailer": "7.0.11",
-        "web-push": "3.6.7",
+        "pg": "8.16.3",
         "qrcode": "1.5.4",
-        "google-auth-library": "9.15.1"
+        "sharp": "0.34.5",
+        "web-push": "3.6.7"
     },
     "devDependencies": {
         "prettier": "3.6.2"

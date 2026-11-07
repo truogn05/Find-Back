@@ -7,3 +7,9 @@ web/wasm/
 .findback-backups/
 *.sqlite-wal
 *.sqlite-shm
+
+.history/
+.vscode/
+# AGENT
+.agents/
+AGENTS.md
