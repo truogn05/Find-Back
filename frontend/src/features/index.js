@@ -1,7 +1,12 @@
-import { mapPage } from './map.js';
-import { messenger } from './messenger.js';
-import { account, recover, watches, handover, centers, insights } from './panels.js';
-export { locationFields, mountPicker, readLocation } from './map.js';
+import { mapPage } from './map/map.js';
+import { messenger } from './messenger/messenger.js';
+import { account } from './auth/account.js';
+import { recover } from './auth/recovery.js';
+import { watches } from './watches/page.js';
+import { handover } from './handover/page.js';
+import { centers } from './centers/page.js';
+import { insights } from './admin/insights.js';
+export { locationFields, mountPicker, readLocation } from './map/map.js';
 export const publicV2 = (p) =>
     ['/map', '/centers', '/forgot-password', '/reset-password', '/verify-email'].includes(p);
 export function isV2(p) {

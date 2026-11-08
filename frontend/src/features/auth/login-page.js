@@ -1,0 +1,5 @@
+import { head, link } from '../../components/ui.js';
+
+export function auth(reg) {
+    return `<div class="auth">${head(reg ? 'Tạo tài khoản' : 'Chào mừng trở lại', reg ? 'Tham gia cộng đồng FindBack.' : 'Đăng nhập để quản lý tin và yêu cầu nhận đồ.')}<div class="panel"><form data-form="${reg ? 'register' : 'login'}">${reg ? '<label>Tên hiển thị<input name="displayName" required minlength="2" maxlength="80"></label>' : ''}<label>Email<input name="email" type="email" required autocomplete="email"></label><label>Mật khẩu<input name="password" type="password" required minlength="${reg ? 8 : 1}" maxlength="128" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>${reg ? '<div id="turnstile-box"></div>' : '<label>Mã xác thực hai bước (nếu đã bật)<input name="mfaCode" autocomplete="one-time-code" maxlength="20"></label>'}<button class="primary">${reg ? 'Đăng ký' : 'Đăng nhập'}</button>${reg ? '' : link('/forgot-password', 'Quên mật khẩu?')}<p>${reg ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} ${link(reg ? '/login' : '/register', reg ? 'Đăng nhập' : 'Đăng ký')}</p></form><div id="google-login"></div></div></div>`;
+}

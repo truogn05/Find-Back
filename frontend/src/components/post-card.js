@@ -1,0 +1,29 @@
+import { esc, date, badge, empty } from './ui.js';
+import { api } from '../services/api.js';
+import { viewState } from '../stores/view-state.js';
+
+export function img(p, i) {
+    return `<img ${!['OPEN', 'RESERVED'].includes(p.status) ? `data-private="${esc(i.url)}"` : `src="${esc(i.url)}"`} alt="${esc(p.title)}" loading="lazy">`;
+}
+export async function hydrate() {
+    const e = viewState.epoch;
+    for (const el of document.querySelectorAll('[data-private]')) {
+        try {
+            const b = await api(el.dataset.private.slice(7), 'GET', undefined, true);
+            if (e === viewState.epoch) {
+                const u = URL.createObjectURL(b);
+                viewState.urls.push(u);
+                el.src = u;
+            }
+        } catch {
+            el.alt = 'Không tải được ảnh';
+        }
+    }
+}
+function card(p, s) {
+    return `<a class="post-card" data-nav href="/posts/${p.id}"><div class="thumb">${p.images.length ? img(p, p.images[0]) : 'Không có ảnh'}</div><div class="card-body"><div class="row">${badge(p.type)}${badge(p.status)}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p><div class="info">${esc(p.areaName)} · ${date(p.eventAt)}</div>${s != null ? `<small>Điểm xếp hạng: ${(100 * s).toFixed(1)}/100</small><div class="bar"><span style="width:${100 * s}%"></span></div>` : ''}</div></a>`;
+}
+export const cards = (rows) =>
+    rows.length
+        ? `<div class="grid">${rows.map((x) => card(x.post || x, x.score)).join('')}</div>`
+        : empty('Chưa có tin phù hợp.');

@@ -10,7 +10,9 @@ async function runtime() {
         starting = (async () => {
             const model = await fetch('/models/mobilenet_v3_small.tflite', { method: 'HEAD' });
             if (!model.ok || model.headers.get('content-type')?.includes('text/html'))
-                throw Error('Chưa có mô hình. Đặt tệp mobilenet_v3_small.tflite vào web/models.');
+                throw Error(
+                    'Chưa có mô hình. Đặt tệp mobilenet_v3_small.tflite vào frontend/public/models.'
+                );
             let lib, wasm;
             try {
                 lib = await import('/vision_bundle.mjs');

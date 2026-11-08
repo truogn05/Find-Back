@@ -1,4 +1,4 @@
-import { embed } from './ai.js';
+import { embed } from './embedder.js';
 const form = document.querySelector('#check'),
     out = document.querySelector('#out');
 form.addEventListener('submit', async (e) => {
