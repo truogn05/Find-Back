@@ -1,4 +1,4 @@
-import { id, now } from '../../database/connection.mjs';
+import { id, now, dbInfo } from '../../database/connection.mjs';
 import { fail } from '../../middlewares/security.mjs';
 import { notfound, conflict } from '../common/errors.mjs';
 import { save, sanitize } from '../../integrations/storage/images.mjs';
@@ -102,20 +102,105 @@ async function addImages(d, pid, files, features, offset, ctx) {
         );
     }
 }
+function postFiltersSql(q, mode, u) {
+    const conds = [];
+    const params = [];
+    if (mode === 'own') {
+        conds.push('p.author_id=?');
+        params.push(u.id);
+    } else if (mode !== 'admin') {
+        conds.push("p.status IN ('OPEN','RESERVED')");
+    }
+    const type = q.get('type');
+    if (type) {
+        conds.push('p.type=?');
+        params.push(type);
+    }
+    const status = q.get('status');
+    if (status) {
+        conds.push('p.status=?');
+        params.push(status);
+    }
+    const categoryId = q.get('categoryId');
+    if (categoryId) {
+        conds.push('p.category_id=?');
+        params.push(categoryId);
+    }
+    const areaId = q.get('areaId');
+    if (areaId) {
+        conds.push('p.area_id=?');
+        params.push(areaId);
+    }
+    const from = q.get('from');
+    if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
+        conds.push('p.event_at>=?');
+        params.push(new Date(`${from}T00:00:00.000+07:00`).toISOString());
+    }
+    const to = q.get('to');
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
+        conds.push('p.event_at<=?');
+        params.push(new Date(`${to}T23:59:59.999+07:00`).toISOString());
+    }
+    return { conds, params };
+}
 async function listPosts(d, u, q, mode) {
-    const where =
-        mode === 'own'
-            ? ' WHERE p.author_id=?'
-            : mode === 'admin'
-              ? ''
-              : " WHERE p.status IN ('OPEN','RESERVED')";
-    const rows = await d.all(
-        selectPost + where + ' ORDER BY p.created_at DESC,p.id ASC',
-        ...(mode === 'own' ? [u.id] : [])
+    const { conds, params } = postFiltersSql(q, mode, u);
+    const keyword = (q.get('q') || '').trim().toLocaleLowerCase('vi');
+    const isPg = dbInfo().isPg;
+
+    if (keyword && !isPg) {
+        const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+        const rows = await d.all(
+            selectPost + where + ' ORDER BY p.created_at DESC,p.id ASC',
+            ...params
+        );
+        const filtered = rows.filter((p) =>
+            `${p.title} ${p.description}`.toLocaleLowerCase('vi').includes(keyword)
+        );
+        const out = page(filtered, q);
+        out.data = await Promise.all(out.data.map((p) => postView(d, p, u)));
+        return { __page: out };
+    }
+
+    if (keyword && isPg) {
+        conds.push('(LOWER(p.title) LIKE ? OR LOWER(p.description) LIKE ?)');
+        const pat = `%${keyword}%`;
+        params.push(pat, pat);
+    }
+
+    const baseWhere = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+    const total = Number(
+        (await d.get('SELECT COUNT(*) AS n FROM posts p' + baseWhere, ...params)).n
     );
-    const out = page(filterPosts(rows, q), q);
-    out.data = await Promise.all(out.data.map((p) => postView(d, p, u)));
-    return { __page: out };
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 12)));
+    const pageConds = [...conds];
+    const pageParams = [...params];
+    const cursorId = q.get('cursor');
+    if (cursorId) {
+        const cur = await d.get('SELECT id,created_at FROM posts WHERE id=?', cursorId);
+        if (cur) {
+            pageConds.push('(p.created_at<? OR (p.created_at=? AND p.id>?))');
+            pageParams.push(cur.created_at, cur.created_at, cur.id);
+        }
+    }
+    const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
+    const rows = await d.all(
+        selectPost + pageWhere + ' ORDER BY p.created_at DESC,p.id ASC LIMIT ?',
+        ...pageParams,
+        limit + 1
+    );
+    const hasMore = rows.length > limit;
+    const slice = hasMore ? rows.slice(0, limit) : rows;
+    const data = await Promise.all(slice.map((p) => postView(d, p, u)));
+    return {
+        __page: {
+            data,
+            meta: {
+                nextCursor: hasMore ? slice.at(-1)?.id || null : null,
+                total,
+            },
+        },
+    };
 }
 
 export {

@@ -1,4 +1,4 @@
-import { id, now } from '../../database/connection.mjs';
+import { id, now, dbInfo } from '../../database/connection.mjs';
 import { fail, uuid, choice } from '../../middlewares/security.mjs';
 import { notfound, conflict, need, reason } from '../common/errors.mjs';
 import { getPost } from '../posts/posts.repository.mjs';
@@ -40,14 +40,47 @@ export async function createReport({ d, u, b }) {
     return { id: rid };
 }
 
-export const listCases = async ({ d, q }, table) => ({
-    __page: page(
-        (await d.all(`SELECT * FROM ${table} ORDER BY created_at DESC,id DESC`)).filter(
-            (x) => !q.get('status') || x.status === q.get('status')
-        ),
-        q
-    ),
-});
+export async function listCases({ d, q }, table) {
+    const conds = [];
+    const params = [];
+    const status = q.get('status');
+    if (status) {
+        conds.push('status=?');
+        params.push(status);
+    }
+    const baseWhere = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+    const total = Number(
+        (await d.get(`SELECT COUNT(*) AS n FROM ${table}` + baseWhere, ...params)).n
+    );
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 12)));
+    const pageConds = [...conds];
+    const pageParams = [...params];
+    const cursorId = q.get('cursor');
+    if (cursorId) {
+        const cur = await d.get(`SELECT id,created_at FROM ${table} WHERE id=?`, cursorId);
+        if (cur) {
+            pageConds.push('(created_at<? OR (created_at=? AND id<?))');
+            pageParams.push(cur.created_at, cur.created_at, cur.id);
+        }
+    }
+    const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
+    const rows = await d.all(
+        `SELECT * FROM ${table}${pageWhere} ORDER BY created_at DESC,id DESC LIMIT ?`,
+        ...pageParams,
+        limit + 1
+    );
+    const hasMore = rows.length > limit;
+    const data = hasMore ? rows.slice(0, limit) : rows;
+    return {
+        __page: {
+            data,
+            meta: {
+                nextCursor: hasMore ? data.at(-1)?.id || null : null,
+                total,
+            },
+        },
+    };
+}
 
 export async function getCase({ d, u, p, requestId }, table) {
     const x = need(await d.get(`SELECT * FROM ${table} WHERE id=?`, uuid(p.rid)));
@@ -107,22 +140,76 @@ export async function resolveCase({ d, u, b, p, requestId }, table) {
     return { ok: true };
 }
 
-export const listUsers = async ({ d, q }) => ({
-    __page: page(
-        (
-            await d.all(
-                'SELECT id,email,display_name,role,status,created_at FROM users ORDER BY created_at DESC,id DESC'
-            )
-        ).filter(
-            (x) =>
-                (!q.get('q') ||
-                    x.email.includes(q.get('q')) ||
-                    x.display_name.includes(q.get('q'))) &&
-                (!q.get('status') || x.status === q.get('status'))
-        ),
-        q
-    ),
-});
+export async function listUsers({ d, q }) {
+    const conds = [];
+    const params = [];
+    const status = q.get('status');
+    if (status) {
+        conds.push('status=?');
+        params.push(status);
+    }
+    const term = (q.get('q') || '').trim().toLowerCase();
+    const isPg = dbInfo().isPg;
+    if (term && !isPg) {
+        const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+        const rows = await d.all(
+            'SELECT id,email,phone,display_name,role,status,created_at FROM users' +
+                where +
+                ' ORDER BY created_at DESC,id DESC',
+            ...params
+        );
+        return {
+            __page: page(
+                rows.filter(
+                    (x) =>
+                        (x.email || '').toLowerCase().includes(term) ||
+                        (x.phone || '').toLowerCase().includes(term) ||
+                        x.display_name.toLowerCase().includes(term)
+                ),
+                q
+            ),
+        };
+    }
+    if (term && isPg) {
+        conds.push(
+            "(LOWER(COALESCE(email,'')) LIKE ? OR LOWER(COALESCE(phone,'')) LIKE ? OR LOWER(display_name) LIKE ?)"
+        );
+        const pat = `%${term}%`;
+        params.push(pat, pat, pat);
+    }
+    const baseWhere = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+    const total = Number((await d.get('SELECT COUNT(*) AS n FROM users' + baseWhere, ...params)).n);
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 12)));
+    const pageConds = [...conds];
+    const pageParams = [...params];
+    const cursorId = q.get('cursor');
+    if (cursorId) {
+        const cur = await d.get('SELECT id,created_at FROM users WHERE id=?', cursorId);
+        if (cur) {
+            pageConds.push('(created_at<? OR (created_at=? AND id<?))');
+            pageParams.push(cur.created_at, cur.created_at, cur.id);
+        }
+    }
+    const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
+    const rows = await d.all(
+        'SELECT id,email,phone,display_name,role,status,created_at FROM users' +
+            pageWhere +
+            ' ORDER BY created_at DESC,id DESC LIMIT ?',
+        ...pageParams,
+        limit + 1
+    );
+    const hasMore = rows.length > limit;
+    const data = hasMore ? rows.slice(0, limit) : rows;
+    return {
+        __page: {
+            data,
+            meta: {
+                nextCursor: hasMore ? data.at(-1)?.id || null : null,
+                total,
+            },
+        },
+    };
+}
 
 export async function setUserStatus({ d, u, b, p, requestId }) {
     const x = need(await d.get('SELECT * FROM users WHERE id=?', uuid(p.uid)));
@@ -149,6 +236,34 @@ export const getStats = async ({ d }) => ({
     users: Number((await d.get('SELECT COUNT(*) AS count FROM users')).count),
 });
 
-export const listAudit = async ({ d, q }) => ({
-    __page: page(await d.all('SELECT * FROM audit_logs ORDER BY created_at DESC,id DESC'), q),
-});
+export async function listAudit({ d, q }) {
+    const total = Number((await d.get('SELECT COUNT(*) AS n FROM audit_logs')).n);
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 12)));
+    const conds = [];
+    const params = [];
+    const cursorId = q.get('cursor');
+    if (cursorId) {
+        const cur = await d.get('SELECT id,created_at FROM audit_logs WHERE id=?', cursorId);
+        if (cur) {
+            conds.push('(created_at<? OR (created_at=? AND id<?))');
+            params.push(cur.created_at, cur.created_at, cur.id);
+        }
+    }
+    const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+    const rows = await d.all(
+        'SELECT * FROM audit_logs' + where + ' ORDER BY created_at DESC,id DESC LIMIT ?',
+        ...params,
+        limit + 1
+    );
+    const hasMore = rows.length > limit;
+    const data = hasMore ? rows.slice(0, limit) : rows;
+    return {
+        __page: {
+            data,
+            meta: {
+                nextCursor: hasMore ? data.at(-1)?.id || null : null,
+                total,
+            },
+        },
+    };
+}

@@ -42,7 +42,7 @@ export async function subscribePush({ d, u, b }) {
     await settings(d, u.id);
     await d.run('UPDATE account_settings SET push_enabled=1 WHERE user_id=?', u.id);
     await d.run(
-        'INSERT INTO push_subscriptions VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription',
+        'INSERT INTO push_subscriptions(id,user_id,endpoint,subscription) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription',
         id(),
         u.id,
         s.endpoint,

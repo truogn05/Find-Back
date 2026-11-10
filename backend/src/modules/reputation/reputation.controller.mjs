@@ -8,7 +8,7 @@ export async function reviewHandover({ d, u, p, b }) {
     const r = b.rating;
     if (!Number.isInteger(r) || r < 1 || r > 5) fail(422, 'INVALID_RATING', 'Điểm từ 1 đến 5.');
     await d.run(
-        'INSERT INTO reviews VALUES(?,?,?,?,?,?) ON CONFLICT(claim_id,reviewer_id) DO NOTHING',
+        'INSERT INTO reviews(claim_id,reviewer_id,reviewee_id,rating,comment,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(claim_id,reviewer_id) DO NOTHING',
         c.id,
         u.id,
         u.id === c.finder_id ? c.claimant_id : c.finder_id,

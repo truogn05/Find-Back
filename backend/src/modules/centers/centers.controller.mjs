@@ -19,7 +19,7 @@ export const listCenters = async ({ d }) => d.all('SELECT * FROM centers ORDER B
 export async function createCenter({ d, b }) {
     const cid = id();
     await d.run(
-        'INSERT INTO centers VALUES(?,?,?,?)',
+        'INSERT INTO centers(id,name,address,created_at) VALUES(?,?,?,?)',
         cid,
         text(b.name, 3, 100, 'Tên điểm'),
         text(b.address, 5, 200, 'Địa chỉ'),
@@ -36,7 +36,11 @@ export async function addCenterMember({ d, p, b }) {
             text(b.email, 5, 254, 'Email').toLowerCase()
         )
     );
-    await d.run('INSERT INTO center_members VALUES(?,?) ON CONFLICT DO NOTHING', p.cid, u.id);
+    await d.run(
+        'INSERT INTO center_members(center_id,user_id) VALUES(?,?) ON CONFLICT DO NOTHING',
+        p.cid,
+        u.id
+    );
     return { ok: true };
 }
 

@@ -71,7 +71,7 @@ export async function googleLogin({ d, b, ip, res }) {
             );
         const uid = id();
         await d.run(
-            'INSERT INTO users VALUES(?,?,?,?,?,?,?,?)',
+            'INSERT INTO users(id,email,password_hash,display_name,role,status,created_at,updated_at,has_password) VALUES(?,?,?,?,?,?,?,?,?)',
             uid,
             email,
             passwordHash(randomBytes(32).toString('hex')),
@@ -79,9 +79,15 @@ export async function googleLogin({ d, b, ip, res }) {
             'USER',
             'ACTIVE',
             now(),
+            now(),
+            0
+        );
+        await d.run(
+            'INSERT INTO google_identities(subject,user_id,created_at) VALUES(?,?,?)',
+            p.sub,
+            uid,
             now()
         );
-        await d.run('INSERT INTO google_identities VALUES(?,?,?)', p.sub, uid, now());
         await settings(d, uid);
         await d.run('UPDATE account_settings SET verified_at=? WHERE user_id=?', now(), uid);
         row = await d.get('SELECT * FROM users WHERE id=?', uid);
@@ -107,6 +113,11 @@ export async function linkGoogle({ d, u, b }) {
         )
     )
         conflict('Tài khoản đã được liên kết.');
-    await d.run('INSERT INTO google_identities VALUES(?,?,?)', p.sub, u.id, now());
+    await d.run(
+        'INSERT INTO google_identities(subject,user_id,created_at) VALUES(?,?,?)',
+        p.sub,
+        u.id,
+        now()
+    );
     return { ok: true };
 }

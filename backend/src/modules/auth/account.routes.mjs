@@ -13,8 +13,10 @@ import {
     listDeletionRequests,
     listEmailJobs,
 } from './account.controller.mjs';
+import { supabaseConfig } from '../../integrations/supabase/client.mjs';
 
 export function registerAccounts(route) {
+    route('GET', '/supabase/config', 'public', async () => supabaseConfig());
     route('GET', '/account/settings', 'user', getSettings);
     route('PATCH', '/account/settings', 'user', updateSettings);
     route('POST', '/account/verify/request', 'user', requestVerification);

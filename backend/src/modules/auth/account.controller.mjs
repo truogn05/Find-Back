@@ -72,7 +72,7 @@ export async function updateSettings({ d, u, b }) {
             await d.run(`UPDATE account_settings SET ${k}=? WHERE user_id=?`, +b[k], u.id);
     if (typeof b.weeklyDigest === 'boolean')
         await d.run(
-            'INSERT INTO digest_preferences VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled',
+            'INSERT INTO digest_preferences(user_id,enabled) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled',
             u.id,
             +b.weeklyDigest
         );

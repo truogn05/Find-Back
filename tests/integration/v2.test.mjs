@@ -361,3 +361,67 @@ test('V2-06: two-factor setup, recovery code, replay rejection', async () => {
     );
     assert.equal((await req('/account/mfa', 'GET', undefined, 'new')).enabled, false);
 });
+test('V2-07: v3 migrations, schema columns, SQL pagination and db health', async () => {
+    const db = new DatabaseSync(join(dir, 'findback.sqlite'), { readOnly: true });
+    const migrations = db
+        .prepare('SELECT version FROM schema_migrations')
+        .all()
+        .map((r) => r.version);
+    assert.ok(migrations.includes('001_v3_auth_phone_profile'));
+    assert.ok(migrations.includes('002_v3_indexes'));
+    const userCols = db.prepare('PRAGMA table_info(users)').all();
+    for (const col of [
+        'phone',
+        'phone_verified_at',
+        'has_password',
+        'avatar_key',
+        'locale',
+        'theme',
+    ])
+        assert.ok(
+            userCols.some((c) => c.name === col),
+            `missing column ${col}`
+        );
+    assert.equal(userCols.find((c) => c.name === 'email').notnull, 0);
+    const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+        .all()
+        .map((r) => r.name);
+    assert.ok(tables.includes('otp_codes'));
+    assert.ok(tables.includes('mfa_challenges'));
+    db.close();
+
+    const p1 = await (await fetch(origin + '/api/v1/posts?limit=2')).json();
+    assert.equal(p1.data.length, 2);
+    assert.ok(p1.meta.total >= 3);
+    assert.ok(p1.meta.nextCursor);
+    const p2 = await (
+        await fetch(origin + `/api/v1/posts?limit=2&cursor=${p1.meta.nextCursor}`)
+    ).json();
+    assert.ok(p2.data.length >= 1);
+    assert.ok(p2.data.every((x) => !p1.data.some((y) => y.id === x.id)));
+
+    const kw = await req('/admin/posts?q=tai', 'GET', undefined, 'admin');
+    assert.ok(kw.length >= 2);
+    assert.ok(kw.every((x) => `${x.title} ${x.description}`.toLowerCase().includes('tai')));
+
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const filteredDate = await req(`/posts?from=${today}&to=${today}`);
+    assert.ok(filteredDate.length >= 1);
+
+    const n1 = await (
+        await fetch(origin + '/api/v1/notifications?limit=1', {
+            headers: { Authorization: 'Bearer ' + clients.an.token },
+        })
+    ).json();
+    assert.equal(n1.data.length, 1);
+    if (n1.meta.nextCursor) {
+        const n2 = await (
+            await fetch(origin + `/api/v1/notifications?limit=1&cursor=${n1.meta.nextCursor}`, {
+                headers: { Authorization: 'Bearer ' + clients.an.token },
+            })
+        ).json();
+        assert.equal(n2.data.length, 1);
+        assert.notEqual(n1.data[0].id, n2.data[0].id);
+    }
+});

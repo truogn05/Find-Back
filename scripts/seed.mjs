@@ -30,7 +30,7 @@ await transaction(async (d) => {
         if (!u) {
             const uid = id();
             await d.run(
-                'INSERT INTO users VALUES(?,?,?,?,?,?,?,?)',
+                'INSERT INTO users(id,email,password_hash,display_name,role,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
                 uid,
                 email,
                 passwordHash(pw),

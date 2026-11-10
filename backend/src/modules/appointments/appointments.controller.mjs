@@ -26,7 +26,7 @@ export async function createAppointment({ d, u, p, b }) {
     );
     const aid = id();
     await d.run(
-        'INSERT INTO appointments VALUES(?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO appointments(id,claim_id,proposed_by,starts_at,place,lat,lng,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
         aid,
         c.id,
         u.id,

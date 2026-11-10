@@ -4,8 +4,8 @@ import http from 'node:http';
 import { parse } from './core/body-parser.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-import { id, init, transaction } from './database/connection.mjs';
-import { dispatch } from './core/router.mjs';
+import { id, init, read, transaction } from './database/connection.mjs';
+import { dispatch, isReadOnly } from './core/router.mjs';
 import { HttpError, fail } from './middlewares/security.mjs';
 import { remove } from './integrations/storage/images.mjs';
 const types = {
@@ -52,7 +52,8 @@ export async function createApp() {
                 if (path === '/messenger/events' && req.method === 'GET')
                     return await streamEvents(req, res);
                 const { b, files } = await parse(req);
-                const data = await transaction((d) =>
+                const runDb = isReadOnly(req.method, path) ? read : transaction;
+                const data = await runDb((d) =>
                     dispatch(
                         {
                             d,
@@ -122,7 +123,7 @@ export async function createApp() {
             }
             res.setHeader(
                 'Content-Security-Policy',
-                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; connect-src 'self' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; frame-src https://accounts.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; connect-src 'self' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com https://*.supabase.co wss://*.supabase.co; frame-src https://accounts.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
             );
             res.setHeader('Content-Type', types[extname(p)] || 'application/octet-stream');
             res.end(req.method === 'HEAD' ? undefined : await readFile(p));

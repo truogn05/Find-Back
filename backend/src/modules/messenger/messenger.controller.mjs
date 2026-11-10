@@ -304,7 +304,12 @@ export async function setBlock({ d, u, p, b }) {
     requireRow(await d.get('SELECT id FROM users WHERE id=?', peer));
     if (peer === u.id) conflict();
     if (typeof b.blocked !== 'boolean') fail(422, 'INVALID_FIELD', 'Thiếu lựa chọn.');
-    if (b.blocked) await d.run('INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING', u.id, peer);
+    if (b.blocked)
+        await d.run(
+            'INSERT INTO blocks(user_id,blocked_id) VALUES(?,?) ON CONFLICT DO NOTHING',
+            u.id,
+            peer
+        );
     else await d.run('DELETE FROM blocks WHERE user_id=? AND blocked_id=?', u.id, peer);
     return { ok: true };
 }

@@ -185,7 +185,7 @@ export async function sendClaimMessage({ d, u, b, p }) {
     if (!['SUBMITTED', 'ACCEPTED', 'DISPUTED'].includes(c.status)) conflict();
     const msg = id();
     await d.run(
-        'INSERT INTO messages VALUES(?,?,?,?,?,?)',
+        'INSERT INTO messages(id,claim_id,sender_id,body,client_msg_id,created_at) VALUES(?,?,?,?,?,?)',
         msg,
         c.id,
         u.id,

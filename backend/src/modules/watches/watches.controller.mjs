@@ -34,7 +34,7 @@ export async function createWatch({ d, u, b }) {
         requireRow(await d.get('SELECT id FROM categories WHERE id=?', uuid(b.categoryId)));
     const wid = id();
     await d.run(
-        'INSERT INTO watches VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO watches(id,user_id,keyword,category_id,lat,lng,radius_m,expires_at,embedding,model_version,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
         wid,
         u.id,
         keyword,

@@ -15,6 +15,13 @@ const route = (method, path, auth, fn) => {
     routes.push({ method, re, keys, auth, fn });
 };
 for (const register of [accounts, posts, claims, notifications, admin, registerV2]) register(route);
+export function isReadOnly(method, path) {
+    if (method !== 'GET' && method !== 'HEAD') return false;
+    if (path === '/account/settings' || path === '/messenger/conversations') return false;
+    if (/^\/messenger\/conversations\/[^/]+\/messages$/.test(path)) return false;
+    if (/^\/admin\/(reports|disputes)\/[^/]+$/.test(path)) return false;
+    return true;
+}
 export async function dispatch(ctx, path) {
     const r = routes.find((r) => r.method === ctx.req.method && r.re.test(path));
     if (!r) notfound();

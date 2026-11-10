@@ -29,7 +29,7 @@ export async function registerUser({ d, b, ip }) {
         conflict('Email đã được sử dụng.');
     const uid = id();
     await d.run(
-        'INSERT INTO users VALUES(?,?,?,?,?,?,?,?)',
+        'INSERT INTO users(id,email,password_hash,display_name,role,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
         uid,
         email,
         passwordHash(password),
@@ -52,7 +52,13 @@ export async function login({ d, b, req, ip, res }) {
     await requireMfa(d, u, b.mfaCode);
     const existed = await d.get('SELECT id FROM sessions WHERE user_id=? LIMIT 1', u.id);
     const s = await session(d, u);
-    await d.run('INSERT INTO security_events VALUES(?,?,?,?)', id(), u.id, 'LOGIN', now());
+    await d.run(
+        'INSERT INTO security_events(id,user_id,action,created_at) VALUES(?,?,?,?)',
+        id(),
+        u.id,
+        'LOGIN',
+        now()
+    );
     if (existed) await notice(d, u.id, 'login:' + s.sid, 'NEW_LOGIN', {});
     res.setHeader('Set-Cookie', cookie(s.token));
     return s.data;

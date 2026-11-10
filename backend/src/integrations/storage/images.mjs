@@ -6,11 +6,18 @@ import { local, id } from '../../database/connection.mjs';
 import { fail } from '../../middlewares/security.mjs';
 const dir = resolve(local, 'images');
 await mkdir(dir, { recursive: true });
+
+const driver = process.env.STORAGE_DRIVER || 'local';
+const supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const supabaseBucket = process.env.SUPABASE_STORAGE_BUCKET || 'findback-images';
+
 let s3, commands, sharp;
 try {
     sharp = (await import('sharp')).default;
 } catch {}
-if (process.env.STORAGE_DRIVER === 'r2') {
+
+if (driver === 'r2') {
     commands = await import('@aws-sdk/client-s3');
     s3 = new commands.S3Client({
         region: 'auto',
@@ -22,11 +29,68 @@ if (process.env.STORAGE_DRIVER === 'r2') {
             secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
         },
     });
-} else if (process.env.NODE_ENV === 'production')
-    throw Error('Production requires STORAGE_DRIVER=r2');
+} else if (driver === 'supabase') {
+    if (!supabaseUrl || !supabaseKey) {
+        throw Error(
+            'STORAGE_DRIVER=supabase requires SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)'
+        );
+    }
+} else if (driver !== 'local') {
+    throw Error(`Unsupported STORAGE_DRIVER: ${driver}`);
+} else if (process.env.NODE_ENV === 'production') {
+    throw Error('Production requires STORAGE_DRIVER=r2 or STORAGE_DRIVER=supabase');
+}
+
+function supabaseHeaders(extra = {}) {
+    return {
+        Authorization: `Bearer ${supabaseKey}`,
+        apikey: supabaseKey,
+        ...extra,
+    };
+}
+
+export function storageInfo() {
+    return {
+        driver,
+        bucket:
+            driver === 'supabase'
+                ? supabaseBucket
+                : driver === 'r2'
+                  ? process.env.R2_BUCKET || null
+                  : dir,
+    };
+}
+
+export async function checkStorage() {
+    if (driver === 'local') return { ok: true, driver: 'local', location: dir };
+    if (driver === 'supabase') {
+        const res = await fetch(
+            `${supabaseUrl}/storage/v1/bucket/${encodeURIComponent(supabaseBucket)}`,
+            {
+                headers: supabaseHeaders(),
+                signal: AbortSignal.timeout(10000),
+            }
+        );
+        if (!res.ok) {
+            const detail = await res.text().catch(() => '');
+            throw Error(
+                `Supabase Storage bucket "${supabaseBucket}" HTTP ${res.status}: ${detail}`
+            );
+        }
+        const info = await res.json();
+        return {
+            ok: true,
+            driver: 'supabase',
+            bucket: info.name || supabaseBucket,
+            public: !!info.public,
+        };
+    }
+    return { ok: true, driver: 'r2', bucket: process.env.R2_BUCKET || null };
+}
+
 export async function save(bytes) {
     const key = id() + '.jpg';
-    if (s3)
+    if (s3) {
         await s3.send(
             new commands.PutObjectCommand({
                 Bucket: process.env.R2_BUCKET,
@@ -35,12 +99,29 @@ export async function save(bytes) {
                 ContentType: 'image/jpeg',
             })
         );
-    else await writeFile(resolve(dir, key), bytes);
+    } else if (driver === 'supabase') {
+        const res = await fetch(
+            `${supabaseUrl}/storage/v1/object/${encodeURIComponent(supabaseBucket)}/${encodeURIComponent(key)}`,
+            {
+                method: 'POST',
+                headers: supabaseHeaders({ 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }),
+                body: bytes,
+                signal: AbortSignal.timeout(15000),
+            }
+        );
+        if (!res.ok) {
+            const detail = await res.text().catch(() => '');
+            throw Error(`Supabase upload failed (${res.status}): ${detail.slice(0, 120)}`);
+        }
+    } else {
+        await writeFile(resolve(dir, key), bytes);
+    }
     return key;
 }
+
 export async function load(key) {
     if (!/^[\w-]+\.jpg$/.test(key)) throw Error('bad key');
-    if (s3)
+    if (s3) {
         return Buffer.from(
             await (
                 await s3.send(
@@ -48,18 +129,46 @@ export async function load(key) {
                 )
             ).Body.transformToByteArray()
         );
+    }
+    if (driver === 'supabase') {
+        const res = await fetch(
+            `${supabaseUrl}/storage/v1/object/${encodeURIComponent(supabaseBucket)}/${encodeURIComponent(key)}`,
+            {
+                headers: supabaseHeaders(),
+                signal: AbortSignal.timeout(15000),
+            }
+        );
+        if (!res.ok) throw Error(`Supabase load failed (${res.status})`);
+        return Buffer.from(await res.arrayBuffer());
+    }
     return readFile(resolve(dir, key));
 }
+
 export async function remove(key) {
-    if (s3)
+    if (!/^[\w-]+\.jpg$/.test(key)) throw Error('bad key');
+    if (s3) {
         await s3.send(
             new commands.DeleteObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key })
         );
-    else
+    } else if (driver === 'supabase') {
+        const res = await fetch(
+            `${supabaseUrl}/storage/v1/object/${encodeURIComponent(supabaseBucket)}/${encodeURIComponent(key)}`,
+            {
+                method: 'DELETE',
+                headers: supabaseHeaders(),
+                signal: AbortSignal.timeout(15000),
+            }
+        );
+        if (!res.ok && res.status !== 404) {
+            throw Error(`Supabase delete failed (${res.status})`);
+        }
+    } else {
         await unlink(resolve(dir, key)).catch((e) => {
             if (e.code !== 'ENOENT') throw e;
         });
+    }
 }
+
 export async function sanitize(b) {
     if (b.length > 5 * 1024 * 1024) fail(413, 'IMAGE_TOO_LARGE', 'Mỗi ảnh tối đa 5 MB.');
     const jpg = b[0] === 255 && b[1] === 216 && b[2] === 255,

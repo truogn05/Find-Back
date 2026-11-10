@@ -1,0 +1,190 @@
+export async function runMigrations({ db, pool }) {
+    const isPg = !!pool;
+    const nowIso = () => new Date().toISOString();
+
+    const exec = async (sql) => {
+        if (isPg) await pool.query(sql);
+        else db.exec(sql);
+    };
+
+    const qAll = async (sql, ...params) => {
+        if (isPg) {
+            let n = 0;
+            return (
+                await pool.query(
+                    sql.replace(/\?/g, () => '$' + ++n),
+                    params
+                )
+            ).rows;
+        }
+        return db.prepare(sql).all(...params);
+    };
+
+    const qGet = async (sql, ...params) => (await qAll(sql, ...params))[0] || null;
+
+    const qRun = async (sql, ...params) => {
+        if (isPg) {
+            let n = 0;
+            return pool.query(
+                sql.replace(/\?/g, () => '$' + ++n),
+                params
+            );
+        }
+        return db.prepare(sql).run(...params);
+    };
+
+    const hasColumn = async (table, column) => {
+        if (isPg) {
+            return !!(await qGet(
+                "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=? AND column_name=?",
+                table,
+                column
+            ));
+        }
+        const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+        return cols.some((c) => c.name === column);
+    };
+
+    const addColumnIfMissing = async (table, column, definition) => {
+        if (!(await hasColumn(table, column))) {
+            await exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+        }
+    };
+
+    await exec(
+        'CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);'
+    );
+
+    const migrations = [
+        {
+            version: '001_v3_auth_phone_profile',
+            name: 'Relax users.email for phone accounts, add user profile/phone fields, otp_codes, mfa_challenges, and extended security_events',
+            async up() {
+                if (isPg) {
+                    await exec('ALTER TABLE users ALTER COLUMN email DROP NOT NULL;');
+                } else {
+                    const cols = db.prepare('PRAGMA table_info(users)').all();
+                    const emailCol = cols.find((c) => c.name === 'email');
+                    if (emailCol && emailCol.notnull === 1) {
+                        const existingCols = cols.map((c) => c.name);
+                        const colDefs = cols.map((c) => {
+                            if (c.name === 'id') return 'id TEXT PRIMARY KEY';
+                            if (c.name === 'email') return 'email TEXT UNIQUE';
+                            if (c.name === 'role')
+                                return "role TEXT NOT NULL CHECK(role IN ('USER','ADMIN'))";
+                            if (c.name === 'status')
+                                return "status TEXT NOT NULL CHECK(status IN ('ACTIVE','LOCKED'))";
+                            const nn = c.notnull ? ' NOT NULL' : '';
+                            const def = c.dflt_value != null ? ` DEFAULT ${c.dflt_value}` : '';
+                            return `${c.name} ${c.type || 'TEXT'}${nn}${def}`;
+                        });
+                        db.exec('PRAGMA foreign_keys=OFF;');
+                        db.exec('BEGIN;');
+                        try {
+                            db.exec(`CREATE TABLE users_v3_tmp(${colDefs.join(',')});`);
+                            const list = existingCols.join(',');
+                            db.exec(`INSERT INTO users_v3_tmp(${list}) SELECT ${list} FROM users;`);
+                            db.exec('DROP TABLE users;');
+                            db.exec('ALTER TABLE users_v3_tmp RENAME TO users;');
+                            db.exec('COMMIT;');
+                        } catch (err) {
+                            db.exec('ROLLBACK;');
+                            throw err;
+                        } finally {
+                            db.exec('PRAGMA foreign_keys=ON;');
+                        }
+                    }
+                }
+
+                await addColumnIfMissing('users', 'phone', 'TEXT');
+                await addColumnIfMissing('users', 'phone_verified_at', 'TEXT');
+                await addColumnIfMissing('users', 'has_password', 'INTEGER NOT NULL DEFAULT 1');
+                await addColumnIfMissing('users', 'avatar_key', 'TEXT');
+                await addColumnIfMissing('users', 'locale', "TEXT NOT NULL DEFAULT 'vi'");
+                await addColumnIfMissing('users', 'theme', "TEXT NOT NULL DEFAULT 'system'");
+
+                await exec(
+                    'CREATE UNIQUE INDEX IF NOT EXISTS uq_users_phone ON users(phone) WHERE phone IS NOT NULL;'
+                );
+
+                await exec(
+                    "CREATE TABLE IF NOT EXISTS otp_codes(id TEXT PRIMARY KEY, target TEXT NOT NULL, channel TEXT NOT NULL CHECK(channel IN ('EMAIL','SMS')), purpose TEXT NOT NULL CHECK(purpose IN ('REGISTER','LOGIN','VERIFY_PHONE','VERIFY_EMAIL','RESET_PASSWORD')), user_id TEXT REFERENCES users(id), code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL DEFAULT 5, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL);"
+                );
+                await exec(
+                    'CREATE TABLE IF NOT EXISTS mfa_challenges(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), provider TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL);'
+                );
+
+                await addColumnIfMissing('security_events', 'ip', 'TEXT');
+                await addColumnIfMissing('security_events', 'user_agent', 'TEXT');
+                await addColumnIfMissing('security_events', 'metadata', 'TEXT');
+            },
+        },
+        {
+            version: '002_v3_indexes',
+            name: 'Add indexes for post listing, OTP lookup, security events, email jobs, and sessions',
+            async up() {
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at DESC, id ASC);'
+                );
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_posts_status_created ON posts(status, created_at DESC, id ASC);'
+                );
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_otp_target_purpose ON otp_codes(target, purpose, created_at DESC);'
+                );
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_security_events_user ON security_events(user_id, created_at DESC);'
+                );
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_email_jobs_status_next ON email_jobs(status, next_at);'
+                );
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id, revoked_at, expires_at);'
+                );
+            },
+        },
+        {
+            version: '003_supabase_rls_lockdown',
+            name: 'Enable Row Level Security on PostgreSQL public tables when role bypasses RLS (protects Supabase PostgREST anon access)',
+            async up() {
+                if (!isPg || process.env.SUPABASE_ENABLE_RLS === '0') return;
+                await exec(`
+                    DO $$
+                    DECLARE
+                        can_bypass boolean := false;
+                        r record;
+                    BEGIN
+                        SELECT (rolbypassrls OR rolsuper) INTO can_bypass
+                        FROM pg_roles
+                        WHERE rolname = current_user;
+
+                        IF can_bypass THEN
+                            FOR r IN
+                                SELECT tablename
+                                FROM pg_tables
+                                WHERE schemaname = 'public'
+                            LOOP
+                                EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
+                            END LOOP;
+                        END IF;
+                    END $$;
+                `);
+            },
+        },
+    ];
+
+    for (const m of migrations) {
+        const applied = await qGet(
+            'SELECT version FROM schema_migrations WHERE version=?',
+            m.version
+        );
+        if (applied) continue;
+        await m.up();
+        await qRun(
+            'INSERT INTO schema_migrations(version,name,applied_at) VALUES(?,?,?) ON CONFLICT(version) DO NOTHING',
+            m.version,
+            m.name,
+            nowIso()
+        );
+    }
+}
