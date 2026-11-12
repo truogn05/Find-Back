@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 export async function runMigrations({ db, pool }) {
     const isPg = !!pool;
     const nowIso = () => new Date().toISOString();
@@ -169,6 +171,23 @@ export async function runMigrations({ db, pool }) {
                         END IF;
                     END $$;
                 `);
+            },
+        },
+        {
+            version: '004_email_registration',
+            name: 'Email registration challenges, usernames and session preferences',
+            async up() {
+                await exec(
+                    readFileSync(new URL('./003-registration.sql', import.meta.url), 'utf8')
+                );
+                if (isPg) {
+                    await exec(
+                        readFileSync(
+                            new URL('./004-registration-postgres.sql', import.meta.url),
+                            'utf8'
+                        )
+                    );
+                }
             },
         },
     ];

@@ -7,6 +7,7 @@ import { resolve, extname, sep } from 'node:path';
 import { id, init, read, transaction } from './database/connection.mjs';
 import { dispatch, isReadOnly } from './core/router.mjs';
 import { HttpError, fail } from './middlewares/security.mjs';
+import { sendToEmail } from './integrations/email/send-email.mjs';
 import { remove } from './integrations/storage/images.mjs';
 const types = {
     '.html': 'text/html; charset=utf-8',
@@ -27,7 +28,7 @@ function reply(res, status, obj) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(obj));
 }
-export async function createApp() {
+export async function createApp({ sendRegistrationEmail = sendToEmail } = {}) {
     await init();
     return http.createServer(async (req, res) => {
         const requestId = id(),
@@ -57,6 +58,7 @@ export async function createApp() {
                     dispatch(
                         {
                             d,
+                            sendRegistrationEmail,
                             req,
                             res,
                             b,

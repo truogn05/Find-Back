@@ -36,6 +36,11 @@ if (!secret) {
         writeFileSync(path, secret, { mode: 0o600 });
     }
 }
+export function registrationDigest(challenge, code) {
+    return createHmac('sha256', secret)
+        .update('signup:' + challenge + ':' + code)
+        .digest('hex');
+}
 const enc = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
 const sign = (v) => createHmac('sha256', secret).update(v).digest('base64url');
 export function jwt(u, sid) {
@@ -63,8 +68,8 @@ export const publicUser = (u) => ({
     role: u.role,
     status: u.status,
 });
-export const cookie = (t) =>
-    `fb_refresh=${t}; Path=/api/v1/auth; HttpOnly; SameSite=Lax; ${prod ? 'Secure; ' : ''}Max-Age=${t ? 604800 : 0}`;
+export const cookie = (t, remember = true) =>
+    `fb_refresh=${t}; Path=/api/v1/auth; HttpOnly; SameSite=Lax${prod ? '; Secure' : ''}${!t ? '; Max-Age=0' : remember ? '; Max-Age=604800' : ''}`;
 export const refreshCookie = (req) =>
     (req.headers.cookie || '')
         .split(';')

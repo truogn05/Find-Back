@@ -2,9 +2,7 @@ import { id, now } from '../../database/connection.mjs';
 import {
     fail,
     text,
-    passwordHash,
     passwordOK,
-    publicUser,
     session,
     refreshCookie,
     cookie,
@@ -12,35 +10,9 @@ import {
     rate,
 } from '../../middlewares/security.mjs';
 import { requireMfa } from './mfa.routes.mjs';
-import { checkTurnstile } from './google.routes.mjs';
-import { conflict } from '../common/errors.mjs';
 import { notice } from '../notifications/notification.service.mjs';
 
 export const health = async () => ({ status: 'ok' });
-
-export async function registerUser({ d, b, ip }) {
-    rate('register:' + ip, 5, 3600000);
-    await checkTurnstile(b);
-    const email = text(b.email, 5, 254, 'Email').toLowerCase();
-    if (!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) fail(422, 'INVALID_FIELD', 'Email không hợp lệ.');
-    const password = text(b.password, 8, 128, 'Mật khẩu'),
-        name = text(b.displayName, 2, 80, 'Tên hiển thị');
-    if (await d.get('SELECT id FROM users WHERE email=?', email))
-        conflict('Email đã được sử dụng.');
-    const uid = id();
-    await d.run(
-        'INSERT INTO users(id,email,password_hash,display_name,role,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
-        uid,
-        email,
-        passwordHash(password),
-        name,
-        'USER',
-        'ACTIVE',
-        now(),
-        now()
-    );
-    return publicUser(await d.get('SELECT * FROM users WHERE id=?', uid));
-}
 
 export async function login({ d, b, req, ip, res }) {
     const email = text(b.email, 1, 254, 'Email').toLowerCase(),
@@ -60,7 +32,14 @@ export async function login({ d, b, req, ip, res }) {
         now()
     );
     if (existed) await notice(d, u.id, 'login:' + s.sid, 'NEW_LOGIN', {});
-    res.setHeader('Set-Cookie', cookie(s.token));
+    const remember = b.remember === true;
+    const family = await d.get('SELECT family_id FROM sessions WHERE id=?', s.sid);
+    await d.run(
+        'INSERT INTO session_preferences(family_id,remember) VALUES(?,?)',
+        family.family_id,
+        +remember
+    );
+    res.setHeader('Set-Cookie', cookie(s.token, remember));
     return s.data;
 }
 
@@ -86,7 +65,11 @@ export async function refreshSession({ d, req, res }) {
     if (u.status !== 'ACTIVE') fail(401, 'SESSION_EXPIRED', 'Phiên đăng nhập không hợp lệ.');
     const n = await session(d, u, s.family_id);
     await d.run('UPDATE sessions SET revoked_at=?,replaced_by=? WHERE id=?', now(), n.sid, s.id);
-    res.setHeader('Set-Cookie', cookie(n.token));
+    const pref = await d.get(
+        'SELECT remember FROM session_preferences WHERE family_id=?',
+        s.family_id
+    );
+    res.setHeader('Set-Cookie', cookie(n.token, pref ? !!pref.remember : true));
     return n.data;
 }
 

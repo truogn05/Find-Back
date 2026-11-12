@@ -97,20 +97,20 @@ export async function verifyEmail({ d, b, ip }) {
 export async function requestPasswordReset({ d, b, ip }) {
     rate('reset:' + ip, 10, 3600000);
     const email = text(b.email, 5, 254, 'Email').toLowerCase();
+    rate('reset-email:' + email, 3, 3600000);
     const u = await d.get("SELECT * FROM users WHERE email=? AND status='ACTIVE'", email);
-    if (u) {
-        rate('reset-email:' + email, 3, 3600000);
-        await tokenFor(d, u, 'RESET');
-    }
+    if (u) await tokenFor(d, u, 'RESET');
     return { ok: true };
 }
 
 export async function resetPassword({ d, b, ip }) {
     rate('reset-token:' + ip, 20, 3600000);
+    if (b.confirmPassword !== undefined && b.confirmPassword !== b.password)
+        fail(422, 'PASSWORD_MISMATCH', 'Mật khẩu xác nhận không khớp.');
     const pw = text(b.password, 8, 128, 'Mật khẩu');
     const t = await consume(d, b, 'RESET');
     await d.run(
-        'UPDATE users SET password_hash=?,updated_at=? WHERE id=?',
+        'UPDATE users SET password_hash=?,updated_at=?,has_password=1 WHERE id=?',
         passwordHash(pw),
         now(),
         t.user_id
@@ -128,7 +128,7 @@ export async function changePassword({ d, u, b }) {
     if (!passwordOK(text(b.oldPassword, 1, 128, 'Mật khẩu'), u.password_hash))
         fail(403, 'WRONG_PASSWORD', 'Mật khẩu hiện tại không đúng.');
     await d.run(
-        'UPDATE users SET password_hash=?,updated_at=? WHERE id=?',
+        'UPDATE users SET password_hash=?,updated_at=?,has_password=1 WHERE id=?',
         passwordHash(text(b.password, 8, 128, 'Mật khẩu mới')),
         now(),
         u.id

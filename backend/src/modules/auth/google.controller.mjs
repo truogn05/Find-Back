@@ -1,16 +1,7 @@
-import { randomBytes } from 'node:crypto';
-import { id, now } from '../../database/connection.mjs';
-import {
-    session,
-    cookie,
-    text,
-    fail,
-    rate,
-    passwordOK,
-    passwordHash,
-} from '../../middlewares/security.mjs';
+import { now } from '../../database/connection.mjs';
+import { session, cookie, text, fail, rate, passwordOK } from '../../middlewares/security.mjs';
 import { requireMfa } from './mfa.routes.mjs';
-import { settings, conflict } from '../common/access.mjs';
+import { conflict } from '../common/access.mjs';
 
 async function identity(b) {
     if (!process.env.GOOGLE_CLIENT_ID)
@@ -53,45 +44,16 @@ export const googleConfig = async () => ({
 export async function googleLogin({ d, b, ip, res }) {
     rate('google:' + ip, 10, 60000);
     const p = await identity(b);
-    let row = await d.get(
+    const row = await d.get(
         'SELECT u.* FROM users u JOIN google_identities g ON g.user_id=u.id WHERE g.subject=?',
         p.sub
     );
-    if (!row) {
-        const email = p.email.toLowerCase();
-        if (await d.get('SELECT id FROM users WHERE email=?', email))
-            conflict(
-                'Email đã có tài khoản. Hãy đăng nhập bằng mật khẩu rồi liên kết Google trong trang bảo mật.'
-            );
-        if (!email.endsWith('@gmail.com') && !p.hd)
-            fail(
-                403,
-                'GOOGLE_EMAIL',
-                'Chỉ tạo tài khoản mới từ Gmail hoặc Google Workspace đã xác thực.'
-            );
-        const uid = id();
-        await d.run(
-            'INSERT INTO users(id,email,password_hash,display_name,role,status,created_at,updated_at,has_password) VALUES(?,?,?,?,?,?,?,?,?)',
-            uid,
-            email,
-            passwordHash(randomBytes(32).toString('hex')),
-            String(p.name || email).slice(0, 80),
-            'USER',
-            'ACTIVE',
-            now(),
-            now(),
-            0
+    if (!row)
+        fail(
+            403,
+            'GOOGLE_SIGNUP_DISABLED',
+            'Tạo tài khoản bằng email và mã xác thực tại trang đăng ký.'
         );
-        await d.run(
-            'INSERT INTO google_identities(subject,user_id,created_at) VALUES(?,?,?)',
-            p.sub,
-            uid,
-            now()
-        );
-        await settings(d, uid);
-        await d.run('UPDATE account_settings SET verified_at=? WHERE user_id=?', now(), uid);
-        row = await d.get('SELECT * FROM users WHERE id=?', uid);
-    }
     if (row.status !== 'ACTIVE') fail(403, 'LOCKED', 'Tài khoản bị khóa.');
     await requireMfa(d, row, b.mfaCode);
     const s = await session(d, row);

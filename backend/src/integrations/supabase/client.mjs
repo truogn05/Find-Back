@@ -1,5 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
-
 const url = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const secretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -8,7 +6,7 @@ const jwksUrl =
 
 export const supabaseAdmin =
     url && secretKey
-        ? createClient(url, secretKey, {
+        ? (await import('@supabase/supabase-js')).createClient(url, secretKey, {
               auth: { autoRefreshToken: false, persistSession: false },
           })
         : null;
