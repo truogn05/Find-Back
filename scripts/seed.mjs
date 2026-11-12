@@ -5,6 +5,7 @@ import { setLocation } from '../backend/src/modules/geolocation/geolocation.serv
 import { readFile } from 'node:fs/promises';
 await init();
 const onlyAdmin = process.argv.includes('--admin-only');
+const accountsOnly = process.argv.includes('--accounts-only');
 if (process.env.NODE_ENV === 'production' && !onlyAdmin)
     throw Error('Do not seed demo data in production. Use --admin-only.');
 await transaction(async (d) => {
@@ -45,7 +46,7 @@ await transaction(async (d) => {
         if (u.role !== role) throw Error('Existing seed email has wrong role');
         users[key] = u.id;
     }
-    if (onlyAdmin) return;
+    if (onlyAdmin || accountsOnly) return;
     const cats = await d.all('SELECT * FROM categories'),
         areas = await d.all('SELECT * FROM areas');
     for (const [user, type, status, title, description, cat, area, file, days, loc] of [
@@ -154,5 +155,9 @@ await transaction(async (d) => {
 });
 await close();
 console.log(
-    onlyAdmin ? 'Admin ready.' : 'Dữ liệu mẫu đã sẵn sàng. Tất cả mật khẩu demo: FindBack123!'
+    onlyAdmin
+        ? 'Admin ready.'
+        : accountsOnly
+          ? 'Tài khoản thử nghiệm đã sẵn sàng (không tạo tin mẫu).'
+          : 'Dữ liệu mẫu đã sẵn sàng. Tất cả mật khẩu demo: FindBack123!'
 );

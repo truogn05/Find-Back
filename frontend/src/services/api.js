@@ -50,7 +50,10 @@ export async function api(path, method = 'GET', body, raw = false, retry = true)
         try {
             j = await r.json();
         } catch {}
-        throw Error(j?.error?.message || 'Không thể kết nối hệ thống.');
+        const error = Error(j?.error?.message || 'Không thể kết nối hệ thống.');
+        error.code = j?.error?.code;
+        error.status = r.status;
+        throw error;
     }
     return raw ? r.blob() : r.status === 204 ? null : r.json();
 }

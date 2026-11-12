@@ -6,10 +6,10 @@ import { hydrate } from '../components/post-card.js';
 import { viewState } from '../stores/view-state.js';
 import { header } from '../layouts/header.js';
 import { isV2, publicV2, mountV2, mountPicker } from '../features/index.js';
-import { googleButton, antiBot } from '../features/auth/identity.js';
+import { antiBot } from '../features/auth/identity.js';
 import { home } from '../pages/home.js';
 import { listPosts } from '../features/posts/list.js';
-import { auth } from '../features/auth/login-page.js';
+import { auth, verificationPage, startVerificationTimer } from '../features/auth/login-page.js';
 import { detail } from '../features/posts/detail.js';
 import { postForm } from '../features/posts/form.js';
 import { matches, search } from '../features/matching/pages.js';
@@ -73,6 +73,7 @@ export async function render() {
         if (p === '/') out = await home();
         else if (p === '/posts') out = await listPosts();
         else if (p === '/login' || p === '/register') out = auth(p === '/register');
+        else if (p === '/register/verify') out = verificationPage();
         else if (p === '/new') {
             if (!requireUser()) return;
             out = await postForm();
@@ -97,7 +98,7 @@ export async function render() {
             out = await claimDetail(m[1]);
         } else if (p === '/profile' || p === '/notifications') {
             if (!requireUser()) return;
-            out = p === '/profile' ? profile() : await notifications();
+            out = p === '/profile' ? await profile() : await notifications();
         } else if (p.startsWith('/admin')) {
             if (!requireUser(true)) return;
             if (p === '/admin') out = await adminHome();
@@ -110,24 +111,14 @@ export async function render() {
         if (e !== viewState.epoch) return;
         app.innerHTML = out || empty('Không tìm thấy trang.');
         await hydrate();
-        if (p === '/login' || p === '/register') {
+        if (p === '/register/verify') viewState.cleanup = startVerificationTimer();
+        if (p === '/register') {
             try {
                 const cfg = await get('/account/google/config');
                 if (e !== viewState.epoch) return;
-                if (p === '/register')
-                    viewState.cleanup = await antiBot($('#turnstile-box'), cfg.turnstileSiteKey);
-                await googleButton($('#google-login'), cfg.clientId, async (credential) => {
-                    try {
-                        const r = await post('/auth/google', {
-                            credential,
-                            mfaCode: $('#app [name=mfaCode]')?.value || '',
-                        });
-                        setSession(r.accessToken, r.user);
-                        nav('/');
-                    } catch (err) {
-                        toast(err.message);
-                    }
-                });
+                const cleanup = await antiBot($('#turnstile-box'), cfg.turnstileSiteKey);
+                if (e !== viewState.epoch) cleanup?.();
+                else viewState.cleanup = cleanup;
             } catch (err) {
                 toast(err.message);
             }

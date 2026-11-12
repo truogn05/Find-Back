@@ -112,3 +112,7 @@ npm run check:layout
 ```
 
 Không chạy `seed:demo` khi đang dùng dữ liệu thật. Nếu thay thế bản v2 cũ bằng thư mục mới, dừng máy chủ cũ và sao lưu rồi sao chép `.env` và `.local/` (hoặc giữ nguyên đường dẫn `DATA_DIR` đã cấu hình). Không đưa các dữ liệu này lên Git. Mô hình mới nằm ở `frontend/public/models/`, URL công khai `/models/mobilenet_v3_small.tflite` không đổi.
+
+## Nâng cấp giao diện khách và tài khoản
+
+Xem [hướng dẫn tài khoản và email](docs/account-upgrade.md). Đăng ký mới yêu cầu email, tên người dùng, họ tên, mật khẩu và xác nhận mật khẩu; chỉ tạo tài khoản khi nhập đúng mã 6 chữ số. Để tạo riêng tài khoản thử nghiệm cục bộ, chạy `npm run seed:accounts` (không thêm tin mẫu, không đặt lại mật khẩu đã tồn tại).

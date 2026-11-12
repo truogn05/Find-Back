@@ -15,8 +15,17 @@ const env = {
     FRONTEND_ORIGIN: origin,
     NODE_ENV: 'test',
     DATABASE_URL: '',
+    SUPABASE_URL: '',
+    SUPABASE_SECRET_KEY: '',
+    SUPABASE_SERVICE_ROLE_KEY: '',
+    SUPABASE_PUBLISHABLE_KEY: '',
     STORAGE_DRIVER: 'local',
     PROXY_SECRET: '',
+    RESEND_API_KEY: '',
+    GMAIL_USER: '',
+    GMAIL_APP_PASSWORD: '',
+    TURNSTILE_SECRET_KEY: '',
+    VAPID_PRIVATE_KEY: '',
     IMAGE_MAGICK: process.env.IMAGE_MAGICK || '',
 };
 async function req(path, method = 'GET', b, client = '', expected = 200, headers = {}) {
@@ -255,6 +264,13 @@ test('V2-04: verification token, single-use reset, password update and outbox', 
         .prepare("SELECT body FROM email_jobs WHERE user_id=? AND event_key LIKE 'RESET:%'")
         .get(clients.chi.user.id)
         .body.match(/#([a-f0-9]{64})/)[1];
+    await req(
+        '/account/password/reset',
+        'POST',
+        { token: reset, password: 'NewPassword123!', confirmPassword: 'incorrect' },
+        '',
+        422
+    );
     await req('/account/password/reset', 'POST', { token: reset, password: 'NewPassword123!' });
     await req(
         '/account/password/reset',
@@ -369,6 +385,7 @@ test('V2-07: v3 migrations, schema columns, SQL pagination and db health', async
         .map((r) => r.version);
     assert.ok(migrations.includes('001_v3_auth_phone_profile'));
     assert.ok(migrations.includes('002_v3_indexes'));
+    assert.ok(migrations.includes('004_email_registration'));
     const userCols = db.prepare('PRAGMA table_info(users)').all();
     for (const col of [
         'phone',
@@ -389,6 +406,8 @@ test('V2-07: v3 migrations, schema columns, SQL pagination and db health', async
         .map((r) => r.name);
     assert.ok(tables.includes('otp_codes'));
     assert.ok(tables.includes('mfa_challenges'));
+    for (const table of ['pending_registrations', 'user_usernames', 'session_preferences'])
+        assert.ok(tables.includes(table));
     db.close();
 
     const p1 = await (await fetch(origin + '/api/v1/posts?limit=2')).json();

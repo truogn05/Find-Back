@@ -11,6 +11,10 @@ Object.assign(process.env, {
     DATA_DIR: directory,
     NODE_ENV: 'test',
     DATABASE_URL: '',
+    SUPABASE_URL: '',
+    SUPABASE_SECRET_KEY: '',
+    SUPABASE_SERVICE_ROLE_KEY: '',
+    SUPABASE_PUBLISHABLE_KEY: '',
     STORAGE_DRIVER: 'local',
     PROXY_SECRET: '',
     JWT_SECRET: '',
@@ -55,12 +59,17 @@ try {
         '/account',
         '/admin/insights',
         '/watches',
+        '/login',
+        '/register',
+        '/register/verify',
+        '/forgot-password',
+        '/reset-password',
     ]) {
         const response = await fetch(origin + url);
         assert.equal(response.status, 200, url);
         assert.deepEqual(Buffer.from(await response.arrayBuffer()), html, url);
     }
-    console.log(`PASS: ${assets.length} static assets and 7 page URLs (HTTP and dist).`);
+    console.log(`PASS: ${assets.length} static assets and 12 page URLs (HTTP and dist).`);
 } finally {
     if (server?.listening) await new Promise((resolve) => server.close(resolve));
     await closeDatabase?.();

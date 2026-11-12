@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v4';
+const CACHE = 'findback-shell-v5';
 const SHELL = [
     '/',
     '/style.css',
@@ -50,6 +50,10 @@ const SHELL = [
     '/src/services/api.js',
     '/src/stores/view-state.js',
     '/src/styles/base.css',
+    '/src/styles/account.css',
+    '/src/features/auth/registration-state.js',
+    '/images/findback-journey.svg',
+    '/images/findback-community.svg',
     '/src/styles/community.css',
     '/src/utils/dom.js',
 ];

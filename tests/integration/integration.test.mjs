@@ -5,6 +5,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 let proc, dir;
 const origin = 'http://localhost:3199';
 const clients = {};
@@ -15,8 +16,17 @@ const env = {
     FRONTEND_ORIGIN: origin,
     NODE_ENV: 'test',
     DATABASE_URL: '',
+    SUPABASE_URL: '',
+    SUPABASE_SECRET_KEY: '',
+    SUPABASE_SERVICE_ROLE_KEY: '',
+    SUPABASE_PUBLISHABLE_KEY: '',
     STORAGE_DRIVER: 'local',
     PROXY_SECRET: '',
+    RESEND_API_KEY: '',
+    GMAIL_USER: '',
+    GMAIL_APP_PASSWORD: '',
+    TURNSTILE_SECRET_KEY: '',
+    VAPID_PRIVATE_KEY: '',
     IMAGE_MAGICK: process.env.IMAGE_MAGICK || '',
 };
 async function req(path, method = 'GET', b, client = '', expected = 200, headers = {}) {
@@ -57,7 +67,7 @@ before(async () => {
     dir = await mkdtemp(join(tmpdir(), 'fb-test-'));
     env.DATA_DIR = dir;
     execFileSync(process.execPath, ['scripts/seed.mjs'], { env, stdio: 'ignore' });
-    proc = spawn(process.execPath, ['backend/src/server.mjs'], {
+    proc = spawn(process.execPath, ['tests/fixtures/auth-server.mjs'], {
         env,
         stdio: ['ignore', 'ignore', 'inherit'],
     });
@@ -77,22 +87,51 @@ after(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 test('T01 account, private fields, refresh rotation and logout', async () => {
+    const signup = {
+        displayName: 'Người thử',
+        username: 'test_user',
+        email: 'test@findback.test',
+        password: 'FindBack123!',
+        confirmPassword: 'FindBack123!',
+    };
+    const challenge = await req('/auth/register', 'POST', signup, 'test', 201);
+    assert.ok(challenge.registrationId);
+    assert.equal(challenge.code, undefined);
+    await req('/auth/login', 'POST', signup, 'test', 401);
+    const code = JSON.parse((await readFile(join(dir, 'test-mail.jsonl'), 'utf8')).trim()).code;
     await req(
-        '/auth/register',
+        '/auth/register/verify',
         'POST',
-        { displayName: 'Người thử', email: 'test@findback.test', password: 'FindBack123!' },
+        { registrationId: challenge.registrationId, code: code === '000000' ? '000001' : '000000' },
         'test',
-        201
+        422
     );
     await req(
-        '/auth/register',
+        '/auth/register/resend',
         'POST',
-        { displayName: 'Người thử', email: 'TEST@findback.test', password: 'FindBack123!' },
+        { registrationId: challenge.registrationId },
         'test',
-        409
+        429
     );
+    const verified = await req(
+        '/auth/register/verify',
+        'POST',
+        { registrationId: challenge.registrationId, code },
+        'test'
+    );
+    assert.equal(verified.username, 'test_user');
+    await req(
+        '/auth/register/verify',
+        'POST',
+        { registrationId: challenge.registrationId, code },
+        'test',
+        410
+    );
+    await req('/auth/register', 'POST', { ...signup, email: 'TEST@findback.test' }, 'test', 409);
     await login('test');
     assert.equal(clients.test.user.role, 'USER');
+    assert.equal((await req('/me', 'GET', undefined, 'test')).username, 'test_user');
+    assert.ok((await req('/account/settings', 'GET', undefined, 'test')).verified_at);
     const old = { ...clients.test };
     await req('/auth/refresh', 'POST', {}, 'test');
     clients.old = old;
@@ -318,4 +357,107 @@ test('T09/T10/T17 report, dispute, audit, lock', async () => {
         'admin'
     );
     await req('/me', 'GET', undefined, 'chi', 401);
+});
+
+test('AUTH-OTP: confirmation, failed mail, uniqueness, expiry, resend, attempt limit and remember cookie', async () => {
+    const base = {
+        displayName: 'Người kiểm thử',
+        username: 'otp_user',
+        email: 'otp@findback.test',
+        password: 'FindBack123!',
+        confirmPassword: 'FindBack123!',
+    };
+    await req('/auth/register', 'POST', { ...base, confirmPassword: 'wrong' }, '', 422);
+    await req('/auth/register', 'POST', { ...base, username: 'test_user' }, '', 409);
+    await req('/auth/register', 'POST', { ...base, email: 'unavailable@findback.test' }, '', 503);
+    const db = new DatabaseSync(join(dir, 'findback.sqlite'));
+    assert.equal(
+        db
+            .prepare(
+                "SELECT COUNT(*) AS n FROM pending_registrations WHERE email='unavailable@findback.test'"
+            )
+            .get().n,
+        0
+    );
+    const challenge = await req('/auth/register', 'POST', base, '', 201);
+    const mail = async () =>
+        JSON.parse(
+            (await readFile(join(dir, 'test-mail.jsonl'), 'utf8')).trim().split('\n').at(-1)
+        );
+    const old = await mail();
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users WHERE email=?').get(base.email).n, 0);
+    for (let i = 0; i < 5; i++)
+        await req(
+            '/auth/register/verify',
+            'POST',
+            {
+                registrationId: challenge.registrationId,
+                code: old.code === '000000' ? '000001' : '000000',
+            },
+            '',
+            422
+        );
+    await req(
+        '/auth/register/verify',
+        'POST',
+        { registrationId: challenge.registrationId, code: old.code },
+        '',
+        429
+    );
+    db.prepare('UPDATE pending_registrations SET next_send_at=? WHERE id=?').run(
+        '2000-01-01T00:00:00Z',
+        challenge.registrationId
+    );
+    const rotated = await req('/auth/register/resend', 'POST', {
+        registrationId: challenge.registrationId,
+    });
+    assert.notEqual(rotated.registrationId, challenge.registrationId);
+    await req(
+        '/auth/register/verify',
+        'POST',
+        { registrationId: challenge.registrationId, code: old.code },
+        '',
+        410
+    );
+    const fresh = await mail();
+    db.prepare('UPDATE pending_registrations SET expires_at=? WHERE id=?').run(
+        '2000-01-01T00:00:00Z',
+        rotated.registrationId
+    );
+    await req(
+        '/auth/register/verify',
+        'POST',
+        { registrationId: rotated.registrationId, code: fresh.code },
+        '',
+        410
+    );
+    db.close();
+    async function rawLogin(remember) {
+        const response = await fetch(origin + '/api/v1/auth/login', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: 'test@findback.test',
+                password: 'FindBack123!',
+                remember,
+            }),
+        });
+        assert.equal(response.status, 200);
+        return response.headers.get('set-cookie');
+    }
+    const sessionCookie = await rawLogin(false);
+    assert.match(sessionCookie, /HttpOnly/);
+    assert.doesNotMatch(sessionCookie, /Max-Age/);
+    const refreshed = await fetch(origin + '/api/v1/auth/refresh', {
+        method: 'POST',
+        headers: {
+            Origin: origin,
+            Cookie: sessionCookie.split(';')[0],
+            'Content-Type': 'application/json',
+        },
+        body: '{}',
+    });
+    assert.equal(refreshed.status, 200);
+    assert.doesNotMatch(refreshed.headers.get('set-cookie'), /Max-Age/);
+    assert.match(await rawLogin(true), /Max-Age=604800/);
 });

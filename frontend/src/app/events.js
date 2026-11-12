@@ -9,6 +9,18 @@ import { viewState } from '../stores/view-state.js';
 import { embed } from '../features/matching/embedder.js';
 import { readLocation } from '../features/map/map.js';
 import { chat } from '../features/claims/pages.js';
+import { registration, setRegistration } from '../features/auth/registration-state.js';
+
+app.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-password-toggle]');
+    if (!button) return;
+    const input = button.previousElementSibling;
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.textContent = visible ? 'Ẩn' : 'Hiện';
+    button.setAttribute('aria-pressed', String(visible));
+    button.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+});
 
 app.addEventListener('change', (e) => {
     if (e.target.name === 'images' && $('#previews')) {
@@ -29,7 +41,12 @@ app.addEventListener('submit', async (e) => {
     e.preventDefault();
     const submit = f.querySelector('button:not([type=button])');
     if (submit?.disabled) return;
-    if (submit) submit.disabled = true;
+    if (submit) {
+        submit.disabled = true;
+        submit.dataset.busy = 'true';
+    }
+    const error = f.querySelector('.account-error');
+    if (error) error.hidden = true;
     try {
         const a = f.dataset.form,
             b = fm(f);
@@ -42,12 +59,33 @@ app.addEventListener('submit', async (e) => {
             return;
         }
         if (a === 'register') {
-            await post('/auth/register', b);
-            toast('Đăng ký thành công.');
-            nav('/login');
+            if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
+            setRegistration(await post('/auth/register', b));
+            nav('/register/verify');
+            return;
+        }
+        if (a === 'register-verify' || a === 'register-resend') {
+            const pending = registration();
+            if (!pending) throw Error('Vui lòng đăng ký lại.');
+            if (a === 'register-verify') {
+                await post('/auth/register/verify', {
+                    registrationId: pending.registrationId,
+                    code: b.code,
+                });
+                setRegistration(null);
+                toast('Xác thực thành công. Bạn có thể đăng nhập.');
+                nav('/login', true);
+            } else {
+                setRegistration(
+                    await post('/auth/register/resend', { registrationId: pending.registrationId })
+                );
+                toast('Đã gửi mã mới.');
+                render();
+            }
+            return;
         }
         if (a === 'login') {
-            const r = await post('/auth/login', b);
+            const r = await post('/auth/login', { ...b, remember: f.elements.remember.checked });
             setSession(r.accessToken, r.user);
             const next = new URLSearchParams(location.search).get('next');
             nav(next && /^\/(?![\/\\])/.test(next) ? next : '/');
@@ -139,11 +177,23 @@ app.addEventListener('submit', async (e) => {
             $('#chat').scrollTop = $('#chat').scrollHeight;
         }
     } catch (err) {
-        toast(err.message);
+        if (f.dataset.form === 'login' && err.code === 'MFA_REQUIRED') {
+            const box = f.querySelector('#legacy-mfa');
+            box.hidden = false;
+            f.elements.mfaCode.disabled = false;
+            f.elements.mfaCode.focus();
+        }
+        if (error) {
+            error.textContent = err.message;
+            error.hidden = false;
+        } else toast(err.message);
         if ($('#ai-progress') && f.dataset.form === 'image-search')
             $('#ai-progress').textContent = err.message;
     } finally {
-        if (submit) submit.disabled = false;
+        if (submit) {
+            delete submit.dataset.busy;
+            submit.disabled = false;
+        }
     }
 });
 async function act(el) {
