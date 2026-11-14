@@ -1,9 +1,17 @@
-import { registerUser, resendRegistration, verifyRegistration } from './registration.service.mjs';
-import { health, login, refreshSession, logout } from './auth.controller.mjs';
+import { resendRegistration, verifyRegistration } from './registration.service.mjs';
+import {
+    health,
+    sendRegisterOtp,
+    registerUser,
+    login,
+    refreshSession,
+    logout,
+} from './auth.controller.mjs';
 import { registerUsers } from '../users/users.routes.mjs';
 
 export function register(route) {
     route('GET', '/health', 'public', health);
+    route('POST', '/auth/register-otp', 'public', sendRegisterOtp);
     route('POST', '/auth/register', 'public', registerUser);
     route('POST', '/auth/register/resend', 'public', resendRegistration);
     route('POST', '/auth/register/verify', 'public', verifyRegistration);

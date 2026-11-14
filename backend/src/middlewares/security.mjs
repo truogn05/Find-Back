@@ -65,18 +65,29 @@ export const publicUser = (u) => ({
     id: u.id,
     email: u.email,
     displayName: u.display_name,
+    username: u.username || null,
+    phone: u.phone || null,
+    gender: u.gender || null,
+    address: u.address || null,
+    profileCompleted: !!u.profile_completed,
     role: u.role,
     status: u.status,
 });
-export const cookie = (t, remember = true) =>
-    `fb_refresh=${t}; Path=/api/v1/auth; HttpOnly; SameSite=Lax${prod ? '; Secure' : ''}${!t ? '; Max-Age=0' : remember ? '; Max-Age=604800' : ''}`;
+export const cookie = (t, remember = true) => {
+    const sec = prod ? '; Secure' : '';
+    if (!t) return `fb_refresh=; Path=/api/v1/auth; HttpOnly; SameSite=Lax${sec}; Max-Age=0`;
+    if (remember === false)
+        return `fb_refresh=${t}; Path=/api/v1/auth; HttpOnly; SameSite=Lax${sec}`;
+    const maxAge = typeof remember === 'number' ? remember : 604800;
+    return `fb_refresh=${t}; Path=/api/v1/auth; HttpOnly; SameSite=Lax${sec}; Max-Age=${maxAge}`;
+};
 export const refreshCookie = (req) =>
     (req.headers.cookie || '')
         .split(';')
         .map((x) => x.trim())
         .find((x) => x.startsWith('fb_refresh='))
         ?.slice(11) || '';
-export async function session(d, u, family = id()) {
+export async function session(d, u, family = id(), ttlMs = 604800000) {
     const token = randomBytes(32).toString('hex'),
         sid = id();
     await d.run(
@@ -85,7 +96,7 @@ export async function session(d, u, family = id()) {
         u.id,
         family,
         hash(token),
-        new Date(Date.now() + 604800000).toISOString()
+        new Date(Date.now() + ttlMs).toISOString()
     );
     return { sid, token, data: { user: publicUser(u), accessToken: jwt(u, sid) } };
 }

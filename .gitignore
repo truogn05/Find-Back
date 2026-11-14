@@ -13,3 +13,5 @@ frontend/public/wasm/
 # AGENT
 .agents/
 AGENTS.md
+graphify-out/
+.graphifyignore

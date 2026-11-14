@@ -190,6 +190,23 @@ export async function runMigrations({ db, pool }) {
                 }
             },
         },
+        {
+            version: '005_v3_user_profile_username',
+            name: 'Add username, gender, address, and profile_completed columns to users table',
+            async up() {
+                await addColumnIfMissing('users', 'username', 'TEXT');
+                await addColumnIfMissing('users', 'gender', 'TEXT');
+                await addColumnIfMissing('users', 'address', 'TEXT');
+                await addColumnIfMissing(
+                    'users',
+                    'profile_completed',
+                    'INTEGER NOT NULL DEFAULT 0'
+                );
+                await exec(
+                    'CREATE UNIQUE INDEX IF NOT EXISTS uq_users_username ON users(username) WHERE username IS NOT NULL;'
+                );
+            },
+        },
     ];
 
     for (const m of migrations) {
