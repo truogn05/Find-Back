@@ -1,7 +1,21 @@
-import { esc, link } from '../../components/ui.js';
-import { registration } from './registration-state.js';
+import { esc } from '../../components/ui.js';
 
-export function accountFrame(content, mode = '') {
+const ICONS = {
+    shieldCheck:
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    mail: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+    lock: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    shield: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    user: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    at: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>',
+    phone: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+    pin: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+    eyeOff: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>',
+};
+
+export function accountFrame(content, mode = '', { showSocial = false } = {}) {
+    const isReg = mode === 'register' || mode === true;
+    const isLogin = mode === 'login' || mode === false;
     return `<section class="account-layout">
         <aside class="account-intro">
             <img src="/images/findback-community.svg" alt="Minh họa cộng đồng và vị trí đồ thất lạc" width="550" height="350">
@@ -9,68 +23,53 @@ export function accountFrame(content, mode = '') {
             <p>Tìm kiếm bằng hình ảnh, kết nối qua bản đồ và trao đổi an toàn với cộng đồng.</p>
             <div class="account-values"><span>✓ Kết nối</span><span>✓ Bảo vệ thông tin</span><span>✓ Xác minh bàn giao</span></div>
         </aside>
-        <div class="account-card">
-            <nav class="account-tabs" aria-label="Tài khoản">
-                <a data-nav href="/login" ${mode === 'login' ? 'aria-current="page"' : ''}>Đăng nhập</a>
-                <a data-nav href="/register" ${mode === 'register' ? 'aria-current="page"' : ''}>Đăng ký</a>
-            </nav>
-            <div class="account-content">${content}</div>
+        <div class="auth-card">
+            <div class="auth-tabs" role="tablist">
+                <a href="/login" data-nav role="tab" aria-selected="${isLogin}" class="auth-tab ${isLogin ? 'is-active' : ''}">ĐĂNG NHẬP</a>
+                <a href="/register" data-nav role="tab" aria-selected="${isReg}" class="auth-tab ${isReg ? 'is-active' : ''}">ĐĂNG KÝ</a>
+            </div>
+            <div class="auth-card-body">
+                ${content}
+                ${showSocial ? `<div class="auth-divider"><span>Hoặc tiếp tục bằng</span></div><div id="google-login"></div><div class="auth-card-footer">${isReg ? 'Đã có tài khoản? <a href="/login" data-nav>Đăng nhập ngay</a>' : 'Chưa có tài khoản? <a href="/register" data-nav>Đăng ký ngay</a>'}</div>` : ''}
+            </div>
         </div>
     </section>`;
 }
-export function passwordField(name, title, autocomplete, min = 8) {
-    return `<label>${title}<span class="password-wrap"><input name="${name}" type="password" required minlength="${min}" maxlength="128" autocomplete="${autocomplete}" placeholder="${title}"><button class="password-toggle" type="button" data-password-toggle aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></span></label>`;
+
+export function passwordField(
+    name,
+    title,
+    autocomplete = 'current-password',
+    min = 8,
+    placeholder = title
+) {
+    return `<div class="auth-field"><label class="auth-field-label" for="auth-${name}">${title}</label><div class="auth-input-wrap has-trailing"><span class="auth-input-icon">${ICONS.lock}</span><input id="auth-${name}" name="${name}" type="password" required minlength="${min}" maxlength="128" autocomplete="${autocomplete}" placeholder="${placeholder}"><button type="button" class="auth-eye-btn" data-toggle-pw="auth-${name}" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eyeOff}</button></div></div>`;
 }
-export function auth(reg) {
-    const heading = reg ? 'Tạo tài khoản' : 'Chào mừng trở lại';
-    const description = reg
-        ? 'Đăng ký để tham gia FindBack. Chúng tôi sẽ gửi mã xác thực đến email của bạn.'
-        : 'Đăng nhập để quản lý tin đăng và yêu cầu nhận đồ.';
-    return accountFrame(
-        `<h1>${heading}</h1><p class="account-description">${description}</p>
-        <form class="account-form" data-form="${reg ? 'register' : 'login'}">
-            <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
-            ${reg ? `<label>Tên người dùng<input name="username" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9_]{3,30}" autocomplete="username" placeholder="Ví dụ: minh_an"><small>3–30 ký tự, chữ không dấu, số và dấu gạch dưới.</small></label><label>Họ và tên<input name="displayName" required minlength="2" maxlength="80" autocomplete="name" placeholder="Nguyễn Văn An"></label>` : ''}
-            ${passwordField('password', 'Mật khẩu', reg ? 'new-password' : 'current-password', reg ? 8 : 1)}
-            ${reg ? passwordField('confirmPassword', 'Xác nhận mật khẩu', 'new-password') + '<div id="turnstile-box"></div>' : `<div id="legacy-mfa" hidden><label>Mã xác thực của tài khoản đã bật bảo mật hai bước<input name="mfaCode" autocomplete="one-time-code" maxlength="20" disabled></label></div><div class="account-options"><label class="remember"><input type="checkbox" name="remember"> Ghi nhớ đăng nhập</label>${link('/forgot-password', 'Quên mật khẩu?')}</div>`}
-            <p class="account-error" role="alert" hidden></p>
-            <button type="submit" class="primary account-submit">${reg ? 'Gửi mã xác thực' : 'Đăng nhập'} <span aria-hidden="true">→</span></button>
-        </form>
-        ${reg && registration() ? `<p class="account-switch">${link('/register/verify', 'Tiếp tục xác thực email đang chờ')}</p>` : ''}
-        <p class="account-switch">${reg ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} ${link(reg ? '/login' : '/register', reg ? 'Đăng nhập' : 'Đăng ký ngay')}</p>`,
-        reg ? 'register' : 'login'
-    );
+
+function loginFields() {
+    return `<div class="auth-card-header"><h1>Chào mừng trở lại</h1><p>Đăng nhập để quản lý tin đăng và yêu cầu nhận đồ.</p></div><form class="auth-form" data-form="login"><div class="auth-field"><label class="auth-field-label" for="auth-identifier">Email hoặc tên đăng nhập</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.mail}</span><input id="auth-identifier" name="identifier" type="text" required maxlength="254" autocomplete="username" placeholder="Nhập email hoặc tên đăng nhập (Ví dụ: name@example.com)"></div></div>${passwordField('password', 'Mật khẩu', 'current-password', 1, 'Nhập mật khẩu')}<div id="mfa-fallback-box"></div><div class="auth-utility-row"><label class="auth-checkbox"><input type="checkbox" name="remember"><span>Ghi nhớ đăng nhập</span></label><a href="/forgot-password" data-nav class="auth-link">Quên mật khẩu?</a></div><p class="account-error" role="alert" hidden></p><button type="submit" class="auth-cta">Đăng nhập &rarr;</button></form>`;
 }
-export function verificationPage() {
-    const challenge = registration();
-    if (!challenge)
-        return accountFrame(
-            `<h1>Xác thực email</h1><p>Không có yêu cầu đăng ký đang chờ. Vui lòng đăng ký lại.</p>${link('/register', 'Quay lại đăng ký', 'btn primary')}`,
-            'register'
-        );
-    return accountFrame(
-        `<h1>Xác thực email</h1><p class="account-description">Nhập mã 6 chữ số đã gửi đến <strong>${esc(challenge.email)}</strong>. Mã có hiệu lực trong 10 phút.</p>
-        <form class="account-form" data-form="register-verify">
-            <label>Mã xác thực<input class="otp-input" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6" autocomplete="one-time-code" required placeholder="000000"></label>
-            <p class="account-error" role="alert" hidden></p><button type="submit" class="primary account-submit">Xác thực và tạo tài khoản</button>
-        </form>
-        <form class="account-form resend-form" data-form="register-resend"><p class="account-error" role="alert" hidden></p><button class="secondary" type="submit" id="resend-code">Gửi lại mã</button></form>
-        <p class="account-switch">${link('/register', 'Đổi thông tin đăng ký')}</p>`,
-        'register'
-    );
+
+function registerFields() {
+    return `<div class="auth-card-header"><h1>Tạo tài khoản mới</h1><p>Xác thực email bằng mã OTP để tham gia cộng đồng FindBack.</p></div><form class="auth-form" data-form="register"><div class="auth-field"><label class="auth-field-label" for="auth-reg-email">Email</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.mail}</span><input id="auth-reg-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="Nhập email của bạn (Ví dụ: name@example.com)"></div></div><div class="auth-field"><label class="auth-field-label" for="auth-otp">Mã xác nhận OTP qua email</label><div class="auth-otp-row"><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.shield}</span><input id="auth-otp" name="otpCode" type="text" inputmode="numeric" pattern="\\d{6}" maxlength="6" minlength="6" required autocomplete="one-time-code" placeholder="Nhập mã 6 chữ số OTP"></div><button type="button" class="auth-otp-btn" id="send-register-otp">Gửi mã OTP</button></div><div class="auth-hint" id="otp-status">Nhấn "Gửi mã OTP" để nhận mã xác thực qua email của bạn.</div></div>${passwordField('password', 'Mật khẩu', 'new-password', 8, 'Tạo mật khẩu (tối thiểu 8 ký tự)')}${passwordField('confirmPassword', 'Xác nhận mật khẩu', 'new-password', 8, 'Nhập lại mật khẩu')}<div id="turnstile-box"></div><p class="account-error" role="alert" hidden></p><button type="submit" class="auth-cta">Đăng ký &rarr;</button></form>`;
 }
-export function startVerificationTimer() {
-    const button = document.querySelector('#resend-code');
-    if (!button) return;
-    const update = () => {
-        const seconds = Math.max(
-            0,
-            Math.ceil(((registration()?.resendAt || 0) - Date.now()) / 1000)
-        );
-        button.disabled = seconds > 0 || button.dataset.busy === 'true';
-        button.textContent = seconds > 0 ? `Gửi lại mã sau ${seconds} giây` : 'Gửi lại mã';
-    };
-    update();
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
+
+export function auth(reg = false) {
+    return accountFrame(reg ? registerFields() : loginFields(), reg ? 'register' : 'login', {
+        showSocial: true,
+    });
+}
+
+export function onboarding(u) {
+    const suggestedUsername =
+        u?.username ||
+        String(u?.email || '')
+            .split('@')[0]
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]/g, '')
+            .slice(0, 24);
+    const suggestedName =
+        u?.displayName && u.displayName !== 'Thành viên' ? u.displayName : suggestedUsername || '';
+
+    return `<div class="onboarding-wrap"><section class="onboarding-card"><div class="onboarding-badge">${ICONS.shieldCheck}<span>Email đã xác thực: ${esc(u?.email || '')}</span></div><h1>Hoàn thiện thông tin tài khoản</h1><p>Điền thông tin cơ bản để cộng đồng nhận diện bạn và hỗ trợ đăng nhập thuận tiện hơn.</p><form class="auth-form" data-form="onboarding"><div class="auth-field"><label class="auth-field-label" for="ob-display-name">Tên hiển thị <span style="color:#b91c1c">*</span></label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><input id="ob-display-name" name="displayName" required minlength="2" maxlength="80" value="${esc(suggestedName)}" placeholder="Ví dụ: Nguyễn Minh An"></div></div><div class="auth-field"><label class="auth-field-label" for="ob-username">Tên đăng nhập <span style="color:#b91c1c">*</span></label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.at}</span><input id="ob-username" name="username" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(suggestedUsername)}" placeholder="Ví dụ: minh.an2026"></div><div class="auth-hint">Có thể dùng tên đăng nhập này thay email khi đăng nhập (3–30 ký tự: a-z, 0-9, ., _, -).</div></div><div class="onboarding-section-title">Thông tin tùy chọn</div><div class="onboarding-grid-2"><div class="auth-field"><label class="auth-field-label" for="ob-gender">Giới tính (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><select id="ob-gender" name="gender"><option value="">Chưa chọn</option><option value="MALE"${u?.gender === 'MALE' ? ' selected' : ''}>Nam</option><option value="FEMALE"${u?.gender === 'FEMALE' ? ' selected' : ''}>Nữ</option><option value="OTHER"${u?.gender === 'OTHER' ? ' selected' : ''}>Khác</option></select></div></div><div class="auth-field"><label class="auth-field-label" for="ob-phone">Số điện thoại (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.phone}</span><input id="ob-phone" name="phone" type="tel" maxlength="20" value="${esc(u?.phone || '')}" placeholder="Ví dụ: 0912345678"></div></div></div><div class="auth-field"><label class="auth-field-label" for="ob-address">Địa chỉ / Khu vực thường hoạt động (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><input id="ob-address" name="address" maxlength="200" value="${esc(u?.address || '')}" placeholder="Ví dụ: Hai Bà Trưng, Hà Nội"></div></div><p class="account-error" role="alert" hidden></p><button type="submit" class="auth-cta">Hoàn tất và bắt đầu &rarr;</button></form><div class="onboarding-skip-row"><a href="/" data-nav class="auth-link">Bổ sung sau, vào trang chủ</a></div></section></div>`;
 }

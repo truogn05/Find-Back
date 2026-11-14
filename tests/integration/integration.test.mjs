@@ -84,53 +84,73 @@ after(async () => {
         proc.kill();
         await new Promise((r) => proc.once('exit', r));
     }
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
-test('T01 account, private fields, refresh rotation and logout', async () => {
-    const signup = {
-        displayName: 'Người thử',
-        username: 'test_user',
-        email: 'test@findback.test',
-        password: 'FindBack123!',
-        confirmPassword: 'FindBack123!',
-    };
-    const challenge = await req('/auth/register', 'POST', signup, 'test', 201);
-    assert.ok(challenge.registrationId);
-    assert.equal(challenge.code, undefined);
-    await req('/auth/login', 'POST', signup, 'test', 401);
-    const code = JSON.parse((await readFile(join(dir, 'test-mail.jsonl'), 'utf8')).trim()).code;
-    await req(
-        '/auth/register/verify',
+test('T01 account, email OTP register, onboarding, username login, refresh rotation and logout', async () => {
+    const otpRes = await req(
+        '/auth/register-otp',
         'POST',
-        { registrationId: challenge.registrationId, code: code === '000000' ? '000001' : '000000' },
-        'test',
-        422
+        { email: 'test@findback.test' },
+        '',
+        200
     );
-    await req(
-        '/auth/register/resend',
+    assert.ok(/^\d{6}$/.test(otpRes.devCode));
+    const regRes = await req(
+        '/auth/register',
         'POST',
-        { registrationId: challenge.registrationId },
+        {
+            email: 'test@findback.test',
+            otpCode: otpRes.devCode,
+            password: 'FindBack123!',
+            confirmPassword: 'FindBack123!',
+        },
         'test',
-        429
+        201
     );
-    const verified = await req(
-        '/auth/register/verify',
+    assert.equal(regRes.needsProfileSetup, true);
+    assert.equal(clients.test.user.role, 'USER');
+    assert.equal(clients.test.user.profileCompleted, false);
+
+    const updated = await req(
+        '/me',
+        'PATCH',
+        {
+            onboarding: true,
+            displayName: 'Người thử',
+            username: 'nguoithu01',
+            gender: 'OTHER',
+            phone: '0912345678',
+            address: 'Hai Bà Trưng, Hà Nội',
+        },
+        'test',
+        200
+    );
+    assert.equal(updated.username, 'nguoithu01');
+    assert.equal(updated.profileCompleted, true);
+    assert.equal(updated.phone, '0912345678');
+
+    await req(
+        '/auth/register',
         'POST',
-        { registrationId: challenge.registrationId, code },
+        {
+            email: 'TEST@findback.test',
+            otpCode: otpRes.devCode,
+            password: 'FindBack123!',
+            confirmPassword: 'FindBack123!',
+        },
+        'test2',
+        409
+    );
+
+    // Log in using username instead of email + remember
+    await req(
+        '/auth/login',
+        'POST',
+        { identifier: 'nguoithu01', password: 'FindBack123!', remember: true },
         'test'
     );
-    assert.equal(verified.username, 'test_user');
-    await req(
-        '/auth/register/verify',
-        'POST',
-        { registrationId: challenge.registrationId, code },
-        'test',
-        410
-    );
-    await req('/auth/register', 'POST', { ...signup, email: 'TEST@findback.test' }, 'test', 409);
-    await login('test');
     assert.equal(clients.test.user.role, 'USER');
-    assert.equal((await req('/me', 'GET', undefined, 'test')).username, 'test_user');
+    assert.equal((await req('/me', 'GET', undefined, 'test')).username, 'nguoithu01');
     assert.ok((await req('/account/settings', 'GET', undefined, 'test')).verified_at);
     const old = { ...clients.test };
     await req('/auth/refresh', 'POST', {}, 'test');
@@ -141,7 +161,12 @@ test('T01 account, private fields, refresh rotation and logout', async () => {
     await req(
         '/auth/register',
         'POST',
-        { displayName: 'Người thử', email: 'other@findback.test', password: 'FindBack123!' },
+        {
+            displayName: 'Người thử',
+            email: 'other@findback.test',
+            otpCode: '000000',
+            password: 'FindBack123!',
+        },
         'x',
         403,
         { Origin: 'https://evil.example' }
@@ -360,78 +385,107 @@ test('T09/T10/T17 report, dispute, audit, lock', async () => {
 });
 
 test('AUTH-OTP: confirmation, failed mail, uniqueness, expiry, resend, attempt limit and remember cookie', async () => {
-    const base = {
-        displayName: 'Người kiểm thử',
-        username: 'otp_user',
-        email: 'otp@findback.test',
-        password: 'FindBack123!',
-        confirmPassword: 'FindBack123!',
-    };
-    await req('/auth/register', 'POST', { ...base, confirmPassword: 'wrong' }, '', 422);
-    await req('/auth/register', 'POST', { ...base, username: 'test_user' }, '', 409);
-    await req('/auth/register', 'POST', { ...base, email: 'unavailable@findback.test' }, '', 503);
+    await req(
+        '/auth/register',
+        'POST',
+        {
+            email: 'otp@findback.test',
+            otpCode: '123456',
+            password: 'FindBack123!',
+            confirmPassword: 'wrong',
+        },
+        '',
+        422
+    );
+    await req('/auth/register-otp', 'POST', { email: 'test@findback.test' }, '', 409);
+    await req('/auth/register-otp', 'POST', { email: 'unavailable@findback.test' }, '', 503);
+
     const db = new DatabaseSync(join(dir, 'findback.sqlite'));
     assert.equal(
         db
-            .prepare(
-                "SELECT COUNT(*) AS n FROM pending_registrations WHERE email='unavailable@findback.test'"
-            )
+            .prepare("SELECT COUNT(*) AS n FROM otp_codes WHERE target='unavailable@findback.test'")
             .get().n,
         0
     );
-    const challenge = await req('/auth/register', 'POST', base, '', 201);
+
+    await req('/auth/register-otp', 'POST', { email: 'otp@findback.test' }, '', 200);
     const mail = async () =>
         JSON.parse(
             (await readFile(join(dir, 'test-mail.jsonl'), 'utf8')).trim().split('\n').at(-1)
         );
     const old = await mail();
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users WHERE email=?').get(base.email).n, 0);
-    for (let i = 0; i < 5; i++)
+    assert.equal(
+        db.prepare("SELECT COUNT(*) AS n FROM users WHERE email='otp@findback.test'").get().n,
+        0
+    );
+
+    const wrongCode = old.code === '000000' ? '000001' : '000000';
+    for (let i = 0; i < 5; i++) {
         await req(
-            '/auth/register/verify',
+            '/auth/register',
             'POST',
             {
-                registrationId: challenge.registrationId,
-                code: old.code === '000000' ? '000001' : '000000',
+                email: 'otp@findback.test',
+                otpCode: wrongCode,
+                password: 'FindBack123!',
+                confirmPassword: 'FindBack123!',
             },
             '',
-            422
+            400
         );
+    }
     await req(
-        '/auth/register/verify',
+        '/auth/register',
         'POST',
-        { registrationId: challenge.registrationId, code: old.code },
+        {
+            email: 'otp@findback.test',
+            otpCode: old.code,
+            password: 'FindBack123!',
+            confirmPassword: 'FindBack123!',
+        },
         '',
         429
     );
-    db.prepare('UPDATE pending_registrations SET next_send_at=? WHERE id=?').run(
-        '2000-01-01T00:00:00Z',
-        challenge.registrationId
-    );
-    const rotated = await req('/auth/register/resend', 'POST', {
-        registrationId: challenge.registrationId,
-    });
-    assert.notEqual(rotated.registrationId, challenge.registrationId);
-    await req(
-        '/auth/register/verify',
-        'POST',
-        { registrationId: challenge.registrationId, code: old.code },
-        '',
-        410
-    );
+
+    db.prepare(
+        "UPDATE otp_codes SET created_at='2000-01-01T00:00:00Z' WHERE target='otp@findback.test'"
+    ).run();
+    await req('/auth/register-otp', 'POST', { email: 'otp@findback.test' }, '', 200);
     const fresh = await mail();
-    db.prepare('UPDATE pending_registrations SET expires_at=? WHERE id=?').run(
-        '2000-01-01T00:00:00Z',
-        rotated.registrationId
-    );
+    assert.notEqual(fresh.code, '');
+
+    // Old OTP is invalidated after resend
     await req(
-        '/auth/register/verify',
+        '/auth/register',
         'POST',
-        { registrationId: rotated.registrationId, code: fresh.code },
+        {
+            email: 'otp@findback.test',
+            otpCode: old.code === fresh.code ? wrongCode : old.code,
+            password: 'FindBack123!',
+            confirmPassword: 'FindBack123!',
+        },
         '',
-        410
+        400
+    );
+
+    // Expired OTP is rejected
+    db.prepare(
+        "UPDATE otp_codes SET expires_at='2000-01-01T00:00:00Z' WHERE target='otp@findback.test'"
+    ).run();
+    await req(
+        '/auth/register',
+        'POST',
+        {
+            email: 'otp@findback.test',
+            otpCode: fresh.code,
+            password: 'FindBack123!',
+            confirmPassword: 'FindBack123!',
+        },
+        '',
+        400
     );
     db.close();
+
     async function rawLogin(remember) {
         const response = await fetch(origin + '/api/v1/auth/login', {
             method: 'POST',

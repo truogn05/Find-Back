@@ -444,3 +444,70 @@ test('V2-07: v3 migrations, schema columns, SQL pagination and db health', async
         assert.notEqual(n1.data[0].id, n2.data[0].id);
     }
 });
+test('V2-08: register OTP validation, confirmPassword mismatch, and username conflict checks', async () => {
+    const otp1 = await req('/auth/register-otp', 'POST', { email: 'v2user@findback.test' });
+    assert.ok(/^\d{6}$/.test(otp1.devCode));
+
+    // Cooldown rejects immediate resend
+    await req('/auth/register-otp', 'POST', { email: 'v2user@findback.test' }, '', 429);
+
+    // Mismatched password confirmation returns 422
+    await req(
+        '/auth/register',
+        'POST',
+        {
+            email: 'v2user@findback.test',
+            otpCode: otp1.devCode,
+            password: 'Password123!',
+            confirmPassword: 'Password456!',
+        },
+        '',
+        422
+    );
+
+    // Wrong OTP fails 400
+    await req(
+        '/auth/register',
+        'POST',
+        {
+            email: 'v2user@findback.test',
+            otpCode: otp1.devCode === '000000' ? '111111' : '000000',
+            password: 'Password123!',
+            confirmPassword: 'Password123!',
+        },
+        '',
+        400
+    );
+
+    // Valid OTP creates user & auto-logs in
+    const created = await req(
+        '/auth/register',
+        'POST',
+        {
+            email: 'v2user@findback.test',
+            otpCode: otp1.devCode,
+            password: 'Password123!',
+            confirmPassword: 'Password123!',
+        },
+        'v2user',
+        201
+    );
+    assert.equal(created.needsProfileSetup, true);
+
+    await req(
+        '/me',
+        'PATCH',
+        { onboarding: true, displayName: 'V2 User', username: 'v2_unique' },
+        'v2user',
+        200
+    );
+
+    // Duplicate username on another account returns 409
+    await req(
+        '/me',
+        'PATCH',
+        { onboarding: true, displayName: 'An Updated', username: 'v2_unique' },
+        'an',
+        409
+    );
+});

@@ -6,10 +6,10 @@ import { hydrate } from '../components/post-card.js';
 import { viewState } from '../stores/view-state.js';
 import { header } from '../layouts/header.js';
 import { isV2, publicV2, mountV2, mountPicker } from '../features/index.js';
-import { antiBot } from '../features/auth/identity.js';
+import { googleButton, antiBot } from '../features/auth/identity.js';
 import { home } from '../pages/home.js';
 import { listPosts } from '../features/posts/list.js';
-import { auth, verificationPage, startVerificationTimer } from '../features/auth/login-page.js';
+import { auth, onboarding } from '../features/auth/login-page.js';
 import { detail } from '../features/posts/detail.js';
 import { postForm } from '../features/posts/form.js';
 import { matches, search } from '../features/matching/pages.js';
@@ -73,8 +73,10 @@ export async function render() {
         if (p === '/') out = await home();
         else if (p === '/posts') out = await listPosts();
         else if (p === '/login' || p === '/register') out = auth(p === '/register');
-        else if (p === '/register/verify') out = verificationPage();
-        else if (p === '/new') {
+        else if (p === '/onboarding') {
+            if (!requireUser()) return;
+            out = onboarding(user);
+        } else if (p === '/new') {
             if (!requireUser()) return;
             out = await postForm();
         } else if ((m = p.match(/^\/posts\/([^/]+)\/edit$/))) {
@@ -111,14 +113,107 @@ export async function render() {
         if (e !== viewState.epoch) return;
         app.innerHTML = out || empty('Không tìm thấy trang.');
         await hydrate();
-        if (p === '/register/verify') viewState.cleanup = startVerificationTimer();
-        if (p === '/register') {
+        if (p === '/login' || p === '/register') {
+            let otpTimer = null;
+            let turnstileCleanup = null;
+            const onToggleClick = (ev) => {
+                const toggleBtn = ev.target.closest('[data-toggle-pw]');
+                if (!toggleBtn) return;
+                const targetInput = document.getElementById(toggleBtn.dataset.togglePw);
+                if (!targetInput) return;
+                const show = targetInput.type === 'password';
+                targetInput.type = show ? 'text' : 'password';
+                toggleBtn.setAttribute('aria-pressed', String(show));
+            };
+            app.addEventListener('click', onToggleClick);
+
+            const otpBtn = $('#send-register-otp');
+            if (otpBtn) {
+                otpBtn.addEventListener('click', async () => {
+                    if (otpBtn.disabled) return;
+                    const emailInput = $('#auth-reg-email');
+                    const statusEl = $('#otp-status');
+                    const email = emailInput?.value?.trim() || '';
+                    if (!email || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                        if (statusEl) {
+                            statusEl.textContent =
+                                'Vui lòng nhập địa chỉ email hợp lệ trước khi gửi OTP.';
+                            statusEl.className = 'auth-hint is-error';
+                        }
+                        emailInput?.focus();
+                        return;
+                    }
+                    otpBtn.disabled = true;
+                    otpBtn.textContent = 'Đang gửi…';
+                    try {
+                        const res = await post('/auth/register-otp', { email });
+                        if (e !== viewState.epoch) return;
+                        if (statusEl) {
+                            statusEl.className = 'auth-hint is-success';
+                            statusEl.textContent = res.devCode
+                                ? `Mã OTP thử nghiệm (dev): ${res.devCode}`
+                                : `Đã gửi mã OTP 6 chữ số tới ${email}. Vui lòng kiểm tra hộp thư (cả mục Spam).`;
+                        }
+                        toast('Đã gửi mã OTP qua email.');
+                        let left = Number(res.cooldownSeconds) || 60;
+                        otpBtn.textContent = `Gửi lại (${left}s)`;
+                        clearInterval(otpTimer);
+                        otpTimer = setInterval(() => {
+                            if (e !== viewState.epoch) {
+                                clearInterval(otpTimer);
+                                return;
+                            }
+                            left -= 1;
+                            if (left <= 0) {
+                                clearInterval(otpTimer);
+                                otpTimer = null;
+                                otpBtn.disabled = false;
+                                otpBtn.textContent = 'Gửi lại mã';
+                            } else {
+                                otpBtn.textContent = `Gửi lại (${left}s)`;
+                            }
+                        }, 1000);
+                    } catch (err) {
+                        if (e !== viewState.epoch) return;
+                        otpBtn.disabled = false;
+                        otpBtn.textContent = 'Gửi mã OTP';
+                        if (statusEl) {
+                            statusEl.className = 'auth-hint is-error';
+                            statusEl.textContent = err.message;
+                        }
+                        toast(err.message);
+                    }
+                });
+            }
+
+            viewState.cleanup = () => {
+                app.removeEventListener('click', onToggleClick);
+                clearInterval(otpTimer);
+                turnstileCleanup?.();
+            };
+
             try {
                 const cfg = await get('/account/google/config');
                 if (e !== viewState.epoch) return;
-                const cleanup = await antiBot($('#turnstile-box'), cfg.turnstileSiteKey);
-                if (e !== viewState.epoch) cleanup?.();
-                else viewState.cleanup = cleanup;
+                if (p === '/register')
+                    turnstileCleanup = await antiBot($('#turnstile-box'), cfg.turnstileSiteKey);
+                await googleButton(
+                    $('#google-login'),
+                    cfg.clientId,
+                    async (credential) => {
+                        try {
+                            const r = await post('/auth/google', {
+                                credential,
+                                mfaCode: $('#app [name=mfaCode]')?.value || '',
+                            });
+                            setSession(r.accessToken, r.user);
+                            nav(r.needsProfileSetup ? '/onboarding' : '/');
+                        } catch (err) {
+                            toast(err.message);
+                        }
+                    },
+                    (msg) => toast(msg)
+                );
             } catch (err) {
                 toast(err.message);
             }

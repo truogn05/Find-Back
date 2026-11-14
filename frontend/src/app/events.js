@@ -12,6 +12,15 @@ import { chat } from '../features/claims/pages.js';
 import { registration, setRegistration } from '../features/auth/registration-state.js';
 
 app.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-toggle-pw]');
+    if (toggle && location.pathname !== '/login' && location.pathname !== '/register') {
+        const input = document.getElementById(toggle.dataset.togglePw);
+        if (!input) return;
+        const visible = input.type === 'password';
+        input.type = visible ? 'text' : 'password';
+        toggle.setAttribute('aria-pressed', String(visible));
+        return;
+    }
     const button = event.target.closest('[data-password-toggle]');
     if (!button) return;
     const input = button.previousElementSibling;
@@ -59,36 +68,41 @@ app.addEventListener('submit', async (e) => {
             return;
         }
         if (a === 'register') {
-            if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
-            setRegistration(await post('/auth/register', b));
-            nav('/register/verify');
-            return;
-        }
-        if (a === 'register-verify' || a === 'register-resend') {
-            const pending = registration();
-            if (!pending) throw Error('Vui lòng đăng ký lại.');
-            if (a === 'register-verify') {
-                await post('/auth/register/verify', {
-                    registrationId: pending.registrationId,
-                    code: b.code,
-                });
-                setRegistration(null);
-                toast('Xác thực thành công. Bạn có thể đăng nhập.');
-                nav('/login', true);
-            } else {
-                setRegistration(
-                    await post('/auth/register/resend', { registrationId: pending.registrationId })
-                );
-                toast('Đã gửi mã mới.');
-                render();
+            if (b.password !== b.confirmPassword) {
+                throw Error('Mật khẩu xác nhận không khớp.');
             }
-            return;
+            const r = await post('/auth/register', b);
+            setSession(r.accessToken, r.user);
+            toast('Đăng ký thành công! Vui lòng nhập thông tin tài khoản.');
+            nav('/onboarding');
         }
         if (a === 'login') {
-            const r = await post('/auth/login', { ...b, remember: f.elements.remember.checked });
-            setSession(r.accessToken, r.user);
-            const next = new URLSearchParams(location.search).get('next');
-            nav(next && /^\/(?![\/\\])/.test(next) ? next : '/');
+            try {
+                const r = await post('/auth/login', {
+                    identifier: b.identifier,
+                    password: b.password,
+                    remember: !!b.remember,
+                    ...(b.mfaCode ? { mfaCode: b.mfaCode } : {}),
+                });
+                setSession(r.accessToken, r.user);
+                const next = new URLSearchParams(location.search).get('next');
+                nav(next && /^\/(?![\/\\])/.test(next) ? next : '/');
+            } catch (err) {
+                if (err.code === 'MFA_REQUIRED') {
+                    const box = $('#mfa-fallback-box');
+                    if (box && !box.querySelector('[name=mfaCode]')) {
+                        box.innerHTML =
+                            '<div class="auth-field"><label class="auth-field-label" for="auth-mfa-fallback">Mã xác thực 2 bước (tài khoản đã bật 2FA)</label><div class="auth-input-wrap"><input id="auth-mfa-fallback" name="mfaCode" autocomplete="one-time-code" maxlength="20" required placeholder="Nhập mã TOTP 6 số hoặc mã khôi phục" style="padding-left:14px"></div></div>';
+                        box.querySelector('input')?.focus();
+                    }
+                }
+                throw err;
+            }
+        }
+        if (a === 'onboarding') {
+            setUser((await api('/me', 'PATCH', { ...b, onboarding: true })).data);
+            toast('Hoàn thiện thông tin thành công!');
+            nav('/');
         }
         if (a === 'profile') {
             setUser((await api('/me', 'PATCH', b)).data);
