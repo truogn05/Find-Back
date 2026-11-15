@@ -43,6 +43,10 @@ async function postView(d, p, u) {
         categoryName: p.category_name,
         areaId: p.area_id,
         areaName: p.area_name,
+        zone: p.zone || null,
+        ward: p.ward || null,
+        locationDetail: p.location_detail || null,
+        hasReward: Boolean(p.has_reward),
         eventAt: p.event_at,
         createdAt: p.created_at,
         version: p.version,
@@ -131,6 +135,16 @@ function postFiltersSql(q, mode, u) {
         conds.push('p.area_id=?');
         params.push(areaId);
     }
+    const zone = q.get('zone');
+    if (zone) {
+        conds.push('a.zone=?');
+        params.push(zone);
+    }
+    const ward = q.get('ward');
+    if (ward) {
+        conds.push('p.ward=?');
+        params.push(ward);
+    }
     const from = q.get('from');
     if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
         conds.push('p.event_at>=?');
@@ -146,31 +160,61 @@ function postFiltersSql(q, mode, u) {
 async function listPosts(d, u, q, mode) {
     const { conds, params } = postFiltersSql(q, mode, u);
     const keyword = (q.get('q') || '').trim().toLocaleLowerCase('vi');
+    const locationQuery = (q.get('location') || '').trim().toLocaleLowerCase('vi');
     const isPg = dbInfo().isPg;
 
-    if (keyword && !isPg) {
+    if ((keyword || locationQuery) && !isPg) {
         const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
         const rows = await d.all(
             selectPost + where + ' ORDER BY p.created_at DESC,p.id ASC',
             ...params
         );
-        const filtered = rows.filter((p) =>
-            `${p.title} ${p.description}`.toLocaleLowerCase('vi').includes(keyword)
-        );
+        const filtered = rows.filter((p) => {
+            if (
+                keyword &&
+                !`${p.title} ${p.description} ${p.category_name || ''}`
+                    .toLocaleLowerCase('vi')
+                    .includes(keyword)
+            )
+                return false;
+            if (
+                locationQuery &&
+                !`${p.area_name || ''} ${p.ward || ''} ${p.location_detail || ''}`
+                    .toLocaleLowerCase('vi')
+                    .includes(locationQuery)
+            )
+                return false;
+            return true;
+        });
         const out = page(filtered, q);
         out.data = await Promise.all(out.data.map((p) => postView(d, p, u)));
         return { __page: out };
     }
 
     if (keyword && isPg) {
-        conds.push('(LOWER(p.title) LIKE ? OR LOWER(p.description) LIKE ?)');
+        conds.push(
+            '(LOWER(p.title) LIKE ? OR LOWER(p.description) LIKE ? OR LOWER(c.name) LIKE ?)'
+        );
         const pat = `%${keyword}%`;
-        params.push(pat, pat);
+        params.push(pat, pat, pat);
+    }
+    if (locationQuery && isPg) {
+        conds.push(
+            "(LOWER(a.name) LIKE ? OR LOWER(COALESCE(p.ward, '')) LIKE ? OR LOWER(COALESCE(p.location_detail, '')) LIKE ?)"
+        );
+        const pat = `%${locationQuery}%`;
+        params.push(pat, pat, pat);
     }
 
     const baseWhere = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
     const total = Number(
-        (await d.get('SELECT COUNT(*) AS n FROM posts p' + baseWhere, ...params)).n
+        (
+            await d.get(
+                'SELECT COUNT(*) AS n FROM posts p JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id' +
+                    baseWhere,
+                ...params
+            )
+        ).n
     );
     const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 12)));
     const pageConds = [...conds];

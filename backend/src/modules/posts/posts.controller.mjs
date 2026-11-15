@@ -1,4 +1,5 @@
 import { id, now } from '../../database/connection.mjs';
+import { getWardsForProvince } from '../../database/vn-admin.mjs';
 import { fail, uuid, choice, rate } from '../../middlewares/security.mjs';
 import { load } from '../../integrations/storage/images.mjs';
 import { setLocation } from '../geolocation/geolocation.service.mjs';
@@ -24,7 +25,14 @@ export const listCategories = async ({ d }) =>
     d.all('SELECT id,name FROM categories WHERE active=1 ORDER BY name');
 
 export const listAreas = async ({ d }) =>
-    d.all('SELECT id,name,zone FROM areas WHERE active=1 ORDER BY name');
+    d.all('SELECT id,name,zone,code FROM areas WHERE active=1 ORDER BY zone,name');
+
+export async function listAreaWards({ d, p }) {
+    const area = need(
+        await d.get('SELECT id,name,code FROM areas WHERE id=? AND active=1', uuid(p.aid))
+    );
+    return getWardsForProvince({ code: area.code, name: area.name });
+}
 
 export const listPublicPosts = async ({ d, u, q }) => listPosts(d, u, q, 'public');
 
@@ -60,7 +68,7 @@ export async function createPost(ctx) {
     const vals = await fields(d, b),
         pid = id();
     await d.run(
-        'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,ward,location_detail,has_reward,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         pid,
         u.id,
         type,
@@ -111,7 +119,7 @@ export async function updatePost(ctx) {
         await d.run('UPDATE post_images SET sort_order=? WHERE id=?', i, retained[i].id);
     await addImages(d, old.id, files, b.imageFeatures || [], retained.length, ctx);
     await d.run(
-        "UPDATE posts SET title=?,description=?,category_id=?,area_id=?,event_at=?,status='PENDING',moderation_reason=NULL,version=version+1,updated_at=? WHERE id=?",
+        "UPDATE posts SET title=?,description=?,category_id=?,area_id=?,event_at=?,ward=?,location_detail=?,has_reward=?,status='PENDING',moderation_reason=NULL,version=version+1,updated_at=? WHERE id=?",
         ...vals,
         now(),
         old.id

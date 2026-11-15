@@ -1,6 +1,7 @@
 import {
     listCategories,
     listAreas,
+    listAreaWards,
     listPublicPosts,
     listOwnPosts,
     listModerationPosts,
@@ -16,6 +17,7 @@ import { registerMatching } from '../matching/matching.routes.mjs';
 export function register(route) {
     route('GET', '/categories', 'public', listCategories);
     route('GET', '/areas', 'public', listAreas);
+    route('GET', '/areas/:aid/wards', 'public', listAreaWards);
     route('GET', '/posts', 'public', listPublicPosts);
     route('GET', '/me/posts', 'user', listOwnPosts);
     route('GET', '/admin/posts', 'admin', listModerationPosts);

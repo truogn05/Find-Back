@@ -207,6 +207,34 @@ export async function runMigrations({ db, pool }) {
                 );
             },
         },
+        {
+            version: '006_vn_admin_and_post_reward',
+            name: 'Add province code on areas and ward, location_detail, has_reward on posts; deactivate legacy campus catalogs',
+            async up() {
+                await addColumnIfMissing('areas', 'code', 'TEXT');
+                await addColumnIfMissing('posts', 'ward', 'TEXT');
+                await addColumnIfMissing('posts', 'location_detail', 'TEXT');
+                await addColumnIfMissing('posts', 'has_reward', 'INTEGER NOT NULL DEFAULT 0');
+                for (const oldCat of [
+                    'Điện tử',
+                    'Sách và văn phòng phẩm',
+                    'Đồ dùng cá nhân',
+                    'Quần áo',
+                    'Phụ kiện',
+                ]) {
+                    await qRun('UPDATE categories SET active=0 WHERE name=?', oldCat);
+                }
+                for (const oldArea of [
+                    'Thư viện',
+                    'Khu giảng đường',
+                    'Sân thể thao',
+                    'Căn tin',
+                    'Khu khác',
+                ]) {
+                    await qRun('UPDATE areas SET active=0 WHERE name=?', oldArea);
+                }
+            },
+        },
     ];
 
     for (const m of migrations) {

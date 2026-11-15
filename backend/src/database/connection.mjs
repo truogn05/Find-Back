@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { runMigrations } from './migrations/index.mjs';
+import { VN_PROVINCES } from './vn-admin.mjs';
 
 export const id = randomUUID,
     now = () => new Date().toISOString();
@@ -66,32 +67,32 @@ export async function init() {
     }
     await runMigrations({ db, pool });
     await transaction(async (d) => {
-        for (const [name] of [
-            ['Điện tử'],
-            ['Sách và văn phòng phẩm'],
-            ['Đồ dùng cá nhân'],
-            ['Quần áo'],
-            ['Phụ kiện'],
-            ['Khác'],
-        ])
+        for (const name of [
+            'Ví & Giấy tờ',
+            'Điện thoại & Laptop',
+            'Thú cưng',
+            'Chìa khóa',
+            'Balo & Túi xách',
+            'Trang sức',
+            'Khác',
+        ]) {
             await d.run(
-                'INSERT INTO categories(id,name) VALUES(?,?) ON CONFLICT(name) DO NOTHING',
+                'INSERT INTO categories(id,name,active) VALUES(?,?,1) ON CONFLICT(name) DO UPDATE SET active=1',
                 id(),
                 name
             );
-        for (const [name, zone] of [
-            ['Thư viện', 'Học tập'],
-            ['Khu giảng đường', 'Học tập'],
-            ['Sân thể thao', 'Sinh hoạt'],
-            ['Căn tin', 'Sinh hoạt'],
-            ['Khu khác', 'Khác'],
-        ])
+        }
+        for (const p of VN_PROVINCES) {
             await d.run(
-                'INSERT INTO areas(id,name,zone) VALUES(?,?,?) ON CONFLICT(name) DO NOTHING',
+                'INSERT INTO areas(id,name,zone,code,active) VALUES(?,?,?,?,1) ON CONFLICT(name) DO UPDATE SET zone=?,code=?,active=1',
                 id(),
-                name,
-                zone
+                p.name,
+                p.zone,
+                p.code,
+                p.zone,
+                p.code
             );
+        }
     });
 }
 
