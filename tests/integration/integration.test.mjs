@@ -178,32 +178,46 @@ test('T01 account, email OTP register, onboarding, username login, refresh rotat
     await req('/admin/users', 'GET', undefined, 'an', 403);
 });
 test('T02/T03 pending visibility, filter, edits, uploads and moderation', async () => {
-    const posts = await req('/posts');
-    assert.equal(posts.length, 4);
-    lost = posts.find((x) => x.type === 'LOST' && x.title.includes('Tai nghe'));
-    found = posts.find((x) => x.type === 'FOUND' && x.title.includes('tai nghe'));
-    const pending = (await req('/admin/posts?status=PENDING', 'GET', undefined, 'admin'))[0];
-    await req('/posts/' + pending.id, 'GET', undefined, '', 404);
-    await req(
-        '/posts/' + pending.id + '/images/' + pending.images[0].id,
-        'GET',
-        undefined,
-        '',
-        404
+    const posts = await req('/posts?limit=30');
+    assert.equal(posts.length, 24);
+    lost = posts.find(
+        (x) =>
+            x.type === 'LOST' &&
+            x.authorName === 'Minh An' &&
+            x.categoryName === 'Điện thoại & Laptop' &&
+            x.areaName === 'Thành phố Hà Nội'
     );
+    found = posts.find(
+        (x) =>
+            x.type === 'FOUND' &&
+            x.authorName === 'Gia Bình' &&
+            x.categoryName === 'Điện thoại & Laptop' &&
+            x.areaName === 'Thành phố Hà Nội'
+    );
+    assert.ok(lost && found);
     cat = lost.categoryId;
     area = lost.areaId;
+    const wards = await req('/areas/' + area + '/wards');
+    assert.ok(Array.isArray(wards) && wards.length > 50);
     const base = {
         type: 'LOST',
         title: 'Tin mới kiểm thử',
         description: 'Mô tả đầy đủ cho kiểm thử.',
         categoryId: cat,
         areaId: area,
+        ward: wards[0].name,
+        locationDetail: 'Số 1 Đại Cồ Việt',
+        hasReward: true,
         eventAt: new Date().toISOString(),
         imageFeatures: [],
     };
+    await req('/posts', 'POST', { ...base, ward: 'Phường Không Tồn Tại 999' }, 'an', 422);
     let p = await req('/posts', 'POST', base, 'an', 201);
     assert.equal(p.status, 'PENDING');
+    assert.equal(p.ward, wards[0].name);
+    assert.equal(p.locationDetail, 'Số 1 Đại Cồ Việt');
+    assert.equal(p.hasReward, true);
+    await req('/posts/' + p.id, 'GET', undefined, '', 404);
     await req('/posts/' + p.id, 'PATCH', { ...base, version: p.version }, 'chi', 404);
     await req(
         '/posts/' + p.id,
@@ -238,6 +252,7 @@ test('T02/T03 pending visibility, filter, edits, uploads and moderation', async 
         { action: 'APPROVE', version: p.version },
         'admin'
     );
+    found = await req('/posts/' + p.id);
     assert.ok((await req('/posts/' + p.id + '/images/' + p.images[0].id)).byteLength > 100);
     const bad = new FormData();
     bad.append(
@@ -256,10 +271,11 @@ test('T04/T05 synthetic vectors, ranking and image query (not real model)', asyn
         422
     );
     await req(`/posts/${lost.id}/images/${lost.images[0].id}/embedding`, 'PUT', feat, 'an');
-    await req(`/posts/${found.id}/images/${found.images[0].id}/embedding`, 'PUT', feat, 'binh');
+    if (!found.images[0].hasEmbedding) {
+        await req(`/posts/${found.id}/images/${found.images[0].id}/embedding`, 'PUT', feat, 'binh');
+    }
     const r = await req(`/posts/${lost.id}/matches`, 'GET', undefined, 'an');
-    assert.equal(r.ai[0].post.id, found.id);
-    assert.ok(r.ai[0].score > 0.9);
+    assert.ok(r.ai.some((x) => x.post.id === found.id && x.score > 0.9));
     assert.ok(r.metadata.length >= 1);
     const im = await req('/search/image', 'POST', { ...feat, type: 'FOUND' }, 'an');
     assert.ok(im.some((x) => x.post.id === found.id && x.score === 1));

@@ -1,13 +1,16 @@
 import { init, transaction, id, now, close } from '../backend/src/database/connection.mjs';
 import { passwordHash } from '../backend/src/middlewares/security.mjs';
-import { save } from '../backend/src/integrations/storage/images.mjs';
+import { save, sanitize } from '../backend/src/integrations/storage/images.mjs';
 import { setLocation } from '../backend/src/modules/geolocation/geolocation.service.mjs';
 import { readFile } from 'node:fs/promises';
+import { COMMUNITY_POSTS_24, LEGACY_DEMO_TITLES } from '../seed/posts-24.mjs';
+
 await init();
 const onlyAdmin = process.argv.includes('--admin-only');
 const accountsOnly = process.argv.includes('--accounts-only');
 if (process.env.NODE_ENV === 'production' && !onlyAdmin)
     throw Error('Do not seed demo data in production. Use --admin-only.');
+
 await transaction(async (d) => {
     const users = {};
     const adminEmail = (process.env.ADMIN_EMAIL || 'admin@findback.test').toLowerCase(),
@@ -47,117 +50,102 @@ await transaction(async (d) => {
         users[key] = u.id;
     }
     if (onlyAdmin || accountsOnly) return;
-    const cats = await d.all('SELECT * FROM categories'),
-        areas = await d.all('SELECT * FROM areas');
-    for (const [user, type, status, title, description, cat, area, file, days, loc] of [
-        [
-            'an',
-            'LOST',
-            'OPEN',
-            'Tai nghe không dây màu đen',
-            'Mình làm rơi hộp tai nghe màu đen khi học tại thư viện. Có một dấu hiệu riêng để xác minh.',
-            'Điện tử',
-            'Thư viện',
-            'headphones.jpg',
-            1,
-            { lat: 21.0047, lng: 105.8443, precision: 150 },
-        ],
-        [
-            'binh',
-            'FOUND',
-            'OPEN',
-            'Hộp tai nghe nhặt tại thư viện',
-            'Nhặt được hộp tai nghe gần bàn đọc. Bạn nào mất vui lòng mô tả dấu hiệu riêng.',
-            'Điện tử',
-            'Thư viện',
-            'headphones2.jpg',
-            0,
-            { lat: 21.0047, lng: 105.8443, precision: 150 },
-        ],
-        [
-            'chi',
-            'FOUND',
-            'OPEN',
-            'Bình nước xanh nhạt',
-            'Nhặt được bình nước tại sân thể thao, đã giữ ở nơi an toàn.',
-            'Đồ dùng cá nhân',
-            'Sân thể thao',
-            'bottle.jpg',
-            1,
-            { lat: 21.0031, lng: 105.8468, precision: 200 },
-        ],
-        [
-            'an',
-            'LOST',
-            'OPEN',
-            'Sổ tay bìa màu be',
-            'Mất sổ tay gần khu giảng đường. Bên trong có ghi chú học tập.',
-            'Sách và văn phòng phẩm',
-            'Khu giảng đường',
-            'book.jpg',
-            2,
-            { lat: 21.0063, lng: 105.8431, precision: 150 },
-        ],
-        [
-            'binh',
-            'FOUND',
-            'PENDING',
-            'Ví đựng thẻ màu nâu',
-            'Nhặt được ví tại căn tin. Không đăng ảnh thông tin cá nhân.',
-            'Phụ kiện',
-            'Căn tin',
-            'wallet.jpg',
-            0,
-            { lat: 21.0054, lng: 105.8456, precision: 150 },
-        ],
-    ]) {
+
+    // Remove legacy campus demo posts cleanly if present.
+    for (const legacyTitle of LEGACY_DEMO_TITLES) {
+        const legacyRows = await d.all('SELECT id FROM posts WHERE title=?', legacyTitle);
+        for (const row of legacyRows) {
+            const hasClaims = await d.get(
+                'SELECT id FROM claims WHERE found_post_id=? OR lost_post_id=?',
+                row.id,
+                row.id
+            );
+            if (hasClaims) continue;
+            await d.run('DELETE FROM post_locations WHERE post_id=?', row.id);
+            await d.run('DELETE FROM post_images WHERE post_id=?', row.id);
+            await d.run('DELETE FROM reports WHERE post_id=?', row.id);
+            await d.run('DELETE FROM posts WHERE id=?', row.id);
+        }
+    }
+
+    const cats = await d.all('SELECT * FROM categories WHERE active=1');
+    const areas = await d.all('SELECT * FROM areas WHERE active=1');
+    const baseTime = Date.now();
+
+    for (let idx = 0; idx < COMMUNITY_POSTS_24.length; idx++) {
+        const item = COMMUNITY_POSTS_24[idx];
+        const catRow = cats.find((x) => x.name === item.category);
+        const areaRow = areas.find((x) => x.name === item.province);
+        if (!catRow) throw Error(`Missing category: ${item.category}`);
+        if (!areaRow) throw Error(`Missing province area: ${item.province}`);
+
         const existing = await d.get(
             'SELECT id FROM posts WHERE title=? AND author_id=?',
-            title,
-            users[user]
+            item.title,
+            users[item.user]
         );
         if (existing) {
+            await d.run(
+                'UPDATE posts SET category_id=?,area_id=?,ward=?,location_detail=?,has_reward=? WHERE id=?',
+                catRow.id,
+                areaRow.id,
+                item.ward,
+                item.locationDetail,
+                item.hasReward ? 1 : 0,
+                existing.id
+            );
             if (
-                loc &&
+                item.loc &&
                 !(await d.get('SELECT post_id FROM post_locations WHERE post_id=?', existing.id))
-            )
-                await setLocation(d, existing.id, loc);
+            ) {
+                await setLocation(d, existing.id, item.loc);
+            }
             continue;
         }
+
         const pid = id();
+        const createdIso = new Date(baseTime - idx * 60000).toISOString();
+        const eventIso = new Date(baseTime - item.hoursAgo * 3600000).toISOString();
+
         await d.run(
-            'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+            'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,ward,location_detail,has_reward,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             pid,
-            users[user],
-            type,
-            status,
-            title,
-            description,
-            cats.find((x) => x.name === cat).id,
-            areas.find((x) => x.name === area).id,
-            new Date(Date.now() - days * 86400000).toISOString(),
-            now(),
-            now()
+            users[item.user],
+            item.type,
+            item.status,
+            item.title,
+            item.description,
+            catRow.id,
+            areaRow.id,
+            eventIso,
+            item.ward,
+            item.locationDetail,
+            item.hasReward ? 1 : 0,
+            createdIso,
+            createdIso
         );
-        if (loc) await setLocation(d, pid, loc);
-        const bytes = await readFile(new URL('../seed/' + file, import.meta.url)),
-            key = await save(bytes);
+        if (item.loc) await setLocation(d, pid, item.loc);
+
+        const rawBytes = await readFile(new URL('../seed/' + item.file, import.meta.url));
+        const cleanBytes = await sanitize(rawBytes);
+        const key = await save(cleanBytes);
         await d.run(
             'INSERT INTO post_images(id,post_id,storage_key,mime,bytes,sort_order) VALUES(?,?,?,?,?,?)',
             id(),
             pid,
             key,
             'image/jpeg',
-            bytes.length,
+            cleanBytes.length,
             0
         );
     }
 });
+
 await close();
 console.log(
     onlyAdmin
         ? 'Admin ready.'
         : accountsOnly
           ? 'Tài khoản thử nghiệm đã sẵn sàng (không tạo tin mẫu).'
-          : 'Dữ liệu mẫu đã sẵn sàng. Tất cả mật khẩu demo: FindBack123!'
+          : '24 tin mẫu cộng đồng + ảnh trên storage đã sẵn sàng. Mật khẩu demo: FindBack123!'
 );

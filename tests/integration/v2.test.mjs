@@ -94,9 +94,14 @@ test('V2-01: map privacy, moderation, radius, owner-only changes', async () => {
     await login('binh');
     await login('chi');
     await login('admin');
-    const rows = await req('/posts');
-    foundPost = rows.find((x) => x.type === 'FOUND' && x.title.includes('tai nghe'));
-    lostPost = rows.find((x) => x.type === 'LOST' && x.title.includes('Tai nghe'));
+    const rows = await req('/posts?limit=30');
+    foundPost = rows.find(
+        (x) =>
+            x.type === 'FOUND' && x.authorName === 'Gia Bình' && x.areaName === 'Thành phố Hà Nội'
+    );
+    lostPost = rows.find(
+        (x) => x.type === 'LOST' && x.authorName === 'Minh An' && x.areaName === 'Thành phố Hà Nội'
+    );
     await req(
         '/posts/' + foundPost.id + '/location',
         'PUT',
