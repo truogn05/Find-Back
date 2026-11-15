@@ -121,6 +121,10 @@ app.addEventListener('submit', async (e) => {
             )
                 throw Error('Chỉ nhận tối đa 3 ảnh JPEG/PNG/WebP, 5 MB/ảnh.');
             if (a === 'post') {
+                const wardSearchVal = f.querySelector('#ward-search')?.value.trim() || '';
+                if (wardSearchVal && !b.ward) {
+                    throw Error('Vui lòng chọn Xã/Phường hợp lệ từ danh sách gợi ý.');
+                }
                 const features = [];
                 for (const [i, file] of files.entries()) {
                     if (b.useAI) {
@@ -143,6 +147,9 @@ app.addEventListener('submit', async (e) => {
                         description: b.description,
                         categoryId: b.categoryId,
                         areaId: b.areaId,
+                        ward: b.ward || null,
+                        locationDetail: b.locationDetail || null,
+                        hasReward: !!b.hasReward,
                         eventAt: b.eventAt + ':00+07:00',
                         keepImageIds: new FormData(f).getAll('keep'),
                         imageFeatures: features,

@@ -7,11 +7,11 @@ import { viewState } from '../stores/view-state.js';
 import { header } from '../layouts/header.js';
 import { isV2, publicV2, mountV2, mountPicker } from '../features/index.js';
 import { googleButton, antiBot } from '../features/auth/identity.js';
-import { home } from '../pages/home.js';
+import { home, mountHome } from '../pages/home.js';
 import { listPosts } from '../features/posts/list.js';
 import { auth, onboarding } from '../features/auth/login-page.js';
 import { detail } from '../features/posts/detail.js';
-import { postForm } from '../features/posts/form.js';
+import { postForm, mountPostForm } from '../features/posts/form.js';
 import { matches, search } from '../features/matching/pages.js';
 import { claims, chat, claimDetail } from '../features/claims/pages.js';
 import { notifications } from '../features/notifications/page.js';
@@ -33,7 +33,7 @@ document.addEventListener('click', (e) => {
 });
 function requireUser(admin = false) {
     if (!user) {
-        nav('/login?next=' + encodeURIComponent(location.pathname), true);
+        nav('/login?next=' + encodeURIComponent(location.pathname + location.search), true);
         return false;
     }
     if (admin && user.role !== 'ADMIN') {
@@ -113,6 +113,9 @@ export async function render() {
         if (e !== viewState.epoch) return;
         app.innerHTML = out || empty('Không tìm thấy trang.');
         await hydrate();
+        if (p === '/') {
+            viewState.cleanup = mountHome(app);
+        }
         if (p === '/login' || p === '/register') {
             let otpTimer = null;
             let turnstileCleanup = null;
@@ -219,12 +222,17 @@ export async function render() {
             }
         }
         if (p === '/new' || p.endsWith('/edit')) {
-            const cleanup = await mountPicker(app);
+            const cleanupForm = mountPostForm(app);
+            const cleanupPicker = await mountPicker(app);
             if (e !== viewState.epoch) {
-                cleanup?.();
+                cleanupForm?.();
+                cleanupPicker?.();
                 return;
             }
-            viewState.cleanup = cleanup;
+            viewState.cleanup = () => {
+                cleanupForm?.();
+                cleanupPicker?.();
+            };
             if (p === '/new') {
                 const f = app.querySelector('[data-form=post]'),
                     key = 'findback-draft:' + user.id;
