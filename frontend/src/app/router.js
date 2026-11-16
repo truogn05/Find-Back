@@ -8,14 +8,14 @@ import { header } from '../layouts/header.js';
 import { isV2, publicV2, mountV2, mountPicker } from '../features/index.js';
 import { googleButton, antiBot } from '../features/auth/identity.js';
 import { home, mountHome } from '../pages/home.js';
-import { listPosts } from '../features/posts/list.js';
+import { listPosts, mountExplore } from '../features/posts/list.js';
 import { auth, onboarding } from '../features/auth/login-page.js';
 import { detail } from '../features/posts/detail.js';
 import { postForm, mountPostForm } from '../features/posts/form.js';
 import { matches, search } from '../features/matching/pages.js';
 import { claims, chat, claimDetail } from '../features/claims/pages.js';
 import { notifications } from '../features/notifications/page.js';
-import { profile } from '../features/users/profile.js';
+import { profile, mountProfile } from '../features/users/profile.js';
 import { adminHome, adminList, caseDetail } from '../features/admin/pages.js';
 
 export function nav(p, replace = false) {
@@ -116,6 +116,10 @@ export async function render() {
         await hydrate();
         if (p === '/') {
             viewState.cleanup = mountHome(app);
+        } else if (p === '/posts') {
+            viewState.cleanup = mountExplore(app);
+        } else if (p === '/profile') {
+            viewState.cleanup = mountProfile(app);
         }
         if (p === '/login' || p === '/register') {
             let otpTimer = null;

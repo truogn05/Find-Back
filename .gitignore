@@ -10,6 +10,8 @@ frontend/public/wasm/
 
 .history/
 .vscode/
+/temp/
+
 # AGENT
 .agents/
 AGENTS.md

@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v8';
+const CACHE = 'findback-shell-v9';
 const SHELL = [
     '/',
     '/style.css',
@@ -15,7 +15,10 @@ const SHELL = [
     '/src/app/bootstrap.js',
     '/src/app/events.js',
     '/src/app/router.js',
+    '/src/components/account-shell.js',
     '/src/components/dialog.js',
+    '/src/components/icons.js',
+    '/src/components/listing-card.js',
     '/src/components/panel-events.js',
     '/src/components/post-card.js',
     '/src/components/toast.js',
@@ -52,6 +55,7 @@ const SHELL = [
     '/src/styles/base.css',
     '/src/styles/account.css',
     '/src/styles/home.css',
+    '/src/styles/workspace.css',
     '/src/features/auth/registration-state.js',
     '/images/ai-scan-sample.jpg',
     '/images/findback-journey.svg',

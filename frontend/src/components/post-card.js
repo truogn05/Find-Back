@@ -1,4 +1,5 @@
 import { esc, date, badge, empty } from './ui.js';
+import { icon } from './icons.js';
 import { api } from '../services/api.js';
 import { viewState } from '../stores/view-state.js';
 
@@ -22,7 +23,7 @@ export async function hydrate() {
 }
 function card(p, s) {
     const loc = [p.ward, p.areaName].filter(Boolean).join(', ');
-    return `<a class="post-card" data-nav href="/posts/${p.id}"><div class="thumb">${p.images.length ? img(p, p.images[0]) : 'Không có ảnh'}</div><div class="card-body"><div class="row">${badge(p.type)}${badge(p.status)}${p.hasReward ? '<span class="listing-reward-tag">🎁 Có hậu tạ</span>' : ''}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p><div class="info">${esc(loc)} · ${date(p.eventAt)}</div>${s != null ? `<small>Điểm xếp hạng: ${(100 * s).toFixed(1)}/100</small><div class="bar"><span style="width:${100 * s}%"></span></div>` : ''}</div></a>`;
+    return `<a class="post-card" data-nav href="/posts/${p.id}"><div class="thumb">${p.images.length ? img(p, p.images[0]) : 'Không có ảnh'}</div><div class="card-body"><div class="row">${badge(p.type)}${badge(p.status)}${p.hasReward ? `<span class="listing-reward-tag">${icon('gift', 'ico-2xs')}<span>Có hậu tạ</span></span>` : ''}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p><div class="info">${esc(loc)} · ${date(p.eventAt)}</div>${s != null ? `<small>Điểm xếp hạng: ${(100 * s).toFixed(1)}/100</small><div class="bar"><span style="width:${100 * s}%"></span></div>` : ''}</div></a>`;
 }
 export const cards = (rows) =>
     rows.length

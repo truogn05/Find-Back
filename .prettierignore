@@ -16,3 +16,4 @@ package-lock.json
 *.sqlite-shm
 *.patch
 graphify-out/
+temp/
