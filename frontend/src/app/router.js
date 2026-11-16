@@ -50,8 +50,9 @@ export async function render() {
     viewState.urls.forEach(URL.revokeObjectURL);
     viewState.urls = [];
     header();
-    app.innerHTML = '<div class="loading">Đang tải dữ liệu…</div>';
     const p = location.pathname;
+    app.classList.toggle('is-home', p === '/');
+    app.innerHTML = '<div class="loading">Đang tải dữ liệu…</div>';
     try {
         let out, m;
         if (isV2(p)) {

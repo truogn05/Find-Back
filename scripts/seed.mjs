@@ -71,6 +71,7 @@ await transaction(async (d) => {
     const cats = await d.all('SELECT * FROM categories WHERE active=1');
     const areas = await d.all('SELECT * FROM areas WHERE active=1');
     const baseTime = Date.now();
+    const demoPwHash = passwordHash('FindBack123!');
 
     for (let idx = 0; idx < COMMUNITY_POSTS_24.length; idx++) {
         const item = COMMUNITY_POSTS_24[idx];
@@ -79,14 +80,49 @@ await transaction(async (d) => {
         if (!catRow) throw Error(`Missing category: ${item.category}`);
         if (!areaRow) throw Error(`Missing province area: ${item.province}`);
 
-        const existing = await d.get(
-            'SELECT id FROM posts WHERE title=? AND author_id=?',
-            item.title,
-            users[item.user]
-        );
+        // Upsert the real poster account in users table
+        const poster = item.poster;
+        const email = poster.email.toLowerCase();
+        const ts = now();
+        let posterUser = await d.get('SELECT * FROM users WHERE email=?', email);
+        if (!posterUser) {
+            const uid = id();
+            await d.run(
+                'INSERT INTO users(id,email,password_hash,display_name,role,status,phone,phone_verified_at,has_password,username,address,profile_completed,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                uid,
+                email,
+                demoPwHash,
+                poster.name,
+                'USER',
+                'ACTIVE',
+                poster.phone,
+                ts,
+                1,
+                poster.username,
+                item.province,
+                1,
+                ts,
+                ts
+            );
+            posterUser = await d.get('SELECT * FROM users WHERE id=?', uid);
+        } else {
+            await d.run(
+                'UPDATE users SET display_name=?,phone=?,phone_verified_at=?,username=?,address=?,profile_completed=1,updated_at=? WHERE id=?',
+                poster.name,
+                poster.phone,
+                posterUser.phone_verified_at || ts,
+                poster.username,
+                item.province,
+                ts,
+                posterUser.id
+            );
+        }
+
+        const existing = await d.get('SELECT id FROM posts WHERE title=?', item.title);
         if (existing) {
             await d.run(
-                'UPDATE posts SET category_id=?,area_id=?,ward=?,location_detail=?,has_reward=? WHERE id=?',
+                'UPDATE posts SET author_id=?,category_id=?,area_id=?,ward=?,location_detail=?,has_reward=? WHERE id=?',
+                posterUser.id,
                 catRow.id,
                 areaRow.id,
                 item.ward,
@@ -110,7 +146,7 @@ await transaction(async (d) => {
         await d.run(
             'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,ward,location_detail,has_reward,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             pid,
-            users[item.user],
+            posterUser.id,
             item.type,
             item.status,
             item.title,
@@ -147,5 +183,5 @@ console.log(
         ? 'Admin ready.'
         : accountsOnly
           ? 'Tài khoản thử nghiệm đã sẵn sàng (không tạo tin mẫu).'
-          : '24 tin mẫu cộng đồng + ảnh trên storage đã sẵn sàng. Mật khẩu demo: FindBack123!'
+          : '24 tài khoản người đăng + 24 tin mẫu cộng đồng + ảnh trên storage đã sẵn sàng. Mật khẩu demo: FindBack123!'
 );

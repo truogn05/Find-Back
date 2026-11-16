@@ -94,14 +94,59 @@ test('V2-01: map privacy, moderation, radius, owner-only changes', async () => {
     await login('binh');
     await login('chi');
     await login('admin');
-    const rows = await req('/posts?limit=30');
-    foundPost = rows.find(
-        (x) =>
-            x.type === 'FOUND' && x.authorName === 'Gia Bình' && x.areaName === 'Thành phố Hà Nội'
+    const [cats, areas] = await Promise.all([req('/categories'), req('/areas')]);
+    const hanoi = areas.find((a) => a.name === 'Thành phố Hà Nội');
+    const catId = cats[0].id;
+    const foundForm = new FormData();
+    foundForm.append(
+        'payload',
+        JSON.stringify({
+            type: 'FOUND',
+            title: 'Tin nhặt được kiểm thử V2',
+            description: 'Mô tả kiểm thử cho tính năng bản đồ và hội thoại.',
+            categoryId: catId,
+            areaId: hanoi.id,
+            eventAt: new Date().toISOString(),
+            imageFeatures: [{ embedding: null }],
+            location: { lat: 21.005, lng: 105.843, precision: 150 },
+        })
     );
-    lostPost = rows.find(
-        (x) => x.type === 'LOST' && x.authorName === 'Minh An' && x.areaName === 'Thành phố Hà Nội'
+    foundForm.append(
+        'images',
+        new Blob([await readFile('seed/images/post-20.jpg')], { type: 'image/jpeg' }),
+        'post-20.jpg'
     );
+    const createdFound = await req('/posts', 'POST', foundForm, 'binh', 201);
+    await req(
+        '/admin/posts/' + createdFound.id + '/moderate',
+        'POST',
+        { action: 'APPROVE', version: createdFound.version },
+        'admin'
+    );
+    foundPost = await req('/posts/' + createdFound.id, 'GET', undefined, 'binh');
+
+    const createdLost = await req(
+        '/posts',
+        'POST',
+        {
+            type: 'LOST',
+            title: 'Tin thất lạc kiểm thử V2',
+            description: 'Mô tả kiểm thử cho tin thất lạc trong bài kiểm tra V2.',
+            categoryId: catId,
+            areaId: hanoi.id,
+            eventAt: new Date().toISOString(),
+            imageFeatures: [],
+        },
+        'an',
+        201
+    );
+    await req(
+        '/admin/posts/' + createdLost.id + '/moderate',
+        'POST',
+        { action: 'APPROVE', version: createdLost.version },
+        'admin'
+    );
+    lostPost = await req('/posts/' + createdLost.id, 'GET', undefined, 'an');
     await req(
         '/posts/' + foundPost.id + '/location',
         'PUT',

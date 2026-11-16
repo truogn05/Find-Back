@@ -180,23 +180,10 @@ test('T01 account, email OTP register, onboarding, username login, refresh rotat
 test('T02/T03 pending visibility, filter, edits, uploads and moderation', async () => {
     const posts = await req('/posts?limit=30');
     assert.equal(posts.length, 24);
-    lost = posts.find(
-        (x) =>
-            x.type === 'LOST' &&
-            x.authorName === 'Minh An' &&
-            x.categoryName === 'Điện thoại & Laptop' &&
-            x.areaName === 'Thành phố Hà Nội'
-    );
-    found = posts.find(
-        (x) =>
-            x.type === 'FOUND' &&
-            x.authorName === 'Gia Bình' &&
-            x.categoryName === 'Điện thoại & Laptop' &&
-            x.areaName === 'Thành phố Hà Nội'
-    );
-    assert.ok(lost && found);
-    cat = lost.categoryId;
-    area = lost.areaId;
+    assert.ok(posts.some((x) => x.authorName === 'Nguyễn Văn An'));
+    const sample = posts[0];
+    cat = sample.categoryId;
+    area = sample.areaId;
     const wards = await req('/areas/' + area + '/wards');
     assert.ok(Array.isArray(wards) && wards.length > 50);
     const base = {
@@ -212,7 +199,14 @@ test('T02/T03 pending visibility, filter, edits, uploads and moderation', async 
         imageFeatures: [],
     };
     await req('/posts', 'POST', { ...base, ward: 'Phường Không Tồn Tại 999' }, 'an', 422);
-    let p = await req('/posts', 'POST', base, 'an', 201);
+    const lostForm = new FormData();
+    lostForm.append('payload', JSON.stringify({ ...base, imageFeatures: [{ embedding: null }] }));
+    lostForm.append(
+        'images',
+        new Blob([await readFile('seed/images/post-13.jpg')], { type: 'image/jpeg' }),
+        'post-13.jpg'
+    );
+    let p = await req('/posts', 'POST', lostForm, 'an', 201);
     assert.equal(p.status, 'PENDING');
     assert.equal(p.ward, wards[0].name);
     assert.equal(p.locationDetail, 'Số 1 Đại Cồ Việt');
@@ -222,7 +216,13 @@ test('T02/T03 pending visibility, filter, edits, uploads and moderation', async 
     await req(
         '/posts/' + p.id,
         'PATCH',
-        { ...base, title: 'Tin đã chỉnh sửa', version: p.version, keepImageIds: [] },
+        {
+            ...base,
+            title: 'Tin đã chỉnh sửa',
+            version: p.version,
+            keepImageIds: p.images.map((x) => x.id),
+            imageFeatures: [],
+        },
         'an'
     );
     await req(
@@ -231,7 +231,8 @@ test('T02/T03 pending visibility, filter, edits, uploads and moderation', async 
         { action: 'APPROVE', version: 2 },
         'admin'
     );
-    assert.equal((await req('/posts/' + p.id)).status, 'OPEN');
+    lost = await req('/posts/' + p.id);
+    assert.equal(lost.status, 'OPEN');
     await req('/posts', 'POST', { ...base, type: 'FOUND' }, 'binh', 422);
     const form = new FormData();
     form.append(
@@ -342,7 +343,32 @@ test('T06/T07/T08 concurrent accept, private chat, independent confirmation and 
     await req('/posts/' + found.id, 'GET', undefined, '', 404);
 });
 test('T09/T10/T17 report, dispute, audit, lock', async () => {
-    const p = (await req('/posts?type=FOUND')).find((x) => x.authorId === clients.chi.user.id);
+    const f = new FormData();
+    f.append(
+        'payload',
+        JSON.stringify({
+            type: 'FOUND',
+            title: 'Tin nhặt được kiểm thử tranh chấp',
+            description: 'Mô tả đồ vật nhặt được để kiểm thử tranh chấp và báo cáo.',
+            categoryId: cat,
+            areaId: area,
+            eventAt: new Date().toISOString(),
+            imageFeatures: [{ embedding: null }],
+        })
+    );
+    f.append(
+        'images',
+        new Blob([await readFile('seed/images/post-04.jpg')], { type: 'image/jpeg' }),
+        'post-04.jpg'
+    );
+    const createdChi = await req('/posts', 'POST', f, 'chi', 201);
+    await req(
+        '/admin/posts/' + createdChi.id + '/moderate',
+        'POST',
+        { action: 'APPROVE', version: createdChi.version },
+        'admin'
+    );
+    const p = await req('/posts/' + createdChi.id);
     const c = await req(
         '/claims',
         'POST',

@@ -8,7 +8,12 @@ export const LEGACY_DEMO_TITLES = [
 
 export const COMMUNITY_POSTS_24 = [
     {
-        user: 'an',
+        poster: {
+            name: 'Nguyễn Văn An',
+            email: 'nguyenvanan@findback.demo',
+            username: 'nguyenvanan',
+            phone: '0908421892',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Ví da nâu & Giấy tờ (Nguyễn Văn A)',
@@ -24,7 +29,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.7744, lng: 106.7035, precision: 150 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Trần Minh Thư',
+            email: 'tranminhthu@findback.demo',
+            username: 'tranminhthu',
+            phone: '0976312504',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Hộp tai nghe AirPods + móc khóa',
@@ -40,7 +50,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0368, lng: 105.7826, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Lê Hoàng Nam',
+            email: 'lehoangnam@findback.demo',
+            username: 'lehoangnam',
+            phone: '0932889145',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Mèo vàng lạc ở khu dân cư',
@@ -56,7 +71,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.8019, lng: 106.7115, precision: 200 },
     },
     {
-        user: 'an',
+        poster: {
+            name: 'Phạm Đức Mạnh',
+            email: 'phamducmanh@findback.demo',
+            username: 'phamducmanh',
+            phone: '0915662309',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được balo đen & bình giữ nhiệt',
@@ -72,7 +92,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0054, lng: 105.8431, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Vũ Quốc Khánh',
+            email: 'vuquockhanh@findback.demo',
+            username: 'vuquockhanh',
+            phone: '0984510227',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'iPhone 15 Pro Titan tự nhiên ốp trong',
@@ -88,7 +113,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0245, lng: 105.8531, precision: 150 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Đặng Thảo Vy',
+            email: 'dangthaovy@findback.demo',
+            username: 'dangthaovy',
+            phone: '0909741620',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Chó Corgi mông to đeo vòng cổ đỏ',
@@ -104,7 +134,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.7294, lng: 106.7186, precision: 200 },
     },
     {
-        user: 'an',
+        poster: {
+            name: 'Nguyễn Hữu Tùng',
+            email: 'nguyenhuutung@findback.demo',
+            username: 'nguyenhuutung',
+            phone: '0963204818',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được chùm chìa khóa xe Honda SH',
@@ -120,7 +155,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0031, lng: 105.8154, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Bùi Gia Huy',
+            email: 'buigiahuy@findback.demo',
+            username: 'buigiahuy',
+            phone: '0918339472',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'MacBook Air M2 màu Midnight trong túi chống sốc',
@@ -136,7 +176,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.7751, lng: 106.6889, precision: 150 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Hoàng Lan Anh',
+            email: 'hoanglananh@findback.demo',
+            username: 'hoanglananh',
+            phone: '0944821093',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được ví cầm tay da đen & thẻ sinh viên',
@@ -152,7 +197,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0073, lng: 105.8245, precision: 150 },
     },
     {
-        user: 'an',
+        poster: {
+            name: 'Ngô Thanh Tùng',
+            email: 'ngothanhtung@findback.demo',
+            username: 'ngothanhtung',
+            phone: '0938119560',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Đồng hồ Apple Watch Series 9 dây cao su đen',
@@ -168,7 +218,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.7712, lng: 106.7232, precision: 200 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Đỗ Thu Trang',
+            email: 'dothutrang@findback.demo',
+            username: 'dothutrang',
+            phone: '0972448315',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Nhẫn bạc trơn khắc chữ T&M bên trong',
@@ -184,7 +239,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0488, lng: 105.8141, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Trịnh Kim Ngân',
+            email: 'trinhkimngan@findback.demo',
+            username: 'trinhkimngan',
+            phone: '0903912648',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được mèo Anh lông ngắn màu xám xanh',
@@ -200,7 +260,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.8016, lng: 106.6478, precision: 200 },
     },
     {
-        user: 'an',
+        poster: {
+            name: 'Phan Anh Tuấn',
+            email: 'phananhtuan@findback.demo',
+            username: 'phananhtuan',
+            phone: '0989605112',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Máy ảnh Fujifilm X-T30 II kèm lens kit',
@@ -216,7 +281,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0407, lng: 105.8412, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Lương Văn Hải',
+            email: 'luongvanhai@findback.demo',
+            username: 'luongvanhai',
+            phone: '0912778401',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được chìa khóa ô tô VinFast kèm thẻ gửi xe',
@@ -232,7 +302,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0315, lng: 105.7689, precision: 200 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Võ Ngọc Hân',
+            email: 'vongochan@findback.demo',
+            username: 'vongochan',
+            phone: '0934552879',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Túi đeo chéo vải canvas màu be có móc gấu',
@@ -248,7 +323,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.7703, lng: 106.6695, precision: 200 },
     },
     {
-        user: 'an',
+        poster: {
+            name: 'Mai Phương Thảo',
+            email: 'maiphuongthao@findback.demo',
+            username: 'maiphuongthao',
+            phone: '0968134902',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Kính cận gọng tròn kim loại màu vàng đồng',
@@ -264,7 +344,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0126, lng: 105.8517, precision: 150 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Nguyễn Thị Mai',
+            email: 'nguyenthimai@findback.demo',
+            username: 'nguyenthimai',
+            phone: '0904221765',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Chó Poodle nâu đỏ lạc gần công viên Thống Nhất',
@@ -280,7 +365,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0147, lng: 105.8442, precision: 200 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Đinh Hoàng Long',
+            email: 'dinhhoanglong@findback.demo',
+            username: 'dinhhoanglong',
+            phone: '0919884321',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được tai nghe chụp tai Sony WH-1000XM5',
@@ -296,7 +386,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.7992, lng: 106.6888, precision: 150 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Lý Thanh Hà',
+            email: 'lythanhha@findback.demo',
+            username: 'lythanhha',
+            phone: '0902671539',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Dây chuyền vàng trắng mặt cỏ 4 lá',
@@ -312,7 +407,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.7731, lng: 106.7011, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Tạ Quang Minh',
+            email: 'taquangminh@findback.demo',
+            username: 'taquangminh',
+            phone: '0975309614',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được iPad Air 5 kèm bút Apple Pencil',
@@ -328,7 +428,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0312, lng: 105.7834, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Chu Văn Dũng',
+            email: 'chuvandung@findback.demo',
+            username: 'chuvandung',
+            phone: '0983412008',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Sổ tay bìa da nâu & bút máy khắc tên',
@@ -344,7 +449,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0238, lng: 105.8492, precision: 150 },
     },
     {
-        user: 'an',
+        poster: {
+            name: 'Huỳnh Tấn Phát',
+            email: 'huynhtanphat@findback.demo',
+            username: 'huynhtanphat',
+            phone: '0937224910',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được thẻ căn cước & bằng lái xe A1',
@@ -360,7 +470,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 10.8371, lng: 106.6634, precision: 200 },
     },
     {
-        user: 'chi',
+        poster: {
+            name: 'Nguyễn Tiến Đạt',
+            email: 'nguyentiendat@findback.demo',
+            username: 'nguyentiendat',
+            phone: '0961885247',
+        },
         type: 'LOST',
         status: 'OPEN',
         title: 'Balo laptop The North Face màu xanh rêu',
@@ -376,7 +491,12 @@ export const COMMUNITY_POSTS_24 = [
         loc: { lat: 21.0031, lng: 105.8468, precision: 150 },
     },
     {
-        user: 'binh',
+        poster: {
+            name: 'Trần Quốc Bảo',
+            email: 'tranquocbao@findback.demo',
+            username: 'tranquocbao',
+            phone: '0907519834',
+        },
         type: 'FOUND',
         status: 'OPEN',
         title: 'Nhặt được vòng tay trầm hương hạt tròn',

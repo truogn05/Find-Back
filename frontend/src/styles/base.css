@@ -64,15 +64,15 @@ header {
     z-index: 5;
 }
 .shell {
-    max-width: 1160px;
+    max-width: 1280px;
     margin: auto;
-    padding: 0 24px;
+    padding: 0 32px;
 }
 .nav {
-    min-height: 70px;
+    min-height: 64px;
     display: flex;
     align-items: center;
-    gap: 23px;
+    gap: 24px;
     flex-wrap: wrap;
 }
 .brand {
