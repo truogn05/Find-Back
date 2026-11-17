@@ -4,6 +4,7 @@ import { conflict } from '../common/errors.mjs';
 
 const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
 const PHONE_RE = /^\+?[0-9]{9,15}$/;
+const AVATAR_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const GENDERS = ['', 'MALE', 'FEMALE', 'OTHER'];
 
 async function profileData(d, u) {
@@ -15,7 +16,10 @@ async function profileData(d, u) {
 export const getProfile = async ({ d, u }) => profileData(d, u);
 
 export async function updateProfile({ d, u, b }) {
-    const displayName = text(b.displayName, 2, 80, 'Tên hiển thị');
+    const displayName =
+        b.displayName === undefined && b.avatarDataUrl !== undefined
+            ? u.display_name
+            : text(b.displayName, 2, 80, 'Tên hiển thị');
 
     let username = u.username || null;
     if (b.onboarding || b.username !== undefined) {
@@ -78,14 +82,32 @@ export async function updateProfile({ d, u, b }) {
         address = rawAddr || null;
     }
 
+    let avatarKey = u.avatar_key || null;
+    if (b.avatarDataUrl !== undefined) {
+        const rawAvatar = String(b.avatarDataUrl || '').trim();
+        if (!rawAvatar) {
+            avatarKey = null;
+        } else {
+            if (rawAvatar.length > 500000 || !AVATAR_DATA_URL_RE.test(rawAvatar)) {
+                fail(
+                    422,
+                    'INVALID_FIELD',
+                    'Ảnh đại diện phải là JPEG/PNG/WebP hợp lệ và nhỏ hơn 500KB.'
+                );
+            }
+            avatarKey = rawAvatar;
+        }
+    }
+
     const completed = username ? 1 : Number(u.profile_completed || 0);
     await d.run(
-        'UPDATE users SET display_name=?,username=?,gender=?,phone=?,address=?,profile_completed=?,updated_at=? WHERE id=?',
+        'UPDATE users SET display_name=?,username=?,gender=?,phone=?,address=?,avatar_key=?,profile_completed=?,updated_at=? WHERE id=?',
         displayName,
         username,
         gender,
         phone,
         address,
+        avatarKey,
         completed,
         now(),
         u.id

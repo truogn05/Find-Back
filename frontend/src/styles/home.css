@@ -1,37 +1,4 @@
-/* ==================== HEADER BELL & CTA ENHANCEMENTS ==================== */
-.nav-bell-btn {
-    position: relative;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #475569;
-    background: transparent;
-    border: none;
-    text-decoration: none;
-    transition:
-        background-color 0.15s ease,
-        color 0.15s ease;
-    flex-shrink: 0;
-}
-.nav-bell-btn:hover {
-    background: #f1f5f9;
-    color: #0d5c4d;
-    text-decoration: none;
-}
-.nav-bell-dot {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: #ef4444;
-    box-shadow: 0 0 0 2px #ffffff;
-}
-
+/* ==================== HEADER CTA ENHANCEMENTS ==================== */
 .cta-orange {
     display: inline-flex;
     align-items: center;
@@ -438,37 +405,55 @@ main.is-home {
 }
 
 .home-radar-ring {
-    transform-origin: 252px 155px;
-    animation: homeRadarPulse 2.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    transform-origin: 235px 140px;
+    animation: homeRadarPulse 2.6s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
 }
 
 .home-map-pins {
     position: absolute;
-    left: 10px;
+    left: 12px;
     top: 12px;
     z-index: 2;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: 164px;
+    width: 196px;
 }
 
 .home-map-pin-card {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 10px 6px 6px;
+    gap: 10px;
+    padding: 8px;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.96);
     border: 1px solid #e5ece9;
-    box-shadow: 0 6px 14px rgba(15, 41, 36, 0.08);
-    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(15, 41, 36, 0.06);
+    text-decoration: none !important;
     transition: transform 0.16s ease;
 }
 
 .home-map-pin-card:hover {
-    transform: scale(1.03);
-    text-decoration: none;
+    transform: scale(1.02);
+}
+
+.home-pin-icon-box {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.home-pin-icon-box--lost {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.home-pin-icon-box--found {
+    background: #ecfdf5;
+    color: #059669;
 }
 
 .home-pin-thumb {
@@ -510,42 +495,55 @@ main.is-home {
 
 .home-scanner-stack {
     position: absolute;
-    right: 10px;
+    right: 12px;
     top: 12px;
     bottom: 12px;
     z-index: 2;
-    width: 112px;
+    width: 114px;
     display: flex;
-    flex-direction: column;
-    gap: 10px;
 }
 
 .home-scanner-card {
     position: relative;
     flex: 1;
-    border-radius: 12px;
+    border-radius: 14px;
     background: #1f4e46;
-    border: 1px solid rgba(52, 211, 153, 0.28);
-    padding: 8px;
-    box-shadow: 0 8px 18px rgba(15, 41, 36, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    padding: 12px 10px;
+    box-shadow: 0 10px 22px rgba(15, 41, 36, 0.22);
     overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    text-decoration: none;
+    text-align: center;
+    text-decoration: none !important;
 }
 
-.home-scanner-card:hover {
-    text-decoration: none;
+.home-scanner-frame {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #a7f3d0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
 }
 
-.home-scanner-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 8px;
-    opacity: 0.92;
+.home-scanner-label {
+    margin-top: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #a7f3d0;
+}
+
+.home-scanner-score {
+    margin-top: 2px;
+    font-size: 14px;
+    font-weight: 800;
+    color: #ffffff;
 }
 
 .home-scanner-corner {
@@ -944,29 +942,24 @@ main.is-home {
     color: #0d5c4d;
 }
 
-.listing-card-meta {
+.listing-card-meta-rows {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.listing-meta-row {
+    display: flex;
     align-items: center;
-    gap: 6px 10px;
-    font-size: 11px;
+    gap: 6px;
+    font-size: 11.5px;
     font-weight: 600;
     color: #64748b;
-}
-
-.listing-meta-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
     min-width: 0;
-    max-width: 100%;
 }
 
-.listing-meta-item svg {
-    width: 12px;
-    height: 12px;
+.listing-meta-row svg {
     color: #94a3b8;
-    flex-shrink: 0;
 }
 
 .listing-meta-text {
@@ -975,11 +968,27 @@ main.is-home {
     text-overflow: ellipsis;
 }
 
+.listing-meta-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.listing-meta-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
 .listing-reward-tag {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    padding: 2px 7px;
+    gap: 4px;
+    padding: 2px 8px;
     border-radius: 6px;
     background: #fffbeb;
     color: #b45309;

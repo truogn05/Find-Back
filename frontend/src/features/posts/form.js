@@ -1,5 +1,6 @@
 import { get } from '../../services/api.js';
-import { head, enums, opts, esc, link } from '../../components/ui.js';
+import { enums, opts, esc, link } from '../../components/ui.js';
+import { icon } from '../../components/icons.js';
 import { img } from '../../components/post-card.js';
 import { catalogs } from './catalogs.js';
 import { locationFields } from '../map/map.js';
@@ -43,31 +44,67 @@ export async function postForm(pid) {
     const dt = new Date((p ? Date.parse(p.eventAt) : Date.now()) + 7 * 3600000)
         .toISOString()
         .slice(0, 16);
-    return (
-        head(
-            p ? 'Chỉnh sửa tin' : 'Đăng tin mới',
-            'Không đưa thông tin giấy tờ hoặc dấu hiệu bí mật vào mô tả công khai.'
-        ) +
-        `<form class="panel formgrid" data-form="post" data-id="${p?.id || ''}" data-version="${p?.version || ''}">` +
-        `<label>Loại tin<select name="type" ${p ? 'disabled' : ''}>${enums(['LOST', 'FOUND'], defaultType)}</select></label>` +
-        `<label>Danh mục<select name="categoryId" required>${opts(cats, p?.categoryId, 'Chọn danh mục')}</select></label>` +
-        `<label class="full">Tiêu đề<input name="title" minlength="5" maxlength="120" required value="${esc(p?.title)}"></label>` +
-        `<label class="full">Mô tả<textarea name="description" minlength="10" maxlength="2000" required>${esc(p?.description)}</textarea></label>` +
-        `<label>Tỉnh / Thành phố<select name="areaId" id="post-area-select" required>${groupedAreaOptions(areas, p?.areaId)}</select></label>` +
-        `<div class="ward-picker"><label>Xã / Phường (chọn từ danh sách)<input type="text" id="ward-search" autocomplete="off" placeholder="Chọn Tỉnh/Thành trước, sau đó gõ để tìm…" value="${esc(p?.ward || '')}" ${p?.areaId ? '' : 'disabled'}></label><input type="hidden" name="ward" id="ward-value" value="${esc(p?.ward || '')}"><div class="ward-picker-list" id="ward-picker-list" hidden role="listbox" aria-label="Danh sách xã phường"></div></div>` +
-        `<label class="full">Địa chỉ chi tiết (tùy chọn)<input name="locationDetail" maxlength="160" placeholder="VD: Gần phố đi bộ Nguyễn Huệ, cổng công viên, số nhà/tên đường…" value="${esc(p?.locationDetail || '')}"></label>` +
-        `<label>Thời điểm (giờ Việt Nam)<input name="eventAt" type="datetime-local" required value="${dt}"></label>` +
-        `<label style="display:flex;align-items:center;gap:8px;align-self:end;padding-bottom:8px"><input type="checkbox" name="hasReward" ${p?.hasReward ? 'checked' : ''} style="width:auto"> <span>🎁 Có hậu tạ cho người tìm thấy</span></label>` +
-        `${locationFields(p)}` +
-        `${p?.images.length ? `<div class="full"><h3>Ảnh hiện tại</h3><div class="preview">${p.images.map((i) => `<label>${img(p, i)}<span><input name="keep" type="checkbox" value="${i.id}" checked> Giữ ảnh</span></label>`).join('')}</div></div>` : ''}` +
-        `<label class="full">Hình ảnh (tối đa 3, 5 MB mỗi ảnh)<input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>` +
-        `<div class="preview full" id="previews"></div>` +
-        `<label class="full" style="display:block"><input type="checkbox" name="useAI" checked> Trích xuất đặc trưng bằng AI</label>` +
-        `<p class="full" id="ai-progress">Mô hình được tải khi cần. Nếu AI lỗi, vẫn có thể đăng tin.</p>` +
-        `<div class="notice full">Tin nhặt được cần ít nhất một ảnh. Tin đăng phải được duyệt.</div>` +
-        `<div class="actions full"><button class="primary">Gửi tin để kiểm duyệt</button>${p ? '' : '<button type="button" class="secondary" id="save-draft">Lưu bản nháp trên thiết bị</button><button type="button" class="secondary" id="load-draft">Khôi phục bản nháp</button>'}${link('/me/posts', 'Quay lại', 'secondary')}</div>` +
-        `</form>`
-    );
+
+    return `<div class="publish-head">
+        <h1>${p ? 'Chỉnh sửa tin' : 'Đăng tin mới'}</h1>
+        <p>Điền thông tin rõ ràng để hệ thống AI tự động tìm đối ứng phù hợp nhất.</p>
+    </div>
+    <form class="publish-layout" data-form="post" data-id="${p?.id || ''}" data-version="${p?.version || ''}">
+        <div class="publish-card">
+            <div class="publish-alert">
+                ${icon('alertTriangle', 'ico-sm')}
+                <span>Không đưa số CCCD, mã bảo mật thẻ hoặc dấu hiệu bí mật vào mô tả công khai.</span>
+            </div>
+
+            <div class="publish-grid-2">
+                <label>Loại tin<select name="type" ${p ? 'disabled' : ''}>${enums(['LOST', 'FOUND'], defaultType)}</select></label>
+                <label>Danh mục<select name="categoryId" required>${opts(cats, p?.categoryId, 'Chọn danh mục')}</select></label>
+            </div>
+
+            <label>Tiêu đề<input name="title" minlength="5" maxlength="120" required value="${esc(p?.title)}" placeholder="VD: Rơi ví da nâu gần phố đi bộ Nguyễn Huệ"></label>
+
+            <label>Mô tả chi tiết<textarea name="description" minlength="10" maxlength="2000" required placeholder="Màu sắc, nhãn hiệu, thời điểm rơi, đặc điểm nhận dạng...">${esc(p?.description)}</textarea></label>
+
+            <div class="publish-grid-2">
+                <label>Tỉnh / Thành phố<select name="areaId" id="post-area-select" required>${groupedAreaOptions(areas, p?.areaId)}</select></label>
+                <div class="ward-picker"><label>Xã / Phường (chọn từ danh sách)<input type="text" id="ward-search" autocomplete="off" placeholder="Chọn Tỉnh/Thành trước, sau đó gõ để tìm…" value="${esc(p?.ward || '')}" ${p?.areaId ? '' : 'disabled'}></label><input type="hidden" name="ward" id="ward-value" value="${esc(p?.ward || '')}"><div class="ward-picker-list" id="ward-picker-list" hidden role="listbox" aria-label="Danh sách xã phường"></div></div>
+            </div>
+
+            <label>Địa chỉ chi tiết (tùy chọn)<input name="locationDetail" maxlength="160" placeholder="VD: Gần phố đi bộ Nguyễn Huệ, cổng công viên, số nhà/tên đường…" value="${esc(p?.locationDetail || '')}"></label>
+
+            <div class="publish-grid-2">
+                <label>Thời điểm (giờ Việt Nam)<input name="eventAt" type="datetime-local" required value="${dt}"></label>
+                <label class="publish-reward-check"><input type="checkbox" name="hasReward" ${p?.hasReward ? 'checked' : ''} style="width:auto"> ${icon('gift', 'ico-sm')}<span>Có hậu tạ cho người tìm thấy</span></label>
+            </div>
+
+            <details style="font-size:13px;color:#475569">
+                <summary style="cursor:pointer;font-weight:700;color:#0d5c4d">Ghim vị trí gần đúng trên bản đồ (tùy chọn)</summary>
+                <div class="formgrid" style="margin-top:12px">${locationFields(p)}</div>
+            </details>
+
+            <div class="publish-footer">
+                ${p ? '' : '<button type="button" class="secondary" id="save-draft">Lưu bản nháp</button><button type="button" class="secondary" id="load-draft">Khôi phục</button>'}
+                ${link(p ? '/posts/' + p.id : '/', 'Hủy', 'secondary')}
+                <button class="cta-orange" style="padding:0 22px">${p ? 'Cập nhật tin' : 'Đăng tin ngay'}</button>
+            </div>
+        </div>
+
+        <aside class="publish-aside">
+            <div class="publish-aside-card">
+                <h3>Hình ảnh đồ vật (AI hỗ trợ)</h3>
+                ${p?.images.length ? `<div class="preview" style="margin-bottom:12px">${p.images.map((i) => `<label>${img(p, i)}<span><input name="keep" type="checkbox" value="${i.id}" checked> Giữ ảnh</span></label>`).join('')}</div>` : ''}
+                <label class="publish-upload-zone">
+                    <div class="publish-upload-icon">${icon('camera', 'ico-md')}</div>
+                    <strong>Chọn ảnh đồ vật (tối đa 3 ảnh, 5MB/ảnh)</strong>
+                    <small>AI sẽ tự động đối chiếu hình ảnh tương tự.</small>
+                    <input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+                </label>
+                <div class="preview" id="previews" style="margin-top:12px"></div>
+                <label style="flex-direction:row;align-items:center;gap:8px;margin-top:12px;font-size:13px"><input type="checkbox" name="useAI" checked> <span>Trích xuất đặc trưng bằng AI</span></label>
+                <p id="ai-progress" style="font-size:12px;margin:6px 0 0">Tin nhặt được cần ít nhất 1 ảnh.</p>
+            </div>
+        </aside>
+    </form>`;
 }
 
 export function mountPostForm(root) {

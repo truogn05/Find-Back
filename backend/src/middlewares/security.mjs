@@ -69,6 +69,7 @@ export const publicUser = (u) => ({
     phone: u.phone || null,
     gender: u.gender || null,
     address: u.address || null,
+    avatarDataUrl: u.avatar_key || '',
     profileCompleted: !!u.profile_completed,
     role: u.role,
     status: u.status,
