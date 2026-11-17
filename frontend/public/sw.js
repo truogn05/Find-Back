@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v9';
+const CACHE = 'findback-shell-v11';
 const SHELL = [
     '/',
     '/style.css',

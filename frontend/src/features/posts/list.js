@@ -34,16 +34,59 @@ export async function listPosts(mode = 'public') {
 
     if (mode !== 'public') {
         const r = await api(path + '?' + q);
-        return (
-            head(
-                mode === 'own' ? 'Tin của tôi' : 'Kiểm duyệt tin đăng',
-                `${r.meta.total} tin phù hợp`
-            ) +
-            (mode === 'admin' ? adminNav() : '') +
-            `<form class="panel filters" data-form="filter"><label>Từ khóa<input name="q" value="${esc(q.get('q'))}" placeholder="Tai nghe, sách, ví…"></label><label>Loại tin<select name="type">${enums(['LOST', 'FOUND'], q.get('type'), 'Tất cả')}</select></label><label>Danh mục<select name="categoryId">${opts(cats, q.get('categoryId'), 'Tất cả')}</select></label><label>Khu vực<select name="areaId">${opts(areas, q.get('areaId'), 'Tất cả')}</select></label><label>Trạng thái<select name="status">${enums(['PENDING', 'OPEN', 'REJECTED', 'RESERVED', 'RESOLVED', 'CLOSED', 'HIDDEN'], q.get('status'), 'Tất cả')}</select></label><label>Từ ngày<input type="date" name="from" value="${esc(q.get('from'))}"></label><label>Đến ngày<input type="date" name="to" value="${esc(q.get('to'))}"></label><div class="actions"><button class="primary">Lọc tin</button>${link(path, 'Xóa lọc', 'secondary')}</div></form>` +
-            cards(r.data) +
-            pager(r.meta)
-        );
+        const pageTitle = mode === 'own' ? 'Tin của tôi' : 'Kiểm duyệt tin đăng';
+        return `<div class="explore-head">
+            <div>
+                <h1>${pageTitle}</h1>
+                <p>Hiển thị <strong>${r.meta.total} tin phù hợp</strong></p>
+            </div>
+        </div>
+        ${mode === 'admin' ? adminNav() : ''}
+        <div class="explore-layout">
+            <aside class="explore-sidebar">
+                <form class="explore-filter-form" data-form="filter">
+                    <div class="explore-sidebar-head">
+                        <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>Bộ lọc tin đăng</span></h2>
+                        <a href="${path}" data-nav class="explore-reset-btn">Xóa lọc</a>
+                    </div>
+                    <div class="explore-filter-group explore-filter-group--first">
+                        <span class="explore-filter-label">Từ khóa</span>
+                        <div class="explore-search-input-wrap">
+                            ${icon('search', 'ico-sm')}
+                            <input name="q" value="${esc(q.get('q'))}" placeholder="Tai nghe, sách, ví…">
+                        </div>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Loại tin</span>
+                        <select name="type" aria-label="Loại tin">${enums(['LOST', 'FOUND'], q.get('type'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Danh mục</span>
+                        <select name="categoryId" aria-label="Danh mục">${opts(cats, q.get('categoryId'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Khu vực</span>
+                        <select name="areaId" aria-label="Khu vực">${opts(areas, q.get('areaId'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Trạng thái</span>
+                        <select name="status" aria-label="Trạng thái">${enums(['PENDING', 'OPEN', 'REJECTED', 'RESERVED', 'RESOLVED', 'CLOSED', 'HIDDEN'], q.get('status'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Khoảng thời gian</span>
+                        <div class="explore-date-stack">
+                            <label>Từ ngày<input type="date" name="from" value="${esc(q.get('from'))}"></label>
+                            <label>Đến ngày<input type="date" name="to" value="${esc(q.get('to'))}"></label>
+                        </div>
+                    </div>
+                    <button class="primary explore-apply-btn">Lọc tin</button>
+                </form>
+            </aside>
+            <div class="explore-main">
+                ${cards(r.data)}
+                ${pager(r.meta)}
+            </div>
+        </div>`;
     }
 
     const r = await api('/posts?limit=50');

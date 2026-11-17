@@ -430,6 +430,7 @@ main.is-home {
     border: 1px solid #e5ece9;
     box-shadow: 0 4px 12px rgba(15, 41, 36, 0.06);
     text-decoration: none !important;
+    cursor: default;
     transition: transform 0.16s ease;
 }
 

@@ -606,6 +606,115 @@ header {
     font-size: 14px;
 }
 
+.explore-filter-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.explore-sidebar select,
+.explore-sidebar input[type='date'],
+.explore-sidebar input[type='number'] {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 11px;
+    border: 1px solid #dfe5e1;
+    background: #ffffff;
+    font-size: 13.5px;
+    color: #1e293b;
+}
+
+.explore-date-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.explore-date-stack label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.explore-filter-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.explore-apply-btn {
+    width: 100%;
+    justify-content: center;
+}
+
+.explore-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.explore-inline-action {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0d5c4d;
+    cursor: pointer;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.explore-inline-action:hover {
+    text-decoration: underline;
+    color: #094439;
+}
+
+.map-main-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.map-meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.map-meta-bar .v2-map-status {
+    margin: 0;
+}
+
+.map-legend-note {
+    margin: 0;
+}
+
+.map-results-panel {
+    margin: 0;
+}
+
+.map-results-head h2 {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f2924;
+}
+
+.map-results-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
 /* ==================== 3. ACCOUNT WORKSPACE (/profile, /account, /watches, /centers) ==================== */
 .account-workspace {
     display: grid;
@@ -1323,13 +1432,19 @@ header {
 }
 
 /* ==================== RESPONSIVE ==================== */
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
     .explore-layout {
         grid-template-columns: 1fr;
     }
     .explore-sidebar {
         position: static;
     }
+    .map-results-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 1024px) {
     .explore-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

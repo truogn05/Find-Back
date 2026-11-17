@@ -6,7 +6,7 @@ const geoCache = new Map();
 
 export async function listMapPosts({ d, q }) {
     const rows = await d.all(
-        "SELECT p.id,p.title,p.type,p.status,p.event_at,p.category_id,p.area_id,c.name AS category_name,a.name AS area_name,l.lat,l.lng,l.precision_m,(SELECT pi.id FROM post_images pi WHERE pi.post_id=p.id ORDER BY pi.sort_order ASC LIMIT 1) AS thumb_id FROM posts p JOIN post_locations l ON l.post_id=p.id JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id WHERE p.status IN ('OPEN','RESERVED') ORDER BY p.created_at DESC LIMIT 2000"
+        "SELECT p.id,p.title,p.type,p.status,p.event_at,p.category_id,p.area_id,p.ward,p.location_detail,c.name AS category_name,a.name AS area_name,l.lat,l.lng,l.precision_m,(SELECT pi.id FROM post_images pi WHERE pi.post_id=p.id ORDER BY pi.sort_order ASC LIMIT 1) AS thumb_id FROM posts p JOIN post_locations l ON l.post_id=p.id JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id WHERE p.status IN ('OPEN','RESERVED') ORDER BY p.created_at DESC LIMIT 2000"
     );
     let center = null,
         radius = Number(q.get('radius') || 1000);
@@ -16,12 +16,25 @@ export async function listMapPosts({ d, q }) {
         if (!Number.isFinite(radius) || radius < 50 || radius > 50000)
             fail(422, 'INVALID_RADIUS', 'Bán kính từ 50 đến 50000 m.');
     }
+    const term = String(q.get('q') || '')
+        .trim()
+        .toLocaleLowerCase('vi');
+    const wardQuery = String(q.get('ward') || '')
+        .trim()
+        .toLocaleLowerCase('vi');
     return rows
         .filter(
             (x) =>
                 (!q.get('type') || x.type === q.get('type')) &&
                 (!q.get('categoryId') || x.category_id === q.get('categoryId')) &&
                 (!q.get('areaId') || x.area_id === q.get('areaId')) &&
+                (!wardQuery || String(x.ward || '').toLocaleLowerCase('vi') === wardQuery) &&
+                (!term ||
+                    [x.title, x.area_name, x.ward, x.location_detail].some((v) =>
+                        String(v || '')
+                            .toLocaleLowerCase('vi')
+                            .includes(term)
+                    )) &&
                 (!q.get('from') || x.event_at >= q.get('from')) &&
                 (!q.get('to') || x.event_at.slice(0, 10) <= q.get('to')) &&
                 (!center || distance(center, x) <= radius)

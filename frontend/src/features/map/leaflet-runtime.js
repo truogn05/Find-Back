@@ -1,14 +1,9 @@
 let leaflet;
 
-export const PRESETS = [
-    { name: 'Thư viện Tạ Quang Bửu', lat: 21.0047, lng: 105.8443 },
-    { name: 'Giảng đường C2 / D9', lat: 21.0062, lng: 105.8431 },
-    { name: 'Sân vận động Bách Khoa', lat: 21.0031, lng: 105.8468 },
-    { name: 'Căn tin / Ký túc xá', lat: 21.0054, lng: 105.8456 },
-    { name: 'Cổng Parabol', lat: 21.0073, lng: 105.843 },
-];
+export const PRESETS = [];
 
-export const initial = [21.006, 105.843]; // Default viewport only; not the user's location.
+export const initial = [16.05, 108.2]; // Vietnam overview center; not the user's location.
+export const DEFAULT_ZOOM = 6;
 
 export const escHtml = (x) =>
     String(x ?? '').replace(

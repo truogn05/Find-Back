@@ -22,40 +22,40 @@ function sortCategories(cats) {
     });
 }
 
-function pickHeroPins(posts) {
-    if (!posts.length) return [];
-    const chosen = [];
-    const seen = new Set();
-    const firstLost = posts.find((p) => p.type === 'LOST');
-    const firstFound = posts.find((p) => p.type === 'FOUND');
-    for (const candidate of [firstLost, posts[1], firstFound, ...posts]) {
-        if (candidate && !seen.has(candidate.id)) {
-            seen.add(candidate.id);
-            chosen.push(candidate);
-        }
-        if (chosen.length === 3) break;
-    }
-    return chosen;
-}
+const HERO_SAMPLE_PINS = [
+    {
+        title: 'Ví da',
+        type: 'LOST',
+        statusText: 'Thất lạc · TP. Hà Nội',
+        iconName: 'wallet',
+    },
+    {
+        title: 'Tai nghe AirPods',
+        type: 'LOST',
+        statusText: 'Thất lạc · TP. HCM',
+        iconName: 'headphones',
+    },
+    {
+        title: 'Túi Balenciaga',
+        type: 'FOUND',
+        statusText: 'Nhặt được · TP. Hà Nội',
+        iconName: 'bag',
+    },
+];
 
-function renderHeroPins(posts) {
-    const featured = pickHeroPins(posts);
-    if (!featured.length) return '';
-    return featured
-        .map((post) => {
-            const isFound = post.type === 'FOUND';
-            const iconBoxCls = isFound ? 'home-pin-icon-box--found' : 'home-pin-icon-box--lost';
-            const statusClass = isFound ? 'home-pin-status--found' : 'home-pin-status--lost';
-            const statusText = `${isFound ? 'Nhặt được' : 'Thất lạc'} · ${shortProvince(post.areaName)}`;
-            return `<a class="home-map-pin-card" data-nav href="/posts/${esc(post.id)}">
-                <span class="home-pin-icon-box ${iconBoxCls}">${icon(categoryIconName(post.categoryName), 'ico-sm')}</span>
+function renderHeroPins() {
+    return HERO_SAMPLE_PINS.map((item) => {
+        const isFound = item.type === 'FOUND';
+        const iconBoxCls = isFound ? 'home-pin-icon-box--found' : 'home-pin-icon-box--lost';
+        const statusClass = isFound ? 'home-pin-status--found' : 'home-pin-status--lost';
+        return `<div class="home-map-pin-card">
+                <span class="home-pin-icon-box ${iconBoxCls}">${icon(item.iconName, 'ico-sm')}</span>
                 <span class="home-pin-info">
-                    <span class="home-pin-title">${esc(post.title)}</span>
-                    <span class="home-pin-status ${statusClass}">${esc(statusText)}</span>
+                    <span class="home-pin-title">${esc(item.title)}</span>
+                    <span class="home-pin-status ${statusClass}">${esc(item.statusText)}</span>
                 </span>
-            </a>`;
-        })
-        .join('');
+            </div>`;
+    }).join('');
 }
 
 let homeBootstrap = null;
@@ -129,7 +129,7 @@ export async function home() {
                                     <circle cx="235" cy="140" r="6" fill="#0D5C4D"/>
                                 </svg>
 
-                                <div class="home-map-pins">${renderHeroPins(posts)}</div>
+                                <div class="home-map-pins">${renderHeroPins()}</div>
 
                                 <div class="home-scanner-stack">
                                     <a class="home-scanner-card" data-nav href="/image-search" aria-label="Tìm kiếm bằng hình ảnh AI">

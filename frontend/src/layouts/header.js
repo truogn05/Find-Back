@@ -188,7 +188,7 @@ export function header() {
         `</nav>` +
         `</div>` +
         `<div class="navend">` +
-        `${bellDropdownMarkup()}` +
+        `${user ? bellDropdownMarkup() : ''}` +
         `${
             user
                 ? `<a href="/new" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>Đăng tin</span></a>` +

@@ -1,6 +1,6 @@
 import {
-    PRESETS,
     initial,
+    DEFAULT_ZOOM,
     escHtml,
     library,
     attachTiles,
@@ -17,11 +17,8 @@ export function locationFields(p) {
         <p>Chỉ lưu vị trí gần đúng; không đánh dấu nơi ở hoặc nơi cất đồ riêng tư.</p>
         <div class="v2-map-tools">
             <div class="v2-geo-search">
-                <input type="text" data-geo-query placeholder="Tìm địa điểm (vd: Thư viện Tạ Quang Bửu, Bách Khoa…)" maxlength="120">
+                <input type="text" data-geo-query placeholder="Tìm địa điểm (vd: Cầu Giấy, Hà Nội; Quận 1, TP. HCM…)" maxlength="120">
                 <button type="button" class="secondary" data-geo-btn>Tìm địa điểm</button>
-            </div>
-            <div class="v2-chips">
-                ${PRESETS.map((c) => `<button type="button" class="v2-chip" data-preset="${c.lat},${c.lng}">${escHtml(c.name)}</button>`).join('')}
             </div>
             <div class="v2-geo-results" data-geo-results hidden></div>
         </div>
@@ -203,8 +200,9 @@ export async function mountPicker(root) {
     try {
         const L = await library();
         if (disposed || !el.isConnected) return () => {};
-        const startPos = lat.value && lng.value ? [+lat.value, +lng.value] : initial;
-        map = L.map(el).setView(startPos, 15);
+        const hasCoords = lat.value && lng.value;
+        const startPos = hasCoords ? [+lat.value, +lng.value] : initial;
+        map = L.map(el).setView(startPos, hasCoords ? 14 : DEFAULT_ZOOM);
         attachTiles(L, map, (layerName) => {
             setStatus(`Nguồn bản đồ mặc định chậm, đã tự chuyển sang ${layerName}.`);
         });
