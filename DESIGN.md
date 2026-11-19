@@ -86,20 +86,23 @@ frontend/
     - Đã đăng nhập: nút cam `+ Đăng tin` + dropdown tài khoản (`#header-user-wrap`).
     - Chưa đăng nhập: `Đăng nhập` + nút cam `+ Đăng tin thất lạc`.
 
-### 3.2. Chuẩn Bố cục Bộ lọc Bên trái cho Mọi Trang Danh sách / Tìm kiếm / Bản đồ
+### 3.2. Chuẩn Bố cục Bộ lọc Bên trái cho Trang Danh sách / Tìm kiếm (trừ `/map`)
 
-> **BẮT BUỘC**: Tất cả các trang có phần lọc/tìm kiếm dữ liệu (`/posts`, `/me/posts`, `/admin/posts`, `/map`, và mọi trang danh sách có lọc thêm mới sau này) **phải dùng chung cấu trúc cột bộ lọc bên trái** từ hệ class `.explore-*` trong `workspace.css`:
+> **BẮT BUỘC**: Tất cả các trang có phần lọc/tìm kiếm dữ liệu (`/posts`, `/me/posts`, `/admin/posts`, và mọi trang danh sách có lọc thêm mới sau này — **ngoại trừ duy nhất `/map`**) **phải dùng chung cấu trúc cột bộ lọc bên trái** từ hệ class `.explore-*` trong `workspace.css`. Toàn bộ thanh cuộn (scrollbar) được ẩn toàn cục trong `base.css`, trong khi sidebar vẫn cuộn độc lập mượt mà:
 
 1. **Header trang (`.explore-head`)**: `<h1>` tiêu đề (`28px`, `800`, `#0f2924`) + `<p>` tóm tắt số lượng kết quả + cụm sắp xếp bên phải (`.explore-sort`, nếu có).
 2. **Lưới 2 cột (`.explore-layout`)**:
     - `grid-template-columns: 280px minmax(0, 1fr); gap: 26px; align-items: start;` (tự động gập thành 1 cột ở `<= 900px`).
     - **Cột trái — Khung lọc chuẩn (`<aside class="explore-sidebar">`)**:
-        - Sticky `top: 84px`, nền `#ffffff`, viền `1px solid #e5ece9`, bo góc `18px`, padding `20px`.
+        - Sticky `top: 84px`, `max-height: calc(100vh - 104px); overflow-y: auto; overscroll-behavior: contain;`, nền `#ffffff`, viền `1px solid #e5ece9`, bo góc `18px`, padding `20px`.
         - Đầu khung lọc (`.explore-sidebar-head`): tiêu đề kèm icon bộ lọc (`.explore-sidebar-title`) bên trái và nút reset (`.explore-reset-btn` — `Xóa lọc`) bên phải.
         - Các nhóm tiêu chí cách nhau bằng `.explore-filter-group` (`border-top: 1px solid #f1f5f9`, riêng nhóm đầu thêm `.explore-filter-group--first`), nhãn `.explore-filter-label`.
         - Ô nhập từ khóa đặt trong `.explore-search-input-wrap` kèm `icon('search', 'ico-sm')`.
-        - Trang Bản đồ (`/map`): bộ lọc cột trái gồm Từ khóa, Tỉnh/TP, Phường/Xã (kèm text `.explore-inline-action` `"Sử dụng vị trí của tôi"` dùng bán kính cố định `5 km`), Loại tin, Danh mục, Khoảng thời gian và Mật độ theo vùng; cột phải (`.explore-main.map-main-col`) chỉ gồm bản đồ rộng (`#map-main`) → thanh trạng thái & chú thích (`.map-meta-bar`) → lưới kết quả 2 cột bên dưới (`#map-results.map-results-panel > .map-results-grid`). Không dùng thanh tìm địa điểm phía trên hay chip gợi ý Bách Khoa.
-3. **Hero Map Pin Cards (`home-map-pin-card`)**:
+3. **Ngoại lệ duy nhất — Trang Bản đồ (`/map`)**:
+    - Dùng không gian chia đôi toàn màn hình `.map-workspace` (`height: calc(100vh - 65px)`, `body.is-map-page` ẩn footer):
+        - Cột trái (`.map-panel`): tìm kiếm từ khóa + nút mở rộng bộ lọc nâng cao (Tỉnh/TP, Phường/Xã, Danh mục, Ngày) + quick filter chips dùng Outline SVG (`Tất cả`, `Mất đồ`, `Nhặt được`, `Có hậu tạ`) + danh sách thẻ `.map-post-card` cuộn độc lập.
+        - Cột phải (`.map-stage`): bản đồ OpenStreetMap duy nhất (mặc định zoom vào địa chỉ tài khoản nếu có, ngược lại tâm ĐH Bách Khoa `[21.006, 105.843]`), HUD thống kê bằng Outline SVG + `"Tìm trong vùng này"` + `"Vị trí của tôi"` (không có nút đổi lớp bản đồ hay nút chuyển thành phố), pin giọt nước tùy biến và thẻ xem nhanh nổi dưới đáy.
+4. **Hero Map Pin Cards (`home-map-pin-card`)**:
     - 3 thẻ trên bản đồ Hero ở `/` là **thẻ trưng bày mẫu cố định** (`HERO_SAMPLE_PINS`, không phụ thuộc DB, không gắn link):
         1. `Ví da` · `Thất lạc · TP. Hà Nội`
         2. `Tai nghe AirPods` · `Thất lạc · TP. HCM`
