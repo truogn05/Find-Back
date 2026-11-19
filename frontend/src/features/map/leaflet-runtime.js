@@ -2,8 +2,8 @@ let leaflet;
 
 export const PRESETS = [];
 
-export const initial = [16.05, 108.2]; // Vietnam overview center; not the user's location.
-export const DEFAULT_ZOOM = 6;
+export const initial = [21.006, 105.843]; // Default center: DH Bach Khoa Ha Noi; not the user's location.
+export const DEFAULT_ZOOM = 15;
 
 export const escHtml = (x) =>
     String(x ?? '').replace(
@@ -69,72 +69,12 @@ export async function library() {
     return leaflet;
 }
 
-export function attachTiles(L, map, onFallback) {
-    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+export function attachTiles(L, map) {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    });
-    const carto = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        {
-            subdomains: 'abcd',
-            maxZoom: 20,
-            attribution:
-                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        }
-    );
-    const cartoLight = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-        {
-            subdomains: 'abcd',
-            maxZoom: 20,
-            attribution:
-                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        }
-    );
-
-    const layers = [
-        { name: 'OpenStreetMap', layer: osm },
-        { name: 'Carto Voyager', layer: carto },
-        { name: 'Carto Sáng', layer: cartoLight },
-    ];
-    let currentIdx = 0;
-    let errors = 0;
-    let loadedAny = false;
-
-    const watchLayer = (idx) => {
-        const { layer } = layers[idx];
-        layer.on('tileload', () => {
-            loadedAny = true;
-            errors = 0;
-        });
-        layer.on('tileerror', () => {
-            if (idx !== currentIdx) return;
-            errors += 1;
-            if (!loadedAny && errors >= 3 && currentIdx < layers.length - 1) {
-                map.removeLayer(layers[currentIdx].layer);
-                currentIdx += 1;
-                errors = 0;
-                layers[currentIdx].layer.addTo(map);
-                onFallback?.(layers[currentIdx].name);
-            }
-        });
-    };
-
-    layers.forEach((_, idx) => watchLayer(idx));
-    osm.addTo(map);
-    L.control
-        .layers(
-            {
-                OpenStreetMap: osm,
-                'Carto Voyager': carto,
-                'Carto Sáng': cartoLight,
-            },
-            null,
-            { position: 'topright' }
-        )
-        .addTo(map);
+    }).addTo(map);
 }
 
 export async function searchPlaces(query) {

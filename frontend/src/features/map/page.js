@@ -1,108 +1,190 @@
 import { initial, DEFAULT_ZOOM, library, attachTiles } from './leaflet-runtime.js';
-import { icon } from '../../components/icons.js';
+import { icon, categoryIcon } from '../../components/icons.js';
 import { shortProvince } from '../../components/listing-card.js';
 
-const MY_LOCATION_RADIUS_M = 5000;
+function formatMapDate(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
 
 export async function mapPage(root, ctx) {
-    const { get, esc } = ctx;
+    const { get, esc, toast, user } = ctx;
     const [cats, areas] = await Promise.all([get('/categories'), get('/areas')]);
     const urlParams = new URLSearchParams(location.search);
     const focusPostId = urlParams.get('postId');
 
     root.innerHTML = `
-        <div class="explore-head">
-            <div>
-                <h1>Bản đồ đồ thất lạc</h1>
-                <p>Khám phá vị trí gần đúng do cộng đồng chia sẻ.</p>
-            </div>
-        </div>
-        <div class="explore-layout">
-            <aside class="explore-sidebar">
-                <form id="map-filter" class="explore-filter-form">
-                    <div class="explore-sidebar-head">
-                        <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>Bộ lọc bản đồ</span></h2>
-                        <button type="button" id="map-reset" class="explore-reset-btn">Xóa lọc</button>
+        <div class="map-workspace">
+            <aside id="map-left-panel" class="map-panel">
+                <div class="map-panel-head">
+                    <div class="map-panel-title-row">
+                        <div>
+                            <h1>Bản đồ đồ thất lạc</h1>
+                            <p>Vị trí gần đúng do cộng đồng chia sẻ</p>
+                        </div>
+                        <span id="map-result-badge" class="map-result-badge">0 tin</span>
                     </div>
-                    <div class="explore-filter-group explore-filter-group--first">
-                        <span class="explore-filter-label">Từ khóa</span>
-                        <div class="explore-search-input-wrap">
+
+                    <div class="map-search-row">
+                        <div class="map-search-input-wrap">
                             ${icon('search', 'ico-sm')}
-                            <input name="q" type="text" maxlength="120" placeholder="Tên đồ vật, khu vực...">
+                            <input id="map-keyword" type="text" maxlength="120" placeholder="Tìm ví da, AirPods, thú cưng, đường..." aria-label="Từ khóa tìm kiếm trên bản đồ">
+                        </div>
+                        <button type="button" id="map-adv-btn" class="map-adv-btn" aria-expanded="false">
+                            ${icon('sliders', 'ico-xs')}
+                            <span>Lọc</span>
+                            <span id="map-adv-count" class="map-adv-dot" hidden>0</span>
+                        </button>
+                    </div>
+
+                    <div class="map-quick-chips" role="group" aria-label="Lọc nhanh theo loại tin">
+                        <button type="button" class="map-chip is-active" data-qtype="">Tất cả</button>
+                        <button type="button" class="map-chip map-chip--lost" data-qtype="LOST">
+                            ${icon('alertCircle', 'ico-xs')}<span>Mất đồ</span>
+                        </button>
+                        <button type="button" class="map-chip map-chip--found" data-qtype="FOUND">
+                            ${icon('checkCircle', 'ico-xs')}<span>Nhặt được</span>
+                        </button>
+                        <button type="button" id="map-quick-reward" class="map-chip map-chip--reward">
+                            ${icon('gift', 'ico-xs')}<span>Có hậu tạ</span>
+                        </button>
+                    </div>
+
+                    <div id="map-adv-box" class="map-adv-box" hidden>
+                        <div class="map-adv-grid-2">
+                            <div class="map-adv-field">
+                                <label for="map-area">Tỉnh / Thành phố</label>
+                                <select id="map-area">
+                                    <option value="">Toàn quốc</option>
+                                    ${areas.map((a) => `<option value="${esc(a.id)}">${esc(shortProvince(a.name))}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div class="map-adv-field">
+                                <label for="map-ward">Phường / Xã</label>
+                                <select id="map-ward" disabled>
+                                    <option value="">Tất cả Phường / Xã</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="map-adv-field">
+                            <label for="map-category">Danh mục</label>
+                            <select id="map-category">
+                                <option value="">Tất cả danh mục</option>
+                                ${cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
+                            </select>
+                        </div>
+
+                        <div class="map-adv-grid-2">
+                            <div class="map-adv-field">
+                                <label for="map-from">Từ ngày</label>
+                                <input id="map-from" type="date">
+                            </div>
+                            <div class="map-adv-field">
+                                <label for="map-to">Đến ngày</label>
+                                <input id="map-to" type="date">
+                            </div>
+                        </div>
+
+                        <div class="map-adv-foot">
+                            <button type="button" id="map-reset" class="explore-reset-btn">Xóa tất cả lọc</button>
+                            <button type="button" id="map-adv-done" class="map-adv-done">Xong</button>
                         </div>
                     </div>
-                    <div class="explore-filter-group">
-                        <div class="explore-label-row">
-                            <span class="explore-filter-label">Tỉnh / Thành phố</span>
-                            <button type="button" id="map-my-loc" class="explore-inline-action">Sử dụng vị trí của tôi</button>
-                        </div>
-                        <select name="areaId" id="map-area" aria-label="Tỉnh / Thành phố">
-                            <option value="">Toàn quốc</option>
-                            ${areas.map((a) => `<option value="${esc(a.id)}">${esc(shortProvince(a.name))}</option>`).join('')}
-                        </select>
-                        <span class="explore-filter-label">Phường / Xã</span>
-                        <select name="ward" id="map-ward" aria-label="Phường / Xã" disabled>
-                            <option value="">Tất cả Phường / Xã</option>
-                        </select>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Loại tin</span>
-                        <select name="type" aria-label="Loại tin">
-                            <option value="">Tất cả</option>
-                            <option value="LOST">Mất đồ</option>
-                            <option value="FOUND">Nhặt được</option>
-                        </select>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Danh mục</span>
-                        <select name="categoryId" aria-label="Danh mục">
-                            <option value="">Tất cả</option>
-                            ${cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
-                        </select>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Khoảng thời gian</span>
-                        <div class="explore-date-stack">
-                            <label>Từ ngày<input name="from" type="date"></label>
-                            <label>Đến ngày<input name="to" type="date"></label>
-                        </div>
-                    </div>
-                    <div class="explore-filter-group">
-                        <label class="explore-option-item">
-                            <input type="checkbox" id="map-heat">
-                            <span>Mật độ theo vùng</span>
-                        </label>
-                    </div>
-                    <button class="primary explore-apply-btn">Lọc bản đồ</button>
-                </form>
-            </aside>
-            <div class="explore-main map-main-col">
-                <div class="v2-map large" id="map-main"></div>
-                <div class="map-meta-bar">
-                    <p class="v2-map-status v2-muted" id="map-status">Đang tải bản đồ…</p>
-                    <p class="v2-muted map-legend-note">Đỏ: mất đồ · Xanh: nhặt được · Vị trí hiển thị là vị trí gần đúng.</p>
                 </div>
-                <section class="panel map-results-panel" id="map-results"></section>
-            </div>
+
+                <div id="map-posts-list" class="map-posts-list"></div>
+            </aside>
+
+            <section class="map-stage">
+                <div id="map-main" class="map-canvas"></div>
+
+                <div class="map-hud-tl">
+                    <button type="button" id="map-toggle-sidebar" class="map-glass-hud map-hud-icon-btn map-hud-icon-btn--collapse" title="Thu gọn / Mở rộng danh sách" aria-label="Thu gọn hoặc mở rộng danh sách">
+                        ${icon('panelLeftClose', 'ico-md')}
+                    </button>
+
+                    <div class="map-glass-hud map-stat-pill">
+                        <span class="map-stat-item is-lost">
+                            ${icon('alertCircle', 'ico-xs')}
+                            <span><span id="map-stat-lost">0</span> mất đồ</span>
+                        </span>
+                        <span class="map-stat-divider" aria-hidden="true"></span>
+                        <span class="map-stat-item is-found">
+                            ${icon('checkCircle', 'ico-xs')}
+                            <span><span id="map-stat-found">0</span> nhặt được</span>
+                        </span>
+                    </div>
+
+                    <button type="button" id="map-search-bounds" class="map-glass-hud map-hud-pill-btn">
+                        ${icon('search', 'ico-xs')}
+                        <span>Tìm trong vùng này</span>
+                    </button>
+                </div>
+
+                <div class="map-hud-tr">
+                    <button type="button" id="map-my-loc" class="map-glass-hud map-hud-pill-btn map-hud-loc-btn">
+                        ${icon('crosshair', 'ico-sm')}
+                        <span>Vị trí của tôi</span>
+                    </button>
+                </div>
+
+                <div id="map-active-preview" class="map-glass-hud map-active-preview" hidden></div>
+            </section>
+
+            <button type="button" id="map-mobile-toggle" class="map-mobile-toggle">
+                ${icon('map', 'ico-sm')}
+                <span id="map-mobile-label">Xem bản đồ</span>
+            </button>
         </div>
     `;
 
     let map,
-        layer,
-        searchCircle = null,
-        center = null,
-        cachedRows = [],
+        markersLayer,
+        precisionCircle = null,
+        userLocationMarker = null,
         disposed = false,
-        resizeTimer;
+        resizeTimer = null,
+        invalidateTimer = null,
+        keywordTimer = null,
+        quickType = '',
+        quickReward = false,
+        searchInBounds = false,
+        selectedId = null,
+        sidebarCollapsed = false,
+        mobileShowingMap = false,
+        cachedRows = [];
+
     const markersByPostId = new Map();
 
-    const filterForm = root.querySelector('#map-filter');
+    const leftPanel = root.querySelector('#map-left-panel');
+    const keywordInput = root.querySelector('#map-keyword');
+    const advBtn = root.querySelector('#map-adv-btn');
+    const advCount = root.querySelector('#map-adv-count');
+    const advBox = root.querySelector('#map-adv-box');
     const areaSelect = root.querySelector('#map-area');
     const wardSelect = root.querySelector('#map-ward');
+    const catSelect = root.querySelector('#map-category');
+    const fromInput = root.querySelector('#map-from');
+    const toInput = root.querySelector('#map-to');
+    const postsListEl = root.querySelector('#map-posts-list');
+    const previewEl = root.querySelector('#map-active-preview');
+    const resultBadge = root.querySelector('#map-result-badge');
+    const statLostEl = root.querySelector('#map-stat-lost');
+    const statFoundEl = root.querySelector('#map-stat-found');
+    const searchBoundsBtn = root.querySelector('#map-search-bounds');
+    const mobileToggleBtn = root.querySelector('#map-mobile-toggle');
 
-    const setStatus = (msg) => {
-        const el = root.querySelector('#map-status');
-        if (el) el.textContent = msg;
+    const updateAdvBadge = () => {
+        const count = [
+            areaSelect.value,
+            wardSelect.value,
+            catSelect.value,
+            fromInput.value,
+            toInput.value,
+        ].filter(Boolean).length;
+        advCount.textContent = String(count);
+        advCount.hidden = count === 0;
     };
 
     const resetWardSelect = () => {
@@ -111,201 +193,283 @@ export async function mapPage(root, ctx) {
         wardSelect.disabled = true;
     };
 
-    const makePopupNode = (p) => {
-        const wrap = document.createElement('div');
-        wrap.className = 'v2-map-popup';
-        const kind = p.type === 'LOST' ? 'Mất đồ' : 'Nhặt được';
-        const dt = p.event_at
-            ? new Date(p.event_at).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
-            : '';
-        const areaText = [p.ward, p.area_name].filter(Boolean).join(', ');
-        wrap.innerHTML = `${p.thumb_url ? `<img src="${esc(p.thumb_url)}" alt="${esc(p.title)}" class="v2-popup-thumb">` : ''}
-            <div class="v2-popup-meta">
-                <span class="badge ${p.type === 'LOST' ? 'lost' : 'found'}">${kind}</span>
-                <a href="/posts/${esc(p.id)}" data-nav><strong>${esc(p.title)}</strong></a>
-                <small>${esc(areaText)}${p.category_name ? ' · ' + esc(p.category_name) : ''}${dt ? ' · ' + esc(dt) : ''}</small>
-            </div>`;
-        return wrap;
-    };
-
-    const renderMarkers = () => {
-        if (disposed || !map || !layer || !window.L) return;
-        const L = window.L;
-        layer.clearLayers();
-        markersByPostId.clear();
-
-        if (searchCircle) {
-            searchCircle.remove();
-            searchCircle = null;
+    const closePreview = () => {
+        selectedId = null;
+        previewEl.hidden = true;
+        previewEl.innerHTML = '';
+        if (precisionCircle && map) {
+            map.removeLayer(precisionCircle);
+            precisionCircle = null;
         }
-        if (center) {
-            searchCircle = L.circle([center.lat, center.lng], {
-                radius: MY_LOCATION_RADIUS_M,
-                color: '#14564f',
-                fillColor: '#14564f',
-                fillOpacity: 0.08,
-                weight: 1.5,
-                dashArray: '6 4',
-            }).addTo(layer);
-        }
-
-        const heat = root.querySelector('#map-heat').checked;
-        const buckets = new Map();
-        const groups = new Map();
-
-        for (const p of cachedRows) {
-            if (heat) {
-                const key = [Math.round(p.lat * 500) / 500, Math.round(p.lng * 500) / 500].join(
-                    ','
-                );
-                buckets.set(key, (buckets.get(key) || 0) + 1);
-                continue;
-            }
-            const point = map.project([p.lat, p.lng], map.getZoom());
-            const key = `${Math.floor(point.x / 48)},${Math.floor(point.y / 48)}`;
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key).push(p);
-        }
-
-        if (!heat) {
-            for (const group of groups.values()) {
-                if (group.length > 1) {
-                    const pos = [
-                        group.reduce((sum, x) => sum + x.lat, 0) / group.length,
-                        group.reduce((sum, x) => sum + x.lng, 0) / group.length,
-                    ];
-                    const box = document.createElement('div');
-                    box.className = 'v2-map-cluster-list';
-                    for (const item of group) {
-                        const row = document.createElement('div');
-                        const tag = item.type === 'LOST' ? 'Mất' : 'Nhặt';
-                        row.innerHTML = `<span class="badge ${item.type === 'LOST' ? 'lost' : 'found'}">${tag}</span> <a href="/posts/${esc(item.id)}" data-nav>${esc(item.title)}</a>`;
-                        box.append(row);
-                    }
-                    const clusterMarker = L.circleMarker(pos, {
-                        radius: Math.min(22, 10 + Math.sqrt(group.length) * 2),
-                        color: '#175b55',
-                        fillOpacity: 0.75,
-                    })
-                        .bindTooltip(String(group.length), {
-                            permanent: true,
-                            direction: 'center',
-                        })
-                        .bindPopup(box)
-                        .addTo(layer);
-                    for (const item of group) markersByPostId.set(item.id, clusterMarker);
-                    continue;
-                }
-                const p = group[0];
-                const m = L.circleMarker([p.lat, p.lng], {
-                    radius: 8,
-                    color: p.type === 'LOST' ? '#b84c45' : '#19745e',
-                    fillOpacity: 0.85,
-                })
-                    .bindPopup(makePopupNode(p))
-                    .addTo(layer);
-                markersByPostId.set(p.id, m);
-            }
-        } else {
-            for (const [key, n] of buckets) {
-                L.circleMarker(key.split(',').map(Number), {
-                    radius: Math.min(45, 8 + 5 * Math.sqrt(n)),
-                    color: '#ca6b25',
-                    fillOpacity: 0.35,
-                })
-                    .bindTooltip(`${n} tin`)
-                    .addTo(layer);
-            }
-        }
-    };
-
-    const renderSidebar = () => {
-        const aside = root.querySelector('#map-results');
-        if (!aside) return;
-        aside.innerHTML = `<div class="map-results-head"><h2>${cachedRows.length} tin có vị trí</h2></div>${
-            cachedRows.length
-                ? `<div class="map-results-grid">${cachedRows
-                      .map((p) => {
-                          const locLabel = [p.ward, p.area_name].filter(Boolean).join(', ');
-                          return `<div class="listrow v2-map-row">
-                            <a data-nav href="/posts/${esc(p.id)}">
-                                <strong>${esc(p.title)}</strong>
-                                <p>${p.type === 'LOST' ? 'Mất đồ' : 'Nhặt được'}${locLabel ? ' · ' + esc(locLabel) : ''}${p.distance_m != null ? ' · ' + p.distance_m + ' m' : ''}</p>
-                            </a>
-                            <button type="button" class="secondary" data-focus-post="${esc(p.id)}">Định vị</button>
-                        </div>`;
-                      })
-                      .join('')}</div>`
-                : '<p class="v2-muted">Chưa có tin gắn tọa độ phù hợp bộ lọc.</p>'
-        }`;
-    };
-
-    const fitViewportAfterFetch = async (rows, areaId, ward) => {
-        if (disposed || !map || !window.L || center || focusPostId) return;
-        if (rows.length > 0) {
-            const bounds = window.L.latLngBounds(rows.map((r) => [r.lat, r.lng]));
-            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
-            return;
-        }
-        if (areaId || ward) {
-            const areaOpt = areaSelect.options[areaSelect.selectedIndex];
-            const areaLabel = areaOpt && areaOpt.value ? areaOpt.textContent.trim() : '';
-            const term = [ward, areaLabel].filter(Boolean).join(', ');
-            if (term.length >= 2) {
-                try {
-                    const places = await get('/geo/search?q=' + encodeURIComponent(term));
-                    if (!disposed && Array.isArray(places) && places.length) {
-                        map.setView([places[0].lat, places[0].lng], ward ? 14 : 11);
-                        return;
-                    }
-                } catch {}
-            }
-        }
-        map.setView(initial, DEFAULT_ZOOM);
-    };
-
-    const fetchPosts = async () => {
-        const q = new URLSearchParams(new FormData(filterForm));
-        const areaId = areaSelect.value;
-        const ward = wardSelect.value;
-        if (center) {
-            q.set('lat', center.lat);
-            q.set('lng', center.lng);
-            q.set('radius', String(MY_LOCATION_RADIUS_M));
-        }
-        const rows = await get('/map/posts?' + q);
-        if (disposed) return;
-        cachedRows = rows;
-        await fitViewportAfterFetch(rows, areaId, ward);
-        renderMarkers();
-        renderSidebar();
-        setStatus(
-            center
-                ? `Đang hiển thị ${rows.length} tin trong bán kính 5 km quanh vị trí của bạn.`
-                : `Hiển thị ${rows.length} tin có vị trí.`
+        root.querySelectorAll('.fb-marker-wrap').forEach((el) =>
+            el.classList.remove('is-selected')
+        );
+        root.querySelectorAll('.map-post-card').forEach((el) =>
+            el.classList.remove('is-selected')
         );
     };
 
-    const runFetch = () => fetchPosts().catch((e) => ctx.toast(e.message));
+    const visibleRows = () => {
+        if (!searchInBounds || !map) return cachedRows;
+        const bounds = map.getBounds();
+        return cachedRows.filter((p) => bounds.contains([p.lat, p.lng]));
+    };
+
+    const renderList = (items) => {
+        if (!items.length) {
+            postsListEl.innerHTML = `
+                <div class="map-posts-empty">
+                    <strong>Không tìm thấy tin nào phù hợp</strong>
+                    <p>Thử mở rộng khu vực bản đồ hoặc xóa bớt điều kiện lọc.</p>
+                    <button type="button" id="map-empty-reset" class="primary">Đặt lại bộ lọc</button>
+                </div>`;
+            return;
+        }
+        postsListEl.innerHTML = items
+            .map((p) => {
+                const isLost = p.type === 'LOST';
+                const isSelected = selectedId === p.id;
+                const locText =
+                    [p.ward, shortProvince(p.area_name)].filter(Boolean).join(' · ') || 'Toàn quốc';
+                const dt = formatMapDate(p.event_at);
+                return `<article class="map-post-card${isSelected ? ' is-selected' : ''}" data-card-id="${esc(p.id)}">
+                    <div class="map-post-thumb">
+                        ${
+                            p.thumb_url
+                                ? `<img src="${esc(p.thumb_url)}" alt="${esc(p.title)}">`
+                                : categoryIcon(p.category_name, 'ico-lg')
+                        }
+                        <span class="map-post-type-tag ${isLost ? 'is-lost' : 'is-found'}">${isLost ? 'MẤT' : 'NHẶT'}</span>
+                    </div>
+                    <div class="map-post-body">
+                        <div>
+                            <h3>${esc(p.title)}</h3>
+                            <p class="map-post-loc">${esc(locText)}</p>
+                        </div>
+                        <div class="map-post-foot">
+                            <span class="map-post-time">${esc(dt)}</span>
+                            <div class="map-post-badges">
+                                ${p.has_reward ? '<span class="map-reward-pill">Có hậu tạ</span>' : ''}
+                                <span class="map-locate-pill">${icon('mapPin', 'ico-2xs')}<span>Định vị</span></span>
+                            </div>
+                        </div>
+                    </div>
+                </article>`;
+            })
+            .join('');
+    };
+
+    const renderMarkers = (items, shouldFitBounds = false) => {
+        if (disposed || !map || !markersLayer || !window.L) return;
+        const L = window.L;
+        markersLayer.clearLayers();
+        markersByPostId.clear();
+
+        const coords = [];
+        for (const p of items) {
+            const isLost = p.type === 'LOST';
+            const divIcon = L.divIcon({
+                className: '',
+                iconSize: [40, 40],
+                iconAnchor: [20, 38],
+                html: `<div class="fb-marker-wrap${selectedId === p.id ? ' is-selected' : ''}" data-pin-id="${esc(p.id)}">
+                    <span class="fb-pin-pulse ${isLost ? 'fb-pin-pulse--lost' : 'fb-pin-pulse--found'}"></span>
+                    <div class="fb-pin ${isLost ? 'fb-pin--lost' : 'fb-pin--found'}">${categoryIcon(p.category_name, 'ico-sm')}</div>
+                </div>`,
+            });
+            const marker = L.marker([p.lat, p.lng], { icon: divIcon }).addTo(markersLayer);
+            marker.on('click', () => selectPost(p.id, true));
+            markersByPostId.set(p.id, marker);
+            coords.push([p.lat, p.lng]);
+        }
+
+        if (shouldFitBounds && coords.length) {
+            if (coords.length === 1) {
+                map.flyTo(coords[0], 15, { duration: 0.7 });
+            } else {
+                map.fitBounds(coords, { padding: [64, 64], maxZoom: 14 });
+            }
+        }
+    };
+
+    const refreshView = (shouldFitBounds = false) => {
+        const shown = visibleRows();
+        renderList(shown);
+        renderMarkers(shown, shouldFitBounds);
+        resultBadge.textContent = `${shown.length} tin`;
+        statLostEl.textContent = String(shown.filter((p) => p.type === 'LOST').length);
+        statFoundEl.textContent = String(shown.filter((p) => p.type === 'FOUND').length);
+    };
+
+    const selectPost = (id, scrollCard = false) => {
+        const p = cachedRows.find((x) => x.id === id);
+        if (!p || !map || !window.L) return;
+        selectedId = id;
+
+        root.querySelectorAll('.fb-marker-wrap').forEach((el) => {
+            el.classList.toggle('is-selected', el.dataset.pinId === id);
+        });
+        root.querySelectorAll('.map-post-card').forEach((card) => {
+            const active = card.dataset.cardId === id;
+            card.classList.toggle('is-selected', active);
+            if (active && scrollCard) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+
+        if (precisionCircle) map.removeLayer(precisionCircle);
+        const radiusM = Number(p.precision_m || p.precision || 150);
+        const color = p.type === 'LOST' ? '#ef4444' : '#10b981';
+        precisionCircle = window.L.circle([p.lat, p.lng], {
+            radius: radiusM,
+            color,
+            weight: 2,
+            dashArray: '6 6',
+            fillColor: color,
+            fillOpacity: 0.12,
+        }).addTo(map);
+
+        map.flyTo([p.lat, p.lng], 15, { duration: 0.75 });
+
+        const isLost = p.type === 'LOST';
+        const locSummary = [p.location_detail, p.ward, shortProvince(p.area_name)]
+            .filter(Boolean)
+            .join(' · ');
+        const dt = formatMapDate(p.event_at);
+
+        previewEl.hidden = false;
+        previewEl.innerHTML = `<div class="map-preview-inner">
+            <div class="map-preview-thumb">
+                ${
+                    p.thumb_url
+                        ? `<img src="${esc(p.thumb_url)}" alt="${esc(p.title)}">`
+                        : categoryIcon(p.category_name, 'ico-lg')
+                }
+            </div>
+            <div class="map-preview-body">
+                <div class="map-preview-top">
+                    <div class="map-preview-tags">
+                        <span class="map-preview-tag ${isLost ? 'is-lost' : 'is-found'}">${isLost ? 'MẤT ĐỒ' : 'NHẶT ĐƯỢC'}</span>
+                        <span class="map-preview-tag is-radius">Bán kính ±${radiusM}m</span>
+                        ${p.has_reward ? '<span class="map-reward-pill">Có hậu tạ</span>' : ''}
+                    </div>
+                    <button type="button" id="map-preview-close" class="map-preview-close" aria-label="Đóng xem nhanh">
+                        ${icon('x', 'ico-sm')}
+                    </button>
+                </div>
+                <h3>${esc(p.title)}</h3>
+                <p class="map-preview-desc">${esc(p.description || 'Xem chi tiết để biết thêm thông tin mô tả và liên hệ.')}</p>
+                <div class="map-preview-foot">
+                    <span class="map-preview-meta">${esc(locSummary)}${dt ? ' · ' + esc(dt) : ''}</span>
+                    <div class="map-preview-actions">
+                        <a href="/posts/${esc(p.id)}" data-nav class="map-preview-link">Xem chi tiết</a>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+        if (window.innerWidth < 1024 && !mobileShowingMap) {
+            toggleMobileView(true);
+        }
+    };
+
+    const toggleMobileView = (forceShowMap) => {
+        mobileShowingMap = typeof forceShowMap === 'boolean' ? forceShowMap : !mobileShowingMap;
+        leftPanel.classList.toggle('is-mobile-hidden', mobileShowingMap);
+        mobileToggleBtn.innerHTML = `${icon(mobileShowingMap ? 'list' : 'map', 'ico-sm')}<span>${mobileShowingMap ? 'Xem danh sách' : 'Xem bản đồ'}</span>`;
+        setTimeout(() => !disposed && map?.invalidateSize(), 150);
+    };
+
+    const fetchPosts = async (shouldFitBounds = false) => {
+        updateAdvBadge();
+        const q = new URLSearchParams();
+        if (keywordInput.value.trim()) q.set('q', keywordInput.value.trim());
+        if (quickType) q.set('type', quickType);
+        if (quickReward) q.set('reward', '1');
+        if (areaSelect.value) q.set('areaId', areaSelect.value);
+        if (wardSelect.value) q.set('ward', wardSelect.value);
+        if (catSelect.value) q.set('categoryId', catSelect.value);
+        if (fromInput.value) q.set('from', fromInput.value);
+        if (toInput.value) q.set('to', toInput.value);
+
+        const rows = await get('/map/posts?' + q);
+        if (disposed) return;
+        cachedRows = Array.isArray(rows) ? rows : [];
+        if (selectedId && !cachedRows.some((r) => r.id === selectedId)) {
+            closePreview();
+        }
+        refreshView(shouldFitBounds);
+    };
+
+    const runFetch = (shouldFitBounds = false) =>
+        fetchPosts(shouldFitBounds).catch((e) => toast(e.message));
+
+    const resolveInitialViewport = async () => {
+        const addr = String(user?.address || '').trim();
+        if (addr.length >= 2) {
+            try {
+                const places = await get('/geo/search?q=' + encodeURIComponent(addr));
+                if (!disposed && Array.isArray(places) && places.length) {
+                    return { coords: [places[0].lat, places[0].lng], zoom: 14 };
+                }
+            } catch {}
+        }
+        return { coords: initial, zoom: DEFAULT_ZOOM };
+    };
 
     try {
-        const L = await library();
+        const [L, viewport] = await Promise.all([library(), resolveInitialViewport()]);
         if (disposed || !root.querySelector('#map-main')) return () => {};
-        map = L.map(root.querySelector('#map-main')).setView(initial, DEFAULT_ZOOM);
-        attachTiles(L, map, (layerName) => {
-            setStatus(`Nguồn bản đồ mặc định không phản hồi, đã chuyển sang ${layerName}.`);
+
+        map = L.map(root.querySelector('#map-main'), {
+            zoomControl: false,
+            center: viewport.coords,
+            zoom: viewport.zoom,
         });
-        layer = L.layerGroup().addTo(map);
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        attachTiles(L, map);
+        markersLayer = L.layerGroup().addTo(map);
+
         requestAnimationFrame(() => !disposed && map?.invalidateSize());
         resizeTimer = setTimeout(() => !disposed && map?.invalidateSize(), 250);
 
-        filterForm.onsubmit = (e) => {
-            e.preventDefault();
-            runFetch();
+        map.on('moveend', () => {
+            if (searchInBounds) refreshView(false);
+        });
+
+        keywordInput.oninput = () => {
+            clearTimeout(keywordTimer);
+            keywordTimer = setTimeout(() => runFetch(true), 240);
+        };
+
+        advBtn.onclick = () => {
+            const nextHidden = !advBox.hidden;
+            advBox.hidden = nextHidden;
+            advBtn.classList.toggle('is-open', !nextHidden);
+            advBtn.setAttribute('aria-expanded', String(!nextHidden));
+        };
+
+        root.querySelector('#map-adv-done').onclick = () => {
+            advBox.hidden = true;
+            advBtn.classList.remove('is-open');
+            advBtn.setAttribute('aria-expanded', 'false');
+        };
+
+        root.querySelectorAll('[data-qtype]').forEach((btn) => {
+            btn.onclick = () => {
+                quickType = btn.dataset.qtype;
+                root.querySelectorAll('[data-qtype]').forEach((b) =>
+                    b.classList.toggle('is-active', b.dataset.qtype === quickType)
+                );
+                runFetch(true);
+            };
+        });
+
+        root.querySelector('#map-quick-reward').onclick = (e) => {
+            quickReward = !quickReward;
+            e.currentTarget.classList.toggle('is-active', quickReward);
+            runFetch(true);
         };
 
         areaSelect.onchange = async () => {
-            center = null;
             const areaId = areaSelect.value;
             resetWardSelect();
             if (areaId) {
@@ -316,84 +480,137 @@ export async function mapPage(root, ctx) {
                     wardSelect.innerHTML =
                         '<option value="">Tất cả Phường / Xã</option>' +
                         list
-                            .map(
-                                (w) => `<option value="${esc(w.name)}">${esc(w.name)}</option>`
-                            )
+                            .map((w) => `<option value="${esc(w.name)}">${esc(w.name)}</option>`)
                             .join('');
                     wardSelect.disabled = false;
                 } catch {
                     resetWardSelect();
                 }
             }
-            runFetch();
+            runFetch(true);
         };
 
-        wardSelect.onchange = () => {
-            center = null;
-            runFetch();
+        wardSelect.onchange = () => runFetch(true);
+        catSelect.onchange = () => runFetch(true);
+        fromInput.onchange = () => runFetch(true);
+        toInput.onchange = () => runFetch(true);
+
+        const resetAllFilters = () => {
+            keywordInput.value = '';
+            areaSelect.value = '';
+            resetWardSelect();
+            catSelect.value = '';
+            fromInput.value = '';
+            toInput.value = '';
+            quickType = '';
+            quickReward = false;
+            searchInBounds = false;
+            root.querySelector('#map-quick-reward').classList.remove('is-active');
+            searchBoundsBtn.classList.remove('is-active');
+            root.querySelectorAll('[data-qtype]').forEach((b) =>
+                b.classList.toggle('is-active', b.dataset.qtype === '')
+            );
+            closePreview();
+            map.setView(viewport.coords, viewport.zoom);
+            runFetch(false);
+        };
+
+        root.querySelector('#map-reset').onclick = resetAllFilters;
+
+        postsListEl.onclick = (e) => {
+            if (e.target.closest('#map-empty-reset')) {
+                resetAllFilters();
+                return;
+            }
+            const card = e.target.closest('[data-card-id]');
+            if (card) selectPost(card.dataset.cardId, false);
+        };
+
+        postsListEl.onmouseover = (e) => {
+            const card = e.target.closest('[data-card-id]');
+            if (!card) return;
+            const pin = root.querySelector(`.fb-marker-wrap[data-pin-id="${card.dataset.cardId}"]`);
+            if (pin) pin.classList.add('is-hovered');
+        };
+
+        postsListEl.onmouseout = (e) => {
+            const card = e.target.closest('[data-card-id]');
+            if (!card) return;
+            if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+            const pin = root.querySelector(`.fb-marker-wrap[data-pin-id="${card.dataset.cardId}"]`);
+            if (pin) pin.classList.remove('is-hovered');
+        };
+
+        previewEl.onclick = (e) => {
+            if (e.target.closest('#map-preview-close')) closePreview();
+        };
+
+        root.querySelector('#map-toggle-sidebar').onclick = () => {
+            sidebarCollapsed = !sidebarCollapsed;
+            leftPanel.classList.toggle('is-collapsed', sidebarCollapsed);
+            clearTimeout(invalidateTimer);
+            invalidateTimer = setTimeout(() => !disposed && map?.invalidateSize(), 300);
+        };
+
+        searchBoundsBtn.onclick = () => {
+            searchInBounds = !searchInBounds;
+            searchBoundsBtn.classList.toggle('is-active', searchInBounds);
+            refreshView(false);
+            toast(
+                searchInBounds
+                    ? 'Đang lọc theo khung bản đồ hiện tại'
+                    : 'Đã tắt lọc theo khung bản đồ'
+            );
         };
 
         root.querySelector('#map-my-loc').onclick = () => {
             if (!navigator.geolocation) {
-                setStatus('Trình duyệt không hỗ trợ định vị.');
+                toast('Trình duyệt không hỗ trợ định vị.');
                 return;
             }
-            setStatus('Đang xác định vị trí của bạn…');
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    if (disposed) return;
-                    center = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                    areaSelect.value = '';
-                    resetWardSelect();
-                    map.setView([center.lat, center.lng], 13);
-                    runFetch();
+                    if (disposed || !map || !window.L) return;
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    if (userLocationMarker) map.removeLayer(userLocationMarker);
+                    userLocationMarker = window.L.circleMarker([lat, lng], {
+                        radius: 8,
+                        color: '#ffffff',
+                        weight: 3,
+                        fillColor: '#2563eb',
+                        fillOpacity: 1,
+                    })
+                        .addTo(map)
+                        .bindTooltip('Vị trí của bạn', { direction: 'top' });
+                    map.flyTo([lat, lng], 14, { duration: 0.85 });
+                    toast('Đã định vị vị trí hiện tại của bạn.');
                 },
                 () =>
-                    setStatus(
+                    toast(
                         'Không lấy được vị trí thiết bị. Hãy kiểm tra quyền vị trí trên trình duyệt.'
                     )
             );
         };
 
-        root.querySelector('#map-reset').onclick = () => {
-            filterForm.reset();
-            center = null;
-            resetWardSelect();
-            map.setView(initial, DEFAULT_ZOOM);
-            runFetch();
-        };
+        mobileToggleBtn.onclick = () => toggleMobileView();
 
-        root.querySelector('#map-heat').onchange = () => renderMarkers();
-        map.on('zoomend', renderMarkers);
-
-        root.querySelector('#map-results').onclick = (e) => {
-            const btn = e.target.closest('[data-focus-post]');
-            if (!btn) return;
-            const target = cachedRows.find((r) => r.id === btn.dataset.focusPost);
-            if (!target) return;
-            map.setView([target.lat, target.lng], 16);
-            renderMarkers();
-            markersByPostId.get(target.id)?.openPopup();
-        };
-
-        await fetchPosts();
+        await fetchPosts(false);
         if (!disposed && focusPostId) {
-            const target = cachedRows.find((r) => r.id === focusPostId);
-            if (target) {
-                map.setView([target.lat, target.lng], 16);
-                renderMarkers();
-                markersByPostId.get(target.id)?.openPopup();
-            }
+            selectPost(focusPostId, true);
         }
     } catch (e) {
         const x = root.querySelector('#map-main');
         if (x) x.textContent = e.message;
-        setStatus(e.message);
+        toast(e.message);
     }
 
     return () => {
         disposed = true;
+        document.body.classList.remove('is-map-page');
         clearTimeout(resizeTimer);
+        clearTimeout(invalidateTimer);
+        clearTimeout(keywordTimer);
         map?.remove();
     };
 }

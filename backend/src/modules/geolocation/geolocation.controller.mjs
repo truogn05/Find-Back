@@ -6,7 +6,7 @@ const geoCache = new Map();
 
 export async function listMapPosts({ d, q }) {
     const rows = await d.all(
-        "SELECT p.id,p.title,p.type,p.status,p.event_at,p.category_id,p.area_id,p.ward,p.location_detail,c.name AS category_name,a.name AS area_name,l.lat,l.lng,l.precision_m,(SELECT pi.id FROM post_images pi WHERE pi.post_id=p.id ORDER BY pi.sort_order ASC LIMIT 1) AS thumb_id FROM posts p JOIN post_locations l ON l.post_id=p.id JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id WHERE p.status IN ('OPEN','RESERVED') ORDER BY p.created_at DESC LIMIT 2000"
+        "SELECT p.id,p.title,p.description,p.type,p.status,p.has_reward,p.event_at,p.created_at,p.category_id,p.area_id,p.ward,p.location_detail,c.name AS category_name,a.name AS area_name,l.lat,l.lng,l.precision_m,(SELECT pi.id FROM post_images pi WHERE pi.post_id=p.id ORDER BY pi.sort_order ASC LIMIT 1) AS thumb_id FROM posts p JOIN post_locations l ON l.post_id=p.id JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id WHERE p.status IN ('OPEN','RESERVED') ORDER BY p.created_at DESC LIMIT 2000"
     );
     let center = null,
         radius = Number(q.get('radius') || 1000);
@@ -22,12 +22,14 @@ export async function listMapPosts({ d, q }) {
     const wardQuery = String(q.get('ward') || '')
         .trim()
         .toLocaleLowerCase('vi');
+    const rewardOnly = q.get('reward') === '1';
     return rows
         .filter(
             (x) =>
                 (!q.get('type') || x.type === q.get('type')) &&
                 (!q.get('categoryId') || x.category_id === q.get('categoryId')) &&
                 (!q.get('areaId') || x.area_id === q.get('areaId')) &&
+                (!rewardOnly || !!x.has_reward) &&
                 (!wardQuery || String(x.ward || '').toLocaleLowerCase('vi') === wardQuery) &&
                 (!term ||
                     [x.title, x.area_name, x.ward, x.location_detail].some((v) =>
@@ -39,8 +41,9 @@ export async function listMapPosts({ d, q }) {
                 (!q.get('to') || x.event_at.slice(0, 10) <= q.get('to')) &&
                 (!center || distance(center, x) <= radius)
         )
-        .map(({ thumb_id, ...x }) => ({
+        .map(({ thumb_id, has_reward, ...x }) => ({
             ...x,
+            has_reward: !!has_reward,
             thumb_url: thumb_id ? `/api/v1/posts/${x.id}/images/${thumb_id}` : null,
             distance_m: center ? Math.round(distance(center, x)) : null,
         }));

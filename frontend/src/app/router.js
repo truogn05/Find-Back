@@ -51,6 +51,7 @@ export async function render() {
     viewState.urls = [];
     header();
     const p = location.pathname;
+    document.body.classList.toggle('is-map-page', p === '/map');
     app.classList.toggle('is-home', p === '/');
     app.innerHTML = '<div class="loading">Đang tải dữ liệu…</div>';
     try {
