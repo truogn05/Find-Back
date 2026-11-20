@@ -1955,10 +1955,11 @@ body.is-map-page main > section {
     color: #1d4ed8;
     font-size: 11px;
     font-weight: 700;
+    cursor: pointer;
     transition: all 0.15s ease;
 }
 
-.map-post-card:hover .map-locate-pill {
+.map-locate-pill:hover {
     background: #2563eb;
     border-color: #2563eb;
     color: #ffffff;

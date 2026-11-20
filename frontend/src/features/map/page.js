@@ -27,7 +27,7 @@ function normalizeVn(value) {
 }
 
 export async function mapPage(root, ctx) {
-    const { get, esc, toast, user } = ctx;
+    const { get, esc, toast, user, nav } = ctx;
     const [cats, areas] = await Promise.all([get('/categories'), get('/areas')]);
     const urlParams = new URLSearchParams(location.search);
     const focusPostId = urlParams.get('postId');
@@ -341,7 +341,7 @@ export async function mapPage(root, ctx) {
                             <span class="map-post-time">${esc(dt)}</span>
                             <div class="map-post-badges">
                                 ${p.has_reward ? `<span class="map-reward-pill">${icon('gift', 'ico-2xs')}<span>Có hậu tạ</span></span>` : ''}
-                                <span class="map-locate-pill">${icon('mapPin', 'ico-2xs')}<span>Định vị</span></span>
+                                <button type="button" class="map-locate-pill" data-locate-id="${esc(p.id)}">${icon('mapPin', 'ico-2xs')}<span>Định vị</span></button>
                             </div>
                         </div>
                     </div>
@@ -677,22 +677,33 @@ export async function mapPage(root, ctx) {
                 resetAllFilters();
                 return;
             }
+            const locateBtn = e.target.closest('[data-locate-id]');
+            if (locateBtn) {
+                e.stopPropagation();
+                selectPost(locateBtn.dataset.locateId, false);
+                return;
+            }
             const card = e.target.closest('[data-card-id]');
-            if (card) selectPost(card.dataset.cardId, false);
+            if (card) nav('/posts/' + card.dataset.cardId);
         };
 
         postsListEl.onmouseover = (e) => {
-            const card = e.target.closest('[data-card-id]');
-            if (!card) return;
-            const pin = root.querySelector(`.fb-marker-wrap[data-pin-id="${card.dataset.cardId}"]`);
+            const locateBtn = e.target.closest('[data-locate-id]');
+            if (!locateBtn) return;
+            if (e.relatedTarget && locateBtn.contains(e.relatedTarget)) return;
+            const pin = root.querySelector(
+                `.fb-marker-wrap[data-pin-id="${locateBtn.dataset.locateId}"]`
+            );
             if (pin) pin.classList.add('is-hovered');
         };
 
         postsListEl.onmouseout = (e) => {
-            const card = e.target.closest('[data-card-id]');
-            if (!card) return;
-            if (e.relatedTarget && card.contains(e.relatedTarget)) return;
-            const pin = root.querySelector(`.fb-marker-wrap[data-pin-id="${card.dataset.cardId}"]`);
+            const locateBtn = e.target.closest('[data-locate-id]');
+            if (!locateBtn) return;
+            if (e.relatedTarget && locateBtn.contains(e.relatedTarget)) return;
+            const pin = root.querySelector(
+                `.fb-marker-wrap[data-pin-id="${locateBtn.dataset.locateId}"]`
+            );
             if (pin) pin.classList.remove('is-hovered');
         };
 
