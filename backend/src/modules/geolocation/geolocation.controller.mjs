@@ -87,6 +87,38 @@ export async function searchPlaces({ q, ip }) {
     }
 }
 
+export async function reversePlace({ q, ip }) {
+    const { lat, lng } = coordinates(Number(q.get('lat')), Number(q.get('lng')));
+    rate('geo-reverse:' + ip, 30, 60000);
+    const cacheKey = `rev:${lat.toFixed(3)},${lng.toFixed(3)}`;
+    const hit = geoCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) return hit.result;
+    try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi`;
+        const res = await fetch(url, {
+            headers: {
+                'User-Agent': 'FindBack/2.0 (Educational Lost & Found App)',
+                'Accept-Language': 'vi,en',
+            },
+            signal: AbortSignal.timeout(6000),
+        });
+        if (!res.ok) throw Error('Upstream HTTP ' + res.status);
+        const data = await res.json();
+        const result = {
+            displayName: String(data?.display_name || ''),
+            address: data?.address || {},
+        };
+        geoCache.set(cacheKey, { result, expiresAt: Date.now() + 600000 });
+        return result;
+    } catch {
+        fail(
+            503,
+            'GEO_SEARCH_UNAVAILABLE',
+            'Không thể xác định địa chỉ từ tọa độ lúc này.'
+        );
+    }
+}
+
 export async function updatePostLocation({ d, u, p, b }) {
     const x = await postFor(d, p.pid, u.id);
     requireRow(x.author_id === u.id);

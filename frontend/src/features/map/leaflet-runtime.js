@@ -4,6 +4,11 @@ export const PRESETS = [];
 
 export const initial = [21.006, 105.843]; // Default center: DH Bach Khoa Ha Noi; not the user's location.
 export const DEFAULT_ZOOM = 15;
+export const MIN_ZOOM = 5;
+export const VIETNAM_BOUNDS = [
+    [7.5, 101.5],
+    [24.0, 118.0],
+];
 
 export const escHtml = (x) =>
     String(x ?? '').replace(
