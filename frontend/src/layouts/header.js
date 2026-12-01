@@ -118,8 +118,8 @@ function userDropdownMarkup(u) {
                     <small>${esc(u.email || handle)}</small>
                 </div>
             </div>
-            <a href="/profile" data-nav class="nav-dropdown-item">${icon('user', 'ico-sm')}<span>Hồ sơ &amp; Ảnh đại diện</span></a>
-            <a href="/account" data-nav class="nav-dropdown-item">${icon('lock', 'ico-sm')}<span>Bảo mật &amp; Mật khẩu</span></a>
+            <a href="/profile" data-nav class="nav-dropdown-item">${icon('user', 'ico-sm')}<span>Hồ sơ</span></a>
+            <a href="/account" data-nav class="nav-dropdown-item">${icon('lock', 'ico-sm')}<span>Bảo mật</span></a>
             <a href="/watches" data-nav class="nav-dropdown-item">${icon('bookmark', 'ico-sm')}<span>Đang theo dõi</span></a>
             <a href="/centers" data-nav class="nav-dropdown-item">${icon('building', 'ico-sm')}<span>Điểm tiếp nhận đồ</span></a>
             ${
@@ -179,7 +179,7 @@ export function header() {
     $('#header').innerHTML =
         `<div class="shell nav">` +
         `<div class="header-left">` +
-        `<a href="/" data-nav class="brand"><span class="logo" aria-hidden="true">${icon('logo', 'ico-md', '2')}</span>FindBack</a>` +
+        `<a href="/" data-nav class="brand"><span class="logo" aria-hidden="true"><img src="/logo.svg" alt="" class="brand-logo-img"></span>FindBack</a>` +
         `<nav class="navlinks">` +
         `${navPill('/posts', 'compass', 'Khám phá')}` +
         `${navPill('/map', 'mapPin', 'Bản đồ')}` +

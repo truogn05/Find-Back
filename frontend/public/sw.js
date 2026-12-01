@@ -1,10 +1,10 @@
-const CACHE = 'findback-shell-v16';
+const CACHE = 'findback-shell-v17';
 const SHELL = [
     '/',
     '/style.css',
     '/features/v2.css',
     '/manifest.webmanifest',
-    '/icon.svg',
+    '/logo.svg',
     '/app.js',
     '/ai.js',
     '/features/index.js',
@@ -57,7 +57,6 @@ const SHELL = [
     '/src/styles/home.css',
     '/src/styles/workspace.css',
     '/src/features/auth/registration-state.js',
-    '/images/ai-scan-sample.jpg',
     '/images/findback-journey.svg',
     '/images/findback-community.svg',
     '/src/styles/community.css',
@@ -109,7 +108,7 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
         self.registration.showNotification(d.title || 'FindBack', {
             body: d.body || 'Bạn có thông báo mới.',
-            icon: '/icon.svg',
+            icon: '/logo.svg',
             data: { url: '/notifications' },
         })
     );
