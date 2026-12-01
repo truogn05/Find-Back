@@ -1,10 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { PUBLIC_DIR } from '../../../../shared/paths.mjs';
 import { now } from '../../database/connection.mjs';
 import { fail, text, publicUser } from '../../middlewares/security.mjs';
-import { conflict } from '../common/errors.mjs';
+import { save, load, remove, sanitize } from '../../integrations/storage/images.mjs';
+import { conflict, notfound } from '../common/errors.mjs';
 
 const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
 const PHONE_RE = /^\+?[0-9]{9,15}$/;
 const AVATAR_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const PRESET_AVATARS = JSON.parse(
+    readFileSync(resolve(PUBLIC_DIR, 'avatars', 'avatars.json'), 'utf8')
+);
+const PRESET_AVATAR_URL_RE = /^\/avatars\/avatar-(0[1-9]|[1-3][0-9]|40)\.svg$/;
+const CUSTOM_AVATAR_URL_RE = /^\/api\/v1\/avatars\/u\/([\w-]+\.jpg)$/;
 const GENDERS = ['', 'MALE', 'FEMALE', 'OTHER'];
 
 async function profileData(d, u) {
@@ -15,7 +24,25 @@ async function profileData(d, u) {
 
 export const getProfile = async ({ d, u }) => profileData(d, u);
 
-export async function updateProfile({ d, u, b }) {
+export const listPresetAvatars = () => ({
+    items: PRESET_AVATARS,
+});
+
+export async function getUserAvatar({ p }) {
+    if (!/^[\w-]+\.jpg$/.test(p.key || '')) notfound();
+    try {
+        const bytes = await load(p.key);
+        return {
+            __image: bytes,
+            __contentType: 'image/jpeg',
+            __cacheControl: 'public, max-age=86400',
+        };
+    } catch {
+        notfound();
+    }
+}
+
+export async function updateProfile({ d, u, b, newKeys }) {
     const displayName =
         b.displayName === undefined && b.avatarDataUrl !== undefined
             ? u.display_name
@@ -83,19 +110,29 @@ export async function updateProfile({ d, u, b }) {
     }
 
     let avatarKey = u.avatar_key || null;
+    const oldCustomKey = CUSTOM_AVATAR_URL_RE.exec(u.avatar_key || '')?.[1] || null;
+    let avatarChanged = false;
     if (b.avatarDataUrl !== undefined) {
         const rawAvatar = String(b.avatarDataUrl || '').trim();
         if (!rawAvatar) {
             avatarKey = null;
-        } else {
-            if (rawAvatar.length > 500000 || !AVATAR_DATA_URL_RE.test(rawAvatar)) {
-                fail(
-                    422,
-                    'INVALID_FIELD',
-                    'Ảnh đại diện phải là JPEG/PNG/WebP hợp lệ và nhỏ hơn 500KB.'
-                );
-            }
+            avatarChanged = true;
+        } else if (PRESET_AVATAR_URL_RE.test(rawAvatar) || CUSTOM_AVATAR_URL_RE.test(rawAvatar)) {
             avatarKey = rawAvatar;
+            avatarChanged = rawAvatar !== (u.avatar_key || '');
+        } else if (AVATAR_DATA_URL_RE.test(rawAvatar) && rawAvatar.length <= 3_000_000) {
+            const rawBuf = Buffer.from(rawAvatar.slice(rawAvatar.indexOf(',') + 1), 'base64');
+            const clean = await sanitize(rawBuf);
+            const key = await save(clean);
+            if (Array.isArray(newKeys)) newKeys.push(key);
+            avatarKey = `/api/v1/avatars/u/${key}`;
+            avatarChanged = true;
+        } else {
+            fail(
+                422,
+                'INVALID_FIELD',
+                'Ảnh đại diện phải là ảnh mẫu hợp lệ hoặc JPEG/PNG/WebP tối đa 2MB.'
+            );
         }
     }
 
@@ -118,6 +155,9 @@ export async function updateProfile({ d, u, b }) {
             u.id,
             username
         );
+    }
+    if (avatarChanged && oldCustomKey) {
+        await remove(oldCustomKey).catch(() => {});
     }
     return profileData(d, await d.get('SELECT * FROM users WHERE id=?', u.id));
 }

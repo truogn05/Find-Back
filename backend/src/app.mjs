@@ -78,7 +78,8 @@ export async function createApp({ sendRegistrationEmail = sendToEmail } = {}) {
                     });
                 }
                 if (data?.__image) {
-                    res.setHeader('Content-Type', 'image/jpeg');
+                    res.setHeader('Content-Type', data.__contentType || 'image/jpeg');
+                    if (data.__cacheControl) res.setHeader('Cache-Control', data.__cacheControl);
                     return res.end(data.__image);
                 }
                 if (data?.__page) return reply(res, 200, data.__page);
