@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v17';
+const CACHE = 'findback-shell-v22';
 const SHELL = [
     '/',
     '/style.css',
@@ -46,6 +46,7 @@ const SHELL = [
     '/src/features/posts/detail.js',
     '/src/features/posts/form.js',
     '/src/features/posts/list.js',
+    '/src/features/settings/page.js',
     '/src/features/users/profile.js',
     '/src/features/watches/page.js',
     '/src/layouts/header.js',
@@ -61,6 +62,7 @@ const SHELL = [
     '/images/findback-community.svg',
     '/src/styles/community.css',
     '/src/utils/dom.js',
+    '/src/utils/preferences.js',
 ];
 self.addEventListener('install', (event) =>
     event.waitUntil(

@@ -13,9 +13,8 @@ import { auth, onboarding } from '../features/auth/login-page.js';
 import { detail } from '../features/posts/detail.js';
 import { postForm, mountPostForm } from '../features/posts/form.js';
 import { matches, search } from '../features/matching/pages.js';
-import { claims, chat, claimDetail } from '../features/claims/pages.js';
+import { chat, claimDetail } from '../features/claims/pages.js';
 import { notifications } from '../features/notifications/page.js';
-import { profile, mountProfile } from '../features/users/profile.js';
 import { adminHome, adminList, caseDetail } from '../features/admin/pages.js';
 
 export function nav(p, replace = false) {
@@ -43,6 +42,26 @@ function requireUser(admin = false) {
     return true;
 }
 export async function render() {
+    let p = location.pathname;
+    const legacyTabs = {
+        '/info': 'info',
+        '/profile': 'info',
+        '/account': 'security',
+        '/watches': 'privacy',
+    };
+    if (legacyTabs[p]) {
+        history.replaceState({}, '', `/settings?tab=${legacyTabs[p]}`);
+        p = '/settings';
+    }
+    if (p === '/settings' && user) {
+        const existingWs = app.querySelector('.account-workspace[data-settings-workspace="1"]');
+        if (existingWs && typeof existingWs.__switchSettingsTab === 'function') {
+            header();
+            const nextTab = new URLSearchParams(location.search).get('tab') || 'info';
+            await existingWs.__switchSettingsTab(nextTab, false);
+            return;
+        }
+    }
     const e = ++viewState.epoch;
     viewState.cleanup?.();
     viewState.cleanup = null;
@@ -50,7 +69,6 @@ export async function render() {
     viewState.urls.forEach(URL.revokeObjectURL);
     viewState.urls = [];
     header();
-    const p = location.pathname;
     document.body.classList.toggle('is-map-page', p === '/map');
     app.classList.toggle('is-home', p === '/');
     app.innerHTML = '<div class="loading">Đang tải dữ liệu…</div>';
@@ -94,15 +112,12 @@ export async function render() {
         } else if ((m = p.match(/^\/me\/posts\/([^/]+)\/matches$/))) {
             if (!requireUser()) return;
             out = await matches(m[1]);
-        } else if (p === '/me/claims') {
-            if (!requireUser()) return;
-            out = await claims();
         } else if ((m = p.match(/^\/claims\/([^/]+)$/))) {
             if (!requireUser()) return;
             out = await claimDetail(m[1]);
-        } else if (p === '/profile' || p === '/notifications') {
+        } else if (p === '/notifications') {
             if (!requireUser()) return;
-            out = p === '/profile' ? await profile() : await notifications();
+            out = await notifications();
         } else if (p.startsWith('/admin')) {
             if (!requireUser(true)) return;
             if (p === '/admin') out = await adminHome();
@@ -119,8 +134,6 @@ export async function render() {
             viewState.cleanup = mountHome(app);
         } else if (p === '/posts') {
             viewState.cleanup = mountExplore(app);
-        } else if (p === '/profile') {
-            viewState.cleanup = mountProfile(app);
         }
         if (p === '/login' || p === '/register') {
             let otpTimer = null;
@@ -195,7 +208,123 @@ export async function render() {
                 });
             }
 
+            const regAc = new AbortController();
+            if (p === '/register') {
+                const areaSelect = $('#reg-province-select');
+                const wardSearch = $('#reg-ward-search');
+                const wardValue = $('#reg-ward-value');
+                const wardList = $('#reg-ward-list');
+                let regWards = [];
+
+                const renderRegWards = (q = '') => {
+                    if (!wardList || !wardValue) return;
+                    const norm = q.trim().toLocaleLowerCase('vi');
+                    const matches = norm
+                        ? regWards.filter((w) => w.name.toLocaleLowerCase('vi').includes(norm))
+                        : regWards;
+                    const limited = matches.slice(0, 60);
+                    wardList.innerHTML = limited.length
+                        ? limited
+                              .map(
+                                  (w) =>
+                                      `<button type="button" class="ward-picker-option${w.name === wardValue.value ? ' is-selected' : ''}" data-ward-name="${esc(w.name)}">${esc(w.name)}</button>`
+                              )
+                              .join('')
+                        : '<div class="ward-picker-empty">Không tìm thấy Xã/Phường phù hợp.</div>';
+                    wardList.hidden = false;
+                };
+
+                get('/areas')
+                    .then((areas) => {
+                        if (e !== viewState.epoch || !areaSelect || !Array.isArray(areas)) return;
+                        const zones = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
+                        const byZone = new Map(zones.map((z) => [z, []]));
+                        for (const a of areas) {
+                            if (byZone.has(a.zone)) byZone.get(a.zone).push(a);
+                        }
+                        let html = '<option value="">-- Chọn Tỉnh / Thành phố --</option>';
+                        for (const z of zones) {
+                            const list = byZone.get(z);
+                            if (list.length) {
+                                html += `<optgroup label="${esc(z)}">${list
+                                    .map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`)
+                                    .join('')}</optgroup>`;
+                            }
+                        }
+                        areaSelect.innerHTML = html;
+                    })
+                    .catch(() => {});
+
+                areaSelect?.addEventListener(
+                    'change',
+                    async () => {
+                        if (!wardSearch || !wardValue || !wardList) return;
+                        wardValue.value = '';
+                        wardSearch.value = '';
+                        regWards = [];
+                        wardList.hidden = true;
+                        const areaId = areaSelect.value;
+                        if (!areaId) {
+                            wardSearch.disabled = true;
+                            wardSearch.placeholder = 'Chọn Tỉnh/Thành phố trước…';
+                            return;
+                        }
+                        wardSearch.disabled = true;
+                        wardSearch.placeholder = 'Đang tải danh sách Xã/Phường…';
+                        try {
+                            const rows = await get(`/areas/${areaId}/wards`);
+                            if (e !== viewState.epoch) return;
+                            regWards = Array.isArray(rows) ? rows : [];
+                            wardSearch.disabled = false;
+                            wardSearch.placeholder = `Gõ để tìm trong ${regWards.length} Xã/Phường…`;
+                        } catch {
+                            if (e === viewState.epoch) {
+                                wardSearch.placeholder = 'Không tải được danh sách Xã/Phường';
+                            }
+                        }
+                    },
+                    { signal: regAc.signal }
+                );
+                wardSearch?.addEventListener(
+                    'focus',
+                    () => {
+                        if (regWards.length) renderRegWards(wardSearch.value);
+                    },
+                    { signal: regAc.signal }
+                );
+                wardSearch?.addEventListener(
+                    'input',
+                    () => {
+                        if (!wardValue) return;
+                        const exact = regWards.find((w) => w.name === wardSearch.value.trim());
+                        wardValue.value = exact ? exact.name : '';
+                        if (regWards.length) renderRegWards(wardSearch.value);
+                    },
+                    { signal: regAc.signal }
+                );
+                wardList?.addEventListener(
+                    'mousedown',
+                    (ev) => {
+                        const btn = ev.target.closest('[data-ward-name]');
+                        if (!btn || !wardValue || !wardSearch) return;
+                        ev.preventDefault();
+                        wardValue.value = btn.dataset.wardName;
+                        wardSearch.value = btn.dataset.wardName;
+                        wardList.hidden = true;
+                    },
+                    { signal: regAc.signal }
+                );
+                document.addEventListener(
+                    'click',
+                    (ev) => {
+                        if (wardList && !ev.target.closest('.ward-picker')) wardList.hidden = true;
+                    },
+                    { signal: regAc.signal }
+                );
+            }
+
             viewState.cleanup = () => {
+                regAc.abort();
                 app.removeEventListener('click', onToggleClick);
                 clearInterval(otpTimer);
                 turnstileCleanup?.();

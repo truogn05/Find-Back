@@ -10,6 +10,7 @@ import { embed } from '../features/matching/embedder.js';
 import { readLocation } from '../features/map/map.js';
 import { chat } from '../features/claims/pages.js';
 import { registration, setRegistration } from '../features/auth/registration-state.js';
+import { clearSettingsCache } from '../utils/preferences.js';
 
 app.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-toggle-pw]');
@@ -68,6 +69,9 @@ app.addEventListener('submit', async (e) => {
             return;
         }
         if (a === 'register') {
+            if (!b.provinceId || !b.ward) {
+                throw Error('Vui lòng chọn Tỉnh / Thành phố và Phường / Xã hợp lệ.');
+            }
             if (b.password !== b.confirmPassword) {
                 throw Error('Mật khẩu xác nhận không khớp.');
             }
@@ -248,6 +252,7 @@ async function act(el) {
             }
         } catch {}
         await post('/auth/logout');
+        clearSettingsCache();
         setSession(null, null);
         nav('/');
         return;
