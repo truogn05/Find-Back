@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 
 export async function runMigrations({ db, pool }) {
     const isPg = !!pool;
@@ -232,6 +233,62 @@ export async function runMigrations({ db, pool }) {
                     'Khu khác',
                 ]) {
                     await qRun('UPDATE areas SET active=0 WHERE name=?', oldArea);
+                }
+            },
+        },
+        {
+            version: '007_settings_privacy_recovery',
+            name: 'Add recovery_email on users and privacy/2FA settings columns on account_settings',
+            async up() {
+                await addColumnIfMissing('users', 'recovery_email', 'TEXT');
+                await addColumnIfMissing('users', 'recovery_email_verified_at', 'TEXT');
+                await addColumnIfMissing(
+                    'account_settings',
+                    'show_personal_info',
+                    'INTEGER NOT NULL DEFAULT 1'
+                );
+                await addColumnIfMissing(
+                    'account_settings',
+                    'allow_messages',
+                    'INTEGER NOT NULL DEFAULT 1'
+                );
+                await addColumnIfMissing(
+                    'account_settings',
+                    'two_factor_email',
+                    'INTEGER NOT NULL DEFAULT 1'
+                );
+            },
+        },
+        {
+            version: '008_user_info_and_recovery_emails',
+            name: 'Add extended personal/contact fields on users and user_recovery_emails table',
+            async up() {
+                await addColumnIfMissing('users', 'birth_date', 'TEXT');
+                await addColumnIfMissing(
+                    'users',
+                    'show_birth_date',
+                    'INTEGER NOT NULL DEFAULT 1'
+                );
+                await addColumnIfMissing('users', 'nationality', 'TEXT');
+                await addColumnIfMissing('users', 'hometown', 'TEXT');
+                await addColumnIfMissing('users', 'province_id', 'TEXT');
+                await addColumnIfMissing('users', 'ward', 'TEXT');
+                await addColumnIfMissing('users', 'address_detail', 'TEXT');
+                await exec(
+                    'CREATE TABLE IF NOT EXISTS user_recovery_emails(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),email TEXT NOT NULL,verified_at TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(user_id,email));'
+                );
+                const existing = await qAll(
+                    'SELECT id,recovery_email,recovery_email_verified_at FROM users WHERE recovery_email IS NOT NULL AND recovery_email_verified_at IS NOT NULL'
+                );
+                for (const row of existing) {
+                    await qRun(
+                        'INSERT INTO user_recovery_emails(id,user_id,email,verified_at,created_at) VALUES(?,?,?,?,?) ON CONFLICT(user_id,email) DO NOTHING',
+                        randomUUID(),
+                        row.id,
+                        row.recovery_email,
+                        row.recovery_email_verified_at,
+                        row.recovery_email_verified_at
+                    );
                 }
             },
         },

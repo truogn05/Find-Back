@@ -22,11 +22,36 @@ import { sendDirectEmail, sendToEmail } from '../../integrations/email/send-emai
 export const health = async () => ({ status: 'ok' });
 
 const EMAIL_RE = /^\S+@[^\s@]+\.[^\s@]+$/;
+const BIRTH_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function validateBirthDate(raw) {
+    const val = String(raw || '').trim();
+    if (!BIRTH_DATE_RE.test(val)) fail(422, 'INVALID_FIELD', 'Vui lòng nhập ngày sinh hợp lệ.');
+    const dt = new Date(val + 'T00:00:00Z');
+    if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== val) {
+        fail(422, 'INVALID_FIELD', 'Ngày sinh không hợp lệ.');
+    }
+    const minAgeCutoff = new Date();
+    minAgeCutoff.setUTCFullYear(minAgeCutoff.getUTCFullYear() - 13);
+    if (dt > new Date() || dt > minAgeCutoff) {
+        fail(422, 'INVALID_FIELD', 'Người dùng cần từ 13 tuổi trở lên.');
+    }
+    return val;
+}
 
 export async function sendRegisterOtp({ d, b, ip, sendRegistrationEmail }) {
     rate('reg-otp-ip:' + ip, 15, 900000);
     const email = text(b.email, 5, 254, 'Email').toLowerCase();
     if (!EMAIL_RE.test(email)) fail(422, 'INVALID_FIELD', 'Email không hợp lệ.');
+    const birthDate = validateBirthDate(b.birthDate);
+    const provinceId = text(b.provinceId, 1, 64, 'Tỉnh / Thành phố');
+    const areaRow = await d.get('SELECT id,name FROM areas WHERE id=?', provinceId);
+    if (!areaRow) fail(422, 'INVALID_FIELD', 'Tỉnh / Thành phố không hợp lệ.');
+    const ward = text(b.ward, 1, 120, 'Phường / Xã');
+    const rawDetail = String(b.addressDetail || '').trim();
+    if (rawDetail.length > 200) fail(422, 'INVALID_FIELD', 'Địa chỉ chi tiết tối đa 200 ký tự.');
+    const addressDetail = rawDetail || null;
+    const address = [addressDetail, ward, areaRow.name].filter(Boolean).join(', ').slice(0, 200);
     rate('reg-otp-email:' + email, 5, 900000);
 
     if (await d.get('SELECT id FROM users WHERE email=?', email))
@@ -122,6 +147,15 @@ export async function registerUser({ d, b, ip, res }) {
     await checkTurnstile(b);
     const email = text(b.email, 5, 254, 'Email').toLowerCase();
     if (!EMAIL_RE.test(email)) fail(422, 'INVALID_FIELD', 'Email không hợp lệ.');
+    const birthDate = validateBirthDate(b.birthDate);
+    const provinceId = text(b.provinceId, 1, 64, 'Tỉnh / Thành phố');
+    const areaRow = await d.get('SELECT id,name FROM areas WHERE id=?', provinceId);
+    if (!areaRow) fail(422, 'INVALID_FIELD', 'Tỉnh / Thành phố không hợp lệ.');
+    const ward = text(b.ward, 1, 120, 'Phường / Xã');
+    const rawDetail = String(b.addressDetail || '').trim();
+    if (rawDetail.length > 200) fail(422, 'INVALID_FIELD', 'Địa chỉ chi tiết tối đa 200 ký tự.');
+    const addressDetail = rawDetail || null;
+    const address = [addressDetail, ward, areaRow.name].filter(Boolean).join(', ').slice(0, 200);
 
     const password = text(b.password, 8, 128, 'Mật khẩu');
     if (b.confirmPassword !== undefined && b.confirmPassword !== password)
@@ -167,11 +201,16 @@ export async function registerUser({ d, b, ip, res }) {
 
     const uid = id();
     await d.run(
-        'INSERT INTO users(id,email,password_hash,display_name,role,status,created_at,updated_at,profile_completed) VALUES(?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO users(id,email,password_hash,display_name,birth_date,province_id,ward,address_detail,address,role,status,created_at,updated_at,profile_completed) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         uid,
         email,
         passwordHash(password),
         displayName,
+        birthDate,
+        provinceId,
+        ward,
+        addressDetail,
+        address,
         'USER',
         'ACTIVE',
         stamp,

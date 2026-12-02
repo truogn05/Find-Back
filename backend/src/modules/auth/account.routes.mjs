@@ -6,6 +6,12 @@ import {
     requestPasswordReset,
     resetPassword,
     changePassword,
+    requestRecoveryEmailOtp,
+    verifyRecoveryEmailOtp,
+    deleteRecoveryEmail,
+    requestRecoveryPasswordOtp,
+    verifyRecoveryPasswordOtp,
+    resetPasswordByRecoveryOtp,
     listSessions,
     revokeSession,
     exportAccount,
@@ -24,6 +30,12 @@ export function registerAccounts(route) {
     route('POST', '/account/password/request', 'public', requestPasswordReset);
     route('POST', '/account/password/reset', 'public', resetPassword);
     route('POST', '/account/password/change', 'user', changePassword);
+    route('POST', '/account/recovery-email/otp', 'user', requestRecoveryEmailOtp);
+    route('POST', '/account/recovery-email/verify', 'user', verifyRecoveryEmailOtp);
+    route('DELETE', '/account/recovery-emails/:rid', 'user', deleteRecoveryEmail);
+    route('POST', '/account/password/recovery-otp', 'public', requestRecoveryPasswordOtp);
+    route('POST', '/account/password/recovery-otp/verify', 'public', verifyRecoveryPasswordOtp);
+    route('POST', '/account/password/recovery-reset', 'public', resetPasswordByRecoveryOtp);
     route('GET', '/account/sessions', 'user', listSessions);
     route('DELETE', '/account/sessions/:sid', 'user', revokeSession);
     route('GET', '/account/export', 'user', exportAccount);

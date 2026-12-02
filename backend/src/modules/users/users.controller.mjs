@@ -109,6 +109,79 @@ export async function updateProfile({ d, u, b, newKeys }) {
         address = rawAddr || null;
     }
 
+    let birthDate = u.birth_date || null;
+    if (b.birthDate !== undefined) {
+        const rawDob = String(b.birthDate || '').trim();
+        if (!rawDob) {
+            birthDate = null;
+        } else {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDob)) {
+                fail(422, 'INVALID_FIELD', 'Ngày sinh không hợp lệ.');
+            }
+            const dt = new Date(rawDob + 'T00:00:00Z');
+            if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== rawDob || dt > new Date()) {
+                fail(422, 'INVALID_FIELD', 'Ngày sinh không hợp lệ.');
+            }
+            birthDate = rawDob;
+        }
+    }
+
+    let showBirthDate = Number(u.show_birth_date) !== 0 ? 1 : 0;
+    if (b.showBirthDate !== undefined) {
+        showBirthDate = b.showBirthDate === true || b.showBirthDate === 'true' || b.showBirthDate === 1 ? 1 : 0;
+    }
+
+    let nationality = u.nationality || null;
+    if (b.nationality !== undefined) {
+        const rawNat = String(b.nationality || '').trim();
+        if (rawNat.length > 80) fail(422, 'INVALID_FIELD', 'Quốc tịch tối đa 80 ký tự.');
+        nationality = rawNat || null;
+    }
+
+    let hometown = u.hometown || null;
+    if (b.hometown !== undefined) {
+        const rawHome = String(b.hometown || '').trim();
+        if (rawHome.length > 120) fail(422, 'INVALID_FIELD', 'Quê quán tối đa 120 ký tự.');
+        hometown = rawHome || null;
+    }
+
+    let provinceId = u.province_id || null;
+    let areaName = '';
+    if (b.provinceId !== undefined) {
+        const rawProv = String(b.provinceId || '').trim();
+        if (!rawProv) {
+            provinceId = null;
+        } else {
+            if (rawProv.length > 64) fail(422, 'INVALID_FIELD', 'Tỉnh/Thành phố không hợp lệ.');
+            const areaRow = await d.get('SELECT id,name FROM areas WHERE id=?', rawProv);
+            if (!areaRow) fail(422, 'INVALID_FIELD', 'Tỉnh/Thành phố không hợp lệ.');
+            provinceId = areaRow.id;
+            areaName = areaRow.name;
+        }
+    } else if (provinceId) {
+        const areaRow = await d.get('SELECT name FROM areas WHERE id=?', provinceId);
+        areaName = areaRow?.name || '';
+    }
+
+    let ward = u.ward || null;
+    if (b.ward !== undefined) {
+        const rawWard = String(b.ward || '').trim();
+        if (rawWard.length > 120) fail(422, 'INVALID_FIELD', 'Phường/Xã tối đa 120 ký tự.');
+        ward = rawWard || null;
+    }
+
+    let addressDetail = u.address_detail || null;
+    if (b.addressDetail !== undefined) {
+        const rawDet = String(b.addressDetail || '').trim();
+        if (rawDet.length > 200) fail(422, 'INVALID_FIELD', 'Địa chỉ chi tiết tối đa 200 ký tự.');
+        addressDetail = rawDet || null;
+    }
+
+    if (b.provinceId !== undefined || b.ward !== undefined || b.addressDetail !== undefined) {
+        const composed = [addressDetail, ward, areaName].filter(Boolean).join(', ');
+        address = composed ? composed.slice(0, 200) : null;
+    }
+
     let avatarKey = u.avatar_key || null;
     const oldCustomKey = CUSTOM_AVATAR_URL_RE.exec(u.avatar_key || '')?.[1] || null;
     let avatarChanged = false;
@@ -138,12 +211,19 @@ export async function updateProfile({ d, u, b, newKeys }) {
 
     const completed = username ? 1 : Number(u.profile_completed || 0);
     await d.run(
-        'UPDATE users SET display_name=?,username=?,gender=?,phone=?,address=?,avatar_key=?,profile_completed=?,updated_at=? WHERE id=?',
+        'UPDATE users SET display_name=?,username=?,gender=?,phone=?,address=?,birth_date=?,show_birth_date=?,nationality=?,hometown=?,province_id=?,ward=?,address_detail=?,avatar_key=?,profile_completed=?,updated_at=? WHERE id=?',
         displayName,
         username,
         gender,
         phone,
         address,
+        birthDate,
+        showBirthDate,
+        nationality,
+        hometown,
+        provinceId,
+        ward,
+        addressDetail,
         avatarKey,
         completed,
         now(),

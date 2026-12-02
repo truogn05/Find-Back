@@ -87,6 +87,17 @@ export async function createConversation({ d, u, b }) {
         p.id
     );
     if (!c) {
+        const peerSettings = await d.get(
+            'SELECT allow_messages FROM account_settings WHERE user_id=?',
+            p.author_id
+        );
+        if (peerSettings && Number(peerSettings.allow_messages) === 0) {
+            fail(
+                403,
+                'MESSAGES_DISABLED',
+                'Người dùng này hiện không nhận tin nhắn mới từ người lạ.'
+            );
+        }
         const cid = id();
         await d.run(
             'INSERT INTO conversations(id,user_a,user_b,post_id,status,requested_by,created_at) VALUES(?,?,?,?,?,?,?)',
