@@ -2653,3 +2653,472 @@ body.is-map-page main > section {
         width: 280px;
     }
 }
+
+/* ==================== SETTINGS, RECOVERY & DELETE WARNING ==================== */
+.settings-segment {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px;
+    border-radius: 12px;
+    background: #f1f5f4;
+    border: 1px solid #dfe5e1;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.settings-segment-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.settings-segment-btn:hover {
+    color: #0f2924;
+}
+
+.settings-segment-btn.is-active {
+    background: #ffffff;
+    color: #0d5c4d;
+    border-color: #d6e4de;
+    box-shadow: 0 2px 6px rgba(15, 41, 36, 0.08);
+}
+
+.recovery-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.recovery-head h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    font-weight: 800;
+    color: #0f2924;
+}
+
+.recovery-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.recovery-badge.is-verified {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.recovery-badge.is-pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.recovery-stack {
+    display: grid;
+    gap: 12px;
+}
+
+.recovery-inline-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.recovery-email-field,
+.recovery-otp-field {
+    flex: 1 1 220px;
+    margin: 0;
+}
+
+.recovery-reset-wrap {
+    padding-top: 8px;
+    border-top: 1px dashed #dfe5e1;
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+}
+
+.recovery-reset-wrap .pw-form-stack {
+    width: 100%;
+    max-width: 480px;
+}
+
+.account-danger-panel {
+    border-color: #fecaca;
+}
+
+.security-icon-box.is-danger {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+dialog.delete-warning-dialog {
+    max-width: 480px;
+    width: calc(100% - 32px);
+    padding: 0;
+    border-radius: 20px;
+    border: 1px solid #fecaca;
+    background: #ffffff;
+    box-shadow: 0 24px 56px rgba(15, 41, 36, 0.22);
+    overflow: hidden;
+}
+
+dialog.delete-warning-dialog::backdrop {
+    background: rgba(16, 36, 30, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.delete-dialog-body {
+    padding: 20px;
+    display: grid;
+    gap: 14px;
+}
+
+.delete-warning-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+.delete-warning-banner strong {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 4px;
+}
+
+.delete-warning-banner p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.delete-countdown-note {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #b91c1c;
+}
+
+/* ==================== DARK MODE WORKSPACE OVERRIDES ==================== */
+:root[data-theme='dark'] .nav-pill {
+    color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .nav-pill:hover {
+    background: #17302a;
+    border-color: #264d43;
+    color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .nav-pill.active,
+:root[data-theme='dark'] .nav-pill.is-active {
+    background: #173b32;
+    border-color: #2a6354;
+    color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .nav-bell-btn,
+:root[data-theme='dark'] .nav-user-btn,
+:root[data-theme='dark'] .nav-bell-dropdown,
+:root[data-theme='dark'] .nav-user-dropdown,
+:root[data-theme='dark'] .account-sidebar,
+:root[data-theme='dark'] .account-panel,
+:root[data-theme='dark'] .explore-sidebar,
+:root[data-theme='dark'] .listing-card,
+:root[data-theme='dark'] .profile-upload-btn,
+:root[data-theme='dark'] .watch-item,
+:root[data-theme='dark'] dialog.avatar-picker-dialog,
+:root[data-theme='dark'] dialog.delete-warning-dialog {
+    background: #12201d;
+    border-color: #1f332e;
+    color: #e2ebe8;
+}
+
+:root[data-theme='dark'] .profile-avatar-card,
+:root[data-theme='dark'] .avatar-picker-preview,
+:root[data-theme='dark'] .avatar-picker-footer,
+:root[data-theme='dark'] .settings-segment,
+:root[data-theme='dark'] .nav-user-summary {
+    background: #0e1917;
+    border-color: #1f332e;
+}
+
+:root[data-theme='dark'] .avatar-picker-head,
+:root[data-theme='dark'] .nav-bell-head,
+:root[data-theme='dark'] .nav-bell-foot,
+:root[data-theme='dark'] .nav-dropdown-divider,
+:root[data-theme='dark'] .account-nav-divider {
+    border-color: #1f332e;
+}
+
+:root[data-theme='dark'] .account-panel h1,
+:root[data-theme='dark'] .account-panel h2,
+:root[data-theme='dark'] .account-sidebar-meta h2,
+:root[data-theme='dark'] .security-row h3,
+:root[data-theme='dark'] .profile-avatar-info strong,
+:root[data-theme='dark'] .avatar-picker-head h2,
+:root[data-theme='dark'] .avatar-picker-preview-meta strong,
+:root[data-theme='dark'] .nav-user-meta strong,
+:root[data-theme='dark'] .nav-user-summary-info strong,
+:root[data-theme='dark'] .watch-item-info strong {
+    color: #f1f5f9;
+}
+
+:root[data-theme='dark'] .account-panel-lead,
+:root[data-theme='dark'] .account-sidebar-meta p,
+:root[data-theme='dark'] .security-row p,
+:root[data-theme='dark'] .profile-avatar-info small,
+:root[data-theme='dark'] .avatar-picker-preview-meta small,
+:root[data-theme='dark'] .nav-user-meta small,
+:root[data-theme='dark'] .nav-user-summary-info small,
+:root[data-theme='dark'] .watch-item-info small,
+:root[data-theme='dark'] .account-nav-item,
+:root[data-theme='dark'] .nav-dropdown-item {
+    color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .account-nav-item:hover,
+:root[data-theme='dark'] .nav-dropdown-item:hover,
+:root[data-theme='dark'] .nav-bell-item:hover {
+    background: #172b26;
+    color: #f8fafc;
+}
+
+:root[data-theme='dark'] .account-nav-item.is-active {
+    background: #173b32;
+    color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .settings-segment-btn {
+    color: #94a3b8;
+}
+
+:root[data-theme='dark'] .settings-segment-btn.is-active {
+    background: #1b332d;
+    color: #6ee7b7;
+    border-color: #2b5449;
+}
+
+:root[data-theme='dark'] .delete-warning-banner {
+    background: #2b1416;
+    border-color: #7f1d1d;
+    color: #fecaca;
+}
+
+:root[data-theme='dark'] .delete-countdown-note {
+    color: #fca5a5;
+}
+
+/* ==================== DROPDOWN DISABLED, INFO 2-PANEL, PASSWORD MODAL & RECOVERY LIST ==================== */
+.nav-dropdown-item.is-disabled {
+    opacity: 0.55;
+    cursor: default;
+    pointer-events: none;
+}
+
+.info-panels-stack {
+    display: grid;
+    gap: 20px;
+}
+
+.info-inline-check {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+}
+
+.info-inline-check input {
+    width: auto;
+    margin: 0;
+}
+
+.info-full-span {
+    grid-column: 1 / -1;
+}
+
+.info-actions-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.info-actions-bar button[hidden] {
+    display: none !important;
+}
+
+.info-edit-toggle {
+    min-width: 120px;
+    text-align: center;
+    justify-content: center;
+}
+
+.security-pw-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+dialog.password-modal {
+    max-width: 460px;
+    width: calc(100% - 32px);
+    padding: 0;
+    border-radius: 20px;
+    border: 1px solid #dfe5e1;
+    background: #ffffff;
+    box-shadow: 0 24px 56px rgba(15, 41, 36, 0.2);
+    overflow: hidden;
+}
+
+dialog.password-modal::backdrop {
+    background: rgba(16, 36, 30, 0.5);
+    backdrop-filter: blur(2px);
+}
+
+.modal-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    background: #f8faf9;
+    border-bottom: 1px solid #e5ece9;
+}
+
+.modal-tab-btn {
+    padding: 12px 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.modal-tab-btn:hover {
+    color: #0f2924;
+    background: #f1f5f4;
+}
+
+.modal-tab-btn.is-active {
+    color: #0d5c4d;
+    border-bottom-color: #0d5c4d;
+    background: #ffffff;
+}
+
+.pw-modal-body {
+    padding: 20px;
+}
+
+.recovery-empty-note {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #f8faf9;
+    border: 1px dashed #cbd5e1;
+    font-size: 13.5px;
+    color: #64748b;
+}
+
+.recovery-email-list {
+    display: grid;
+    gap: 10px;
+}
+
+.recovery-email-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #f8faf9;
+    border: 1px solid #e5ece9;
+}
+
+.recovery-email-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.recovery-email-meta strong {
+    font-size: 14px;
+    color: #0f2924;
+    word-break: break-all;
+}
+
+.recovery-remove-btn {
+    font-size: 12.5px;
+    padding: 6px 12px;
+    flex-shrink: 0;
+}
+
+:root[data-theme='dark'] dialog.password-modal {
+    background: #12201d;
+    border-color: #1f332e;
+    color: #e2ebe8;
+}
+
+:root[data-theme='dark'] .modal-tabs {
+    background: #0e1917;
+    border-color: #1f332e;
+}
+
+:root[data-theme='dark'] .modal-tab-btn {
+    color: #94a3b8;
+}
+
+:root[data-theme='dark'] .modal-tab-btn.is-active {
+    background: #12201d;
+    color: #6ee7b7;
+    border-bottom-color: #34d399;
+}
+
+:root[data-theme='dark'] .recovery-empty-note,
+:root[data-theme='dark'] .recovery-email-item {
+    background: #0e1917;
+    border-color: #1f332e;
+    color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .recovery-email-meta strong {
+    color: #f1f5f9;
+}
+
+:root[data-theme='dark'] .info-inline-check {
+    color: #cbd5e1;
+}

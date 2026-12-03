@@ -3,19 +3,20 @@ import { esc } from '../../components/ui.js';
 import { accountShell } from '../../components/account-shell.js';
 import { embed } from '../matching/embedder.js';
 import { locationFields, mountPicker, readLocation } from '../map/map.js';
+import { t } from '../../utils/preferences.js';
 
-export async function watches(root, ctx) {
-    const { get, post, api, toast, nav } = ctx;
+export async function mountWatchesPanel(panelRoot, ctx) {
+    const { get, post, api, toast } = ctx;
     const [rows, cats] = await Promise.all([get('/watches'), get('/categories')]);
 
-    const inner = `<div class="account-panel">
-        <h1>Từ khóa đang theo dõi</h1>
-        <p class="account-panel-lead">Nhận thông báo ngay khi có tin nhặt được phù hợp với từ khóa của bạn.</p>
+    panelRoot.innerHTML = `<div class="account-panel">
+        <h1>${esc(t('watches_title'))}</h1>
+        <p class="account-panel-lead">${esc(t('watches_lead'))}</p>
 
         <form class="watch-add-bar" id="watch-form">
-            <input class="watch-add-kw" name="keyword" required maxlength="120" placeholder="VD: AirPods Pro, Ví da nâu...">
-            <input class="watch-add-area" name="area" maxlength="120" placeholder="Khu vực (VD: Cầu Giấy)">
-            <button class="primary">+ Thêm theo dõi</button>
+            <input class="watch-add-kw" name="keyword" required maxlength="120" placeholder="${esc(t('watches_kw_ph'))}">
+            <input class="watch-add-area" name="area" maxlength="120" placeholder="${esc(t('watches_area_ph'))}">
+            <button class="primary">${esc(t('watches_add_btn'))}</button>
 
             <details style="flex:1 0 100%;font-size:12.5px;color:#475569;margin-top:4px">
                 <summary style="cursor:pointer;font-weight:600">Tùy chọn nâng cao (Danh mục, Bán kính bản đồ, Ảnh mẫu)</summary>
@@ -48,15 +49,14 @@ export async function watches(root, ctx) {
                             </div>
                         </div>`;
                     })
-                    .join('') || '<p class="muted">Chưa có từ khóa theo dõi nào.</p>'
+                    .join('') || `<p class="muted">${esc(t('watches_empty'))}</p>`
             }
         </div>
     </div>`;
 
-    root.innerHTML = accountShell('watches', ctx.user, inner);
-    const cleanup = await mountPicker(root);
+    let pickerCleanup = await mountPicker(panelRoot);
 
-    handle(root, ctx, async (f, b) => {
+    handle(panelRoot, ctx, async (f, b) => {
         const l = readLocation(b);
         const feature = f.reference?.files?.[0] ? await embed(f.reference.files[0]) : {};
         await post('/watches', {
@@ -70,20 +70,29 @@ export async function watches(root, ctx) {
             ...feature,
         });
         toast('Đã thêm từ khóa theo dõi.');
-        nav('/watches');
+        pickerCleanup?.();
+        pickerCleanup = await mountWatchesPanel(panelRoot, ctx);
     });
 
-    click(root, ctx, async (b) => {
+    click(panelRoot, ctx, async (b) => {
         const parts = (b.dataset.v2 || '').split(':');
         if (parts[0] === 'delete') {
             await api('/watches/' + parts[1], 'DELETE');
             toast('Đã xóa từ khóa theo dõi.');
-            nav('/watches');
+            pickerCleanup?.();
+            pickerCleanup = await mountWatchesPanel(panelRoot, ctx);
         } else if (parts[0] === 'toggle') {
             await api('/watches/' + parts[1], 'PATCH', { active: parts[2] === '1' });
-            nav('/watches');
+            pickerCleanup?.();
+            pickerCleanup = await mountWatchesPanel(panelRoot, ctx);
         }
     });
 
-    return cleanup;
+    return () => pickerCleanup?.();
+}
+
+export async function watches(root, ctx) {
+    root.innerHTML = accountShell('watches', ctx.user, '<div class="loading">Đang tải…</div>');
+    const main = root.querySelector('.account-workspace-main');
+    return mountWatchesPanel(main, ctx);
 }

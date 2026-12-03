@@ -26,6 +26,9 @@
 *::-webkit-scrollbar {
     display: none;
 }
+[hidden] {
+    display: none !important;
+}
 html,
 body {
     scrollbar-width: none;
@@ -764,4 +767,61 @@ dialog::backdrop {
     .auth .panel {
         padding: 20px;
     }
+}
+
+/* ==================== DARK THEME ==================== */
+:root[data-theme='dark'] {
+    --ink: #e2ebe8;
+    --muted: #94a3b8;
+    --green: #34d399;
+    --green2: #12332c;
+    --bg: #0b1412;
+    --line: #1f332e;
+    --white: #12201d;
+    --red: #f87171;
+    color-scheme: dark;
+}
+
+:root[data-theme='dark'] body {
+    background: var(--bg);
+    color: var(--ink);
+}
+
+:root[data-theme='dark'] header,
+:root[data-theme='dark'] footer {
+    background: #0f1c19;
+    border-color: var(--line);
+}
+
+:root[data-theme='dark'] input,
+:root[data-theme='dark'] select,
+:root[data-theme='dark'] textarea {
+    background: #0e1917;
+    color: var(--ink);
+    border-color: #29423c;
+}
+
+:root[data-theme='dark'] input:disabled {
+    background: #162623;
+    color: #94a3b8;
+}
+
+:root[data-theme='dark'] .panel,
+:root[data-theme='dark'] .card,
+:root[data-theme='dark'] dialog {
+    background: #12201d;
+    border-color: var(--line);
+    color: var(--ink);
+}
+
+:root[data-theme='dark'] button.secondary,
+:root[data-theme='dark'] a.secondary {
+    background: #162824;
+    border-color: #29423c;
+    color: #e2ebe8;
+}
+
+:root[data-theme='dark'] button.secondary:hover,
+:root[data-theme='dark'] a.secondary:hover {
+    background: #1d342f;
 }

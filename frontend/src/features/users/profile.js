@@ -4,8 +4,10 @@ import { icon, initials } from '../../components/icons.js';
 import { accountShell } from '../../components/account-shell.js';
 import { toast } from '../../components/toast.js';
 import { header } from '../../layouts/header.js';
+import { t, writeSettingsCache } from '../../utils/preferences.js';
 
 let cachedPresetAvatars = null;
+const wardsByAreaCache = new Map();
 
 function renderAvatarMarkup(avatarUrl, userInitials) {
     if (avatarUrl) return `<img src="${esc(avatarUrl)}" alt="Avatar">`;
@@ -19,36 +21,96 @@ function renderProfileAvatar(u) {
     );
 }
 
-export async function profile() {
-    const u = await get('/me');
+function syncSidebarIdentity(u) {
+    const html = renderProfileAvatar(u);
+    const sideBox = document.querySelector('.account-sidebar-avatar');
+    const sideName = document.querySelector('#account-sidebar-name');
+    const sideHandle = document.querySelector('#account-sidebar-handle');
+    if (sideBox) sideBox.innerHTML = html;
+    if (sideName) sideName.textContent = u?.displayName || 'Thành viên FindBack';
+    if (sideHandle) {
+        const handle = u?.username ? `@${u.username}` : u?.email || '';
+        sideHandle.textContent = `${handle} · ${t('verified_badge')}`;
+    }
+}
+
+function groupedAreaOptions(areas, selectedId) {
+    const zones = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
+    const byZone = new Map(zones.map((z) => [z, []]));
+    const other = [];
+    for (const a of areas || []) {
+        if (byZone.has(a.zone)) byZone.get(a.zone).push(a);
+        else other.push(a);
+    }
+    const optionHtml = (a) =>
+        `<option value="${esc(a.id)}"${a.id === selectedId ? ' selected' : ''}>${esc(a.name)}</option>`;
+    let out = `<option value="">-- Chọn Tỉnh / Thành phố --</option>`;
+    for (const z of zones) {
+        const list = byZone.get(z);
+        if (list.length) out += `<optgroup label="${esc(z)}">${list.map(optionHtml).join('')}</optgroup>`;
+    }
+    if (other.length) out += other.map(optionHtml).join('');
+    return out;
+}
+
+function renderInfoHtml(u, areas = []) {
     const userInitials = initials(u?.displayName || u?.username || 'FB');
     const currentAvatar = u?.avatarDataUrl || '';
-    const content = `<div class="account-panel">
-        <h1>Hồ sơ cá nhân</h1>
-        <p class="account-panel-lead">Cập nhật ảnh đại diện và thông tin liên hệ để tăng độ tin cậy khi bàn giao đồ.</p>
+    const today = new Date().toISOString().slice(0, 10);
+    return `
+        <form id="info-profile-form" class="info-panels-stack">
+            <div class="account-panel">
+                <h1>${esc(t('info_title'))}</h1>
+                <p class="account-panel-lead">${esc(t('info_lead'))}</p>
 
-        <div class="profile-avatar-card">
-            <div class="profile-avatar-box" id="profile-avatar-box">${renderProfileAvatar(u)}</div>
-            <div class="profile-avatar-info">
-                <strong>Ảnh đại diện</strong>
-                <small>Chọn avatar mẫu hoặc tải ảnh JPG, PNG, WebP tối đa 2MB.</small>
-            </div>
-            <div class="profile-avatar-actions">
-                <button type="button" id="profile-avatar-open" class="profile-upload-btn">
-                    ${icon('camera', 'ico-xs', '1.8')}
-                    <span>Chọn ảnh</span>
-                </button>
-            </div>
-        </div>
+                <div class="profile-avatar-card">
+                    <div class="profile-avatar-box" id="profile-avatar-box">${renderProfileAvatar(u)}</div>
+                    <div class="profile-avatar-info">
+                        <strong>${esc(t('avatar_title'))}</strong>
+                        <small>${esc(t('avatar_hint'))}</small>
+                    </div>
+                    <div class="profile-avatar-actions">
+                        <button type="button" id="profile-avatar-open" class="profile-upload-btn">
+                            ${icon('camera', 'ico-xs', '1.8')}
+                            <span>${esc(t('avatar_choose'))}</span>
+                        </button>
+                    </div>
+                </div>
 
-        <form class="profile-form-grid" data-form="profile">
-            <label>Email<input value="${esc(u.email || '')}" disabled></label>
-            <label>Tên hiển thị<input name="displayName" required minlength="2" maxlength="80" value="${esc(u.displayName || '')}"></label>
-            <label>Tên đăng nhập<input name="username" minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(u.username || '')}" placeholder="Dùng để đăng nhập thay email"></label>
-            <label>Giới tính<select name="gender"><option value="">Chưa chọn</option><option value="MALE"${u.gender === 'MALE' ? ' selected' : ''}>Nam</option><option value="FEMALE"${u.gender === 'FEMALE' ? ' selected' : ''}>Nữ</option><option value="OTHER"${u.gender === 'OTHER' ? ' selected' : ''}>Khác</option></select></label>
-            <label>Số điện thoại<input name="phone" type="tel" maxlength="20" value="${esc(u.phone || '')}" placeholder="0912345678"></label>
-            <label>Khu vực mặc định<input name="address" maxlength="200" value="${esc(u.address || '')}" placeholder="Quận/Huyện, Tỉnh/Thành phố"></label>
-            <div class="profile-form-actions"><button class="primary">Lưu thay đổi</button></div>
+                <div class="profile-form-grid">
+                    <label>${esc(t('field_display_name'))}<input data-editable name="displayName" required minlength="2" maxlength="80" value="${esc(u.displayName || '')}" disabled></label>
+                    <label>${esc(t('field_username'))}<input data-editable name="username" minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(u.username || '')}" placeholder="${esc(t('field_username_ph'))}" disabled></label>
+                    <label>${esc(t('field_gender'))}<select data-editable name="gender" disabled><option value="">${esc(t('gender_none'))}</option><option value="MALE"${u.gender === 'MALE' ? ' selected' : ''}>${esc(t('gender_male'))}</option><option value="FEMALE"${u.gender === 'FEMALE' ? ' selected' : ''}>${esc(t('gender_female'))}</option><option value="OTHER"${u.gender === 'OTHER' ? ' selected' : ''}>${esc(t('gender_other'))}</option></select></label>
+                    <div>
+                        <label>${esc(t('field_birth_date'))}<input data-editable name="birthDate" type="date" max="${today}" value="${esc(u.birthDate || '')}" disabled></label>
+                        <label class="info-inline-check"><input data-editable type="checkbox" name="showBirthDate" ${u.showBirthDate !== false ? 'checked' : ''} disabled><span>${esc(t('field_show_birth_date'))}</span></label>
+                    </div>
+                    <label>${esc(t('field_nationality'))}<input data-editable name="nationality" maxlength="80" value="${esc(u.nationality || '')}" placeholder="${esc(t('field_nationality_ph'))}" disabled></label>
+                    <label>${esc(t('field_hometown'))}<input data-editable name="hometown" maxlength="120" value="${esc(u.hometown || '')}" placeholder="${esc(t('field_hometown_ph'))}" disabled></label>
+                </div>
+            </div>
+
+            <div class="account-panel">
+                <h2 style="margin-top:0">${esc(t('info_contact_title'))}</h2>
+                <p class="account-panel-lead">${esc(t('info_contact_lead'))}</p>
+
+                <div class="profile-form-grid">
+                    <label>${esc(t('field_email'))}<input value="${esc(u.email || '')}" disabled></label>
+                    <label>${esc(t('field_phone'))}<input data-editable name="phone" type="tel" maxlength="20" value="${esc(u.phone || '')}" placeholder="0912345678" disabled></label>
+                    <label>${esc(t('field_province'))}<select data-editable name="provinceId" id="info-province-select" disabled>${groupedAreaOptions(areas, u.provinceId || '')}</select></label>
+                    <div class="ward-picker">
+                        <label>${esc(t('field_ward'))}<input data-editable type="text" id="info-ward-search" autocomplete="off" placeholder="Chọn Tỉnh/Thành phố trước…" value="${esc(u.ward || '')}" disabled></label>
+                        <input type="hidden" name="ward" id="info-ward-value" value="${esc(u.ward || '')}">
+                        <div class="ward-picker-list" id="info-ward-list" hidden role="listbox" aria-label="Danh sách xã phường"></div>
+                    </div>
+                    <label class="info-full-span">${esc(t('field_address_detail'))}<input data-editable name="addressDetail" maxlength="200" value="${esc(u.addressDetail || u.address || '')}" placeholder="${esc(t('field_address_detail_ph'))}" disabled></label>
+                </div>
+
+                <div class="info-actions-bar">
+                    <button type="submit" id="info-save-btn" class="primary" hidden disabled>${esc(t('save_changes'))}</button>
+                    <button type="button" id="info-edit-toggle" class="primary info-edit-toggle">${esc(t('btn_edit'))}</button>
+                </div>
+            </div>
         </form>
 
         <dialog id="avatar-picker-dialog" class="avatar-picker-dialog" data-current-avatar="${esc(currentAvatar)}" data-initials="${esc(userInitials)}">
@@ -63,7 +125,7 @@ export async function profile() {
                     <div class="avatar-picker-preview-box" id="avatar-picker-preview-box">${renderAvatarMarkup(currentAvatar, userInitials)}</div>
                     <div class="avatar-picker-preview-meta">
                         <strong id="avatar-picker-preview-label">Ảnh mặc định</strong>
-                        <small>Chọn ảnh mẫu, khôi phục mặc định hoặc tải ảnh từ thiết bị.</small>
+                        <small>Chọn avatar mẫu hoặc tải ảnh từ thiết bị, tối đa 2MB.</small>
                     </div>
                 </div>
                 <input type="file" id="avatar-picker-file" accept="image/jpeg,image/png,image/webp" hidden>
@@ -74,14 +136,25 @@ export async function profile() {
                 <button type="button" id="avatar-picker-save" class="primary avatar-picker-save" disabled>Thay đổi</button>
             </div>
         </dialog>
-    </div>`;
-
-    return accountShell('profile', u, content);
+    `;
 }
 
-export function mountProfile(root) {
+export async function profile() {
+    const [u, areas] = await Promise.all([get('/me'), get('/areas').catch(() => [])]);
+    return accountShell('info', u, renderInfoHtml(u, areas));
+}
+
+export function mountProfile(root, ctx = null) {
     const ac = new AbortController();
     const { signal } = ac;
+    const form = root.querySelector('#info-profile-form');
+    const editToggleBtn = root.querySelector('#info-edit-toggle');
+    const saveInfoBtn = root.querySelector('#info-save-btn');
+    const areaSelect = root.querySelector('#info-province-select');
+    const wardSearch = root.querySelector('#info-ward-search');
+    const wardValue = root.querySelector('#info-ward-value');
+    const wardList = root.querySelector('#info-ward-list');
+
     const openBtn = root.querySelector('#profile-avatar-open');
     const dialog = root.querySelector('#avatar-picker-dialog');
     const closeBtn = root.querySelector('#avatar-picker-close');
@@ -91,6 +164,265 @@ export function mountProfile(root) {
     const grid = root.querySelector('#avatar-picker-grid');
     const previewBox = root.querySelector('#avatar-picker-preview-box');
     const previewLabel = root.querySelector('#avatar-picker-preview-label');
+
+    let isEditing = false;
+    let wards = [];
+
+    function readSnapshot() {
+        if (!form) return {};
+        return {
+            displayName: form.elements.displayName?.value ?? '',
+            username: form.elements.username?.value ?? '',
+            gender: form.elements.gender?.value ?? '',
+            birthDate: form.elements.birthDate?.value ?? '',
+            showBirthDate: Boolean(form.elements.showBirthDate?.checked),
+            nationality: form.elements.nationality?.value ?? '',
+            hometown: form.elements.hometown?.value ?? '',
+            phone: form.elements.phone?.value ?? '',
+            provinceId: form.elements.provinceId?.value ?? '',
+            ward: form.elements.ward?.value ?? '',
+            addressDetail: form.elements.addressDetail?.value ?? '',
+        };
+    }
+
+    let baseline = readSnapshot();
+
+    function isDirty() {
+        const cur = readSnapshot();
+        return Object.keys(baseline).some((k) => cur[k] !== baseline[k]);
+    }
+
+    function applySnapshot(snap) {
+        if (!form) return;
+        form.elements.displayName.value = snap.displayName;
+        form.elements.username.value = snap.username;
+        form.elements.gender.value = snap.gender;
+        form.elements.birthDate.value = snap.birthDate;
+        form.elements.showBirthDate.checked = snap.showBirthDate;
+        form.elements.nationality.value = snap.nationality;
+        form.elements.hometown.value = snap.hometown;
+        form.elements.phone.value = snap.phone;
+        form.elements.provinceId.value = snap.provinceId;
+        form.elements.ward.value = snap.ward;
+        if (wardSearch) wardSearch.value = snap.ward;
+        form.elements.addressDetail.value = snap.addressDetail;
+    }
+
+    function setEditMode(editing) {
+        isEditing = editing;
+        if (root) root.dataset.editing = editing ? '1' : '0';
+        for (const el of form?.querySelectorAll('[data-editable]') || []) {
+            if (el === wardSearch) {
+                el.disabled = !editing || !areaSelect?.value;
+            } else {
+                el.disabled = !editing;
+            }
+        }
+        if (wardList) wardList.hidden = true;
+        if (editToggleBtn) {
+            editToggleBtn.textContent = editing ? t('btn_cancel') : t('btn_edit');
+            editToggleBtn.className = `${editing ? 'secondary' : 'primary'} info-edit-toggle`;
+        }
+        if (saveInfoBtn) {
+            saveInfoBtn.hidden = !editing;
+            saveInfoBtn.disabled = !editing || !isDirty();
+        }
+    }
+
+    function renderWardList(query = '') {
+        if (!wardList || !wardValue) return;
+        const q = query.trim().toLocaleLowerCase('vi');
+        const matches = q
+            ? wards.filter((w) => w.name.toLocaleLowerCase('vi').includes(q))
+            : wards;
+        const limited = matches.slice(0, 60);
+        if (!limited.length) {
+            wardList.innerHTML =
+                '<div class="ward-picker-empty">Không tìm thấy Xã/Phường phù hợp.</div>';
+        } else {
+            wardList.innerHTML = limited
+                .map(
+                    (w) =>
+                        `<button type="button" class="ward-picker-option${w.name === wardValue.value ? ' is-selected' : ''}" data-ward-name="${esc(w.name)}">${esc(w.name)}</button>`
+                )
+                .join('');
+        }
+        wardList.hidden = false;
+    }
+
+    async function loadWards(areaId, preserveCurrent = false) {
+        if (!wardSearch || !wardValue || !wardList) return;
+        if (!preserveCurrent) {
+            wardValue.value = '';
+            wardSearch.value = '';
+        }
+        wards = [];
+        wardList.hidden = true;
+        if (!areaId) {
+            wardSearch.disabled = true;
+            wardSearch.placeholder = 'Chọn Tỉnh/Thành phố trước…';
+            return;
+        }
+        wardSearch.disabled = !isEditing;
+        wardSearch.placeholder = 'Đang tải danh sách Xã/Phường…';
+        try {
+            let rows = wardsByAreaCache.get(areaId);
+            if (!rows) {
+                rows = await get(`/areas/${areaId}/wards`);
+                wardsByAreaCache.set(areaId, Array.isArray(rows) ? rows : []);
+            }
+            if (signal.aborted) return;
+            wards = wardsByAreaCache.get(areaId) || [];
+            wardSearch.disabled = !isEditing;
+            wardSearch.placeholder = `Gõ để tìm trong ${wards.length} Xã/Phường…`;
+            if (preserveCurrent && wardValue.value) {
+                const valid = wards.some((w) => w.name === wardValue.value);
+                if (!valid) {
+                    wardValue.value = '';
+                    wardSearch.value = '';
+                }
+            }
+        } catch {
+            if (!signal.aborted) {
+                wardSearch.placeholder = 'Không tải được danh sách Xã/Phường';
+            }
+        }
+    }
+
+    areaSelect?.addEventListener(
+        'change',
+        async () => {
+            await loadWards(areaSelect.value, false);
+            if (saveInfoBtn && isEditing) saveInfoBtn.disabled = !isDirty();
+        },
+        { signal }
+    );
+
+    wardSearch?.addEventListener(
+        'focus',
+        () => {
+            if (isEditing && wards.length) renderWardList(wardSearch.value);
+        },
+        { signal }
+    );
+
+    wardSearch?.addEventListener(
+        'input',
+        () => {
+            if (!wardValue) return;
+            const exact = wards.find((w) => w.name === wardSearch.value.trim());
+            wardValue.value = exact ? exact.name : '';
+            if (isEditing && wards.length) renderWardList(wardSearch.value);
+            if (saveInfoBtn && isEditing) saveInfoBtn.disabled = !isDirty();
+        },
+        { signal }
+    );
+
+    wardList?.addEventListener(
+        'mousedown',
+        (ev) => {
+            const btn = ev.target.closest('[data-ward-name]');
+            if (!btn || !wardValue || !wardSearch) return;
+            ev.preventDefault();
+            const chosen = btn.dataset.wardName;
+            wardValue.value = chosen;
+            wardSearch.value = chosen;
+            wardList.hidden = true;
+            if (saveInfoBtn && isEditing) saveInfoBtn.disabled = !isDirty();
+        },
+        { signal }
+    );
+
+    document.addEventListener(
+        'click',
+        (ev) => {
+            if (wardList && !ev.target.closest('.ward-picker')) wardList.hidden = true;
+        },
+        { signal }
+    );
+
+    if (areaSelect?.value) {
+        loadWards(areaSelect.value, true);
+    }
+
+    editToggleBtn?.addEventListener(
+        'click',
+        async () => {
+            if (isEditing) {
+                applySnapshot(baseline);
+                if (areaSelect?.value) await loadWards(areaSelect.value, true);
+                setEditMode(false);
+            } else {
+                setEditMode(true);
+                form?.elements.displayName?.focus();
+            }
+        },
+        { signal }
+    );
+
+    form?.addEventListener(
+        'input',
+        () => {
+            if (saveInfoBtn && isEditing) saveInfoBtn.disabled = !isDirty();
+        },
+        { signal }
+    );
+    form?.addEventListener(
+        'change',
+        () => {
+            if (saveInfoBtn && isEditing) saveInfoBtn.disabled = !isDirty();
+        },
+        { signal }
+    );
+
+    form?.addEventListener(
+        'submit',
+        async (ev) => {
+            ev.preventDefault();
+            if (!isEditing || saveInfoBtn?.disabled) return;
+            const wardText = wardSearch?.value.trim() || '';
+            if (wardText && !wardValue?.value) {
+                toast('Vui lòng chọn Phường/Xã hợp lệ từ danh sách gợi ý.');
+                wardSearch?.focus();
+                return;
+            }
+            saveInfoBtn.disabled = true;
+            try {
+                const payload = readSnapshot();
+                const res = await api('/me', 'PATCH', payload);
+                setUser(res.data);
+                if (ctx) ctx.user = res.data;
+                writeSettingsCache(res.data?.id, { me: res.data });
+                if (dialog) {
+                    dialog.dataset.initials = initials(
+                        res.data?.displayName || res.data?.username || 'FB'
+                    );
+                }
+                syncSidebarIdentity(res.data);
+                header();
+                baseline = {
+                    displayName: res.data.displayName || '',
+                    username: res.data.username || '',
+                    gender: res.data.gender || '',
+                    birthDate: res.data.birthDate || '',
+                    showBirthDate: res.data.showBirthDate !== false,
+                    nationality: res.data.nationality || '',
+                    hometown: res.data.hometown || '',
+                    phone: res.data.phone || '',
+                    provinceId: res.data.provinceId || '',
+                    ward: res.data.ward || '',
+                    addressDetail: res.data.addressDetail || '',
+                };
+                applySnapshot(baseline);
+                setEditMode(false);
+                toast('Đã lưu thông tin cá nhân.');
+            } catch (err) {
+                toast(err.message);
+                saveInfoBtn.disabled = !isDirty();
+            }
+        },
+        { signal }
+    );
 
     if (!dialog || !grid) return () => ac.abort();
 
@@ -104,9 +436,7 @@ export function mountProfile(root) {
     function indexPresetLabels(items) {
         presetLabelByUrl.clear();
         for (const item of items) {
-            if (item?.url && item?.label) {
-                presetLabelByUrl.set(item.url, item.label);
-            }
+            if (item?.url && item?.label) presetLabelByUrl.set(item.url, item.label);
         }
     }
 
@@ -281,14 +611,14 @@ export function mountProfile(root) {
             try {
                 const res = await api('/me', 'PATCH', { avatarDataUrl: draftAvatar });
                 setUser(res.data);
+                if (ctx) ctx.user = res.data;
+                writeSettingsCache(res.data?.id, { me: res.data });
                 savedAvatar = res.data?.avatarDataUrl || '';
                 draftAvatar = savedAvatar;
                 dialog.dataset.currentAvatar = savedAvatar;
                 const box = root.querySelector('#profile-avatar-box');
-                const sideBox = root.querySelector('.account-sidebar-avatar');
-                const html = renderProfileAvatar(res.data);
-                if (box) box.innerHTML = html;
-                if (sideBox) sideBox.innerHTML = html;
+                if (box) box.innerHTML = renderProfileAvatar(res.data);
+                syncSidebarIdentity(res.data);
                 header();
                 toast(
                     savedAvatar
@@ -307,4 +637,11 @@ export function mountProfile(root) {
     );
 
     return () => ac.abort();
+}
+
+export async function mountInfoPanel(panelRoot, ctx, initialData = null) {
+    const u = initialData?.me || (await get('/me'));
+    const areas = initialData?.areas || (await get('/areas').catch(() => []));
+    panelRoot.innerHTML = renderInfoHtml(u, areas);
+    return mountProfile(panelRoot, ctx);
 }

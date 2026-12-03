@@ -3,6 +3,7 @@ import { $ } from '../utils/dom.js';
 import { link, esc } from '../components/ui.js';
 import { icon, initials } from '../components/icons.js';
 import { toast } from '../components/toast.js';
+import { t } from '../utils/preferences.js';
 
 let listenersBound = false;
 
@@ -66,14 +67,14 @@ function navPill(path, icoName, label) {
 
 function bellDropdownMarkup() {
     return `<div class="nav-bell-wrap" id="header-bell-wrap">
-        <button type="button" id="header-bell-btn" class="nav-bell-btn" aria-label="Thông báo" title="Thông báo">
+        <button type="button" id="header-bell-btn" class="nav-bell-btn" aria-label="${esc(t('nav_notifications'))}" title="${esc(t('nav_notifications'))}">
             ${icon('bell', 'ico-md')}
             <span class="nav-bell-dot" id="header-bell-dot" aria-hidden="true"></span>
         </button>
         <div class="nav-bell-dropdown" id="header-bell-dropdown" hidden>
             <div class="nav-bell-head">
-                <span>Thông báo mới</span>
-                ${user ? '<button type="button" id="header-read-all" class="linkbtn" style="font-size:12px">Đọc tất cả</button>' : ''}
+                <span>${esc(t('nav_notif_new'))}</span>
+                ${user ? `<button type="button" id="header-read-all" class="linkbtn" style="font-size:12px">${esc(t('nav_read_all'))}</button>` : ''}
             </div>
             <div class="nav-bell-list" id="header-bell-list">
                 <a href="/posts" data-nav class="nav-bell-item">
@@ -92,7 +93,7 @@ function bellDropdownMarkup() {
                 </a>
             </div>
             <div class="nav-bell-foot">
-                <a href="/notifications" data-nav style="font-size:12.5px;font-weight:700">Xem tất cả thông báo</a>
+                <a href="/notifications" data-nav style="font-size:12.5px;font-weight:700">${esc(t('nav_view_all_notif'))}</a>
             </div>
         </div>
     </div>`;
@@ -118,20 +119,23 @@ function userDropdownMarkup(u) {
                     <small>${esc(u.email || handle)}</small>
                 </div>
             </div>
-            <a href="/profile" data-nav class="nav-dropdown-item">${icon('user', 'ico-sm')}<span>Hồ sơ</span></a>
-            <a href="/account" data-nav class="nav-dropdown-item">${icon('lock', 'ico-sm')}<span>Bảo mật</span></a>
-            <a href="/watches" data-nav class="nav-dropdown-item">${icon('bookmark', 'ico-sm')}<span>Đang theo dõi</span></a>
-            <a href="/centers" data-nav class="nav-dropdown-item">${icon('building', 'ico-sm')}<span>Điểm tiếp nhận đồ</span></a>
+            <span class="nav-dropdown-item is-disabled" aria-disabled="true">${icon('user', 'ico-sm')}<span>${esc(t('menu_profile'))}</span></span>
+            <a href="/messenger" data-nav class="nav-dropdown-item">${icon('messageSquare', 'ico-sm')}<span>${esc(t('nav_messages'))}</span></a>
+            <div class="nav-dropdown-divider"></div>
+            <a href="/settings?tab=info" data-nav class="nav-dropdown-item">${icon('user', 'ico-sm')}<span>${esc(t('menu_info'))}</span></a>
+            <a href="/settings?tab=security" data-nav class="nav-dropdown-item">${icon('lock', 'ico-sm')}<span>${esc(t('menu_security'))}</span></a>
+            <a href="/settings?tab=privacy" data-nav class="nav-dropdown-item">${icon('shieldCheck', 'ico-sm')}<span>${esc(t('menu_privacy'))}</span></a>
+            <a href="/settings?tab=settings" data-nav class="nav-dropdown-item">${icon('sliders', 'ico-sm')}<span>${esc(t('menu_settings'))}</span></a>
             ${
                 u.role === 'ADMIN'
                     ? `<div class="nav-dropdown-divider"></div>` +
-                      `<a href="/admin" data-nav class="nav-dropdown-item">${icon('sliders', 'ico-sm')}<span>Quản trị hệ thống</span></a>` +
-                      `<a href="/admin/insights" data-nav class="nav-dropdown-item">${icon('chart', 'ico-sm')}<span>Phân tích hệ thống</span></a>`
+                      `<a href="/admin" data-nav class="nav-dropdown-item">${icon('sliders', 'ico-sm')}<span>${esc(t('menu_admin'))}</span></a>` +
+                      `<a href="/admin/insights" data-nav class="nav-dropdown-item">${icon('chart', 'ico-sm')}<span>${esc(t('menu_insights'))}</span></a>`
                     : ''
             }
             <div class="nav-dropdown-divider"></div>
             <button type="button" class="nav-dropdown-item is-danger" data-act="logout">
-                ${icon('logOut', 'ico-sm')}<span>Đăng xuất</span>
+                ${icon('logOut', 'ico-sm')}<span>${esc(t('menu_logout'))}</span>
             </button>
         </div>
     </div>`;
@@ -181,19 +185,19 @@ export function header() {
         `<div class="header-left">` +
         `<a href="/" data-nav class="brand"><span class="logo" aria-hidden="true"><img src="/logo.svg" alt="" class="brand-logo-img"></span>FindBack</a>` +
         `<nav class="navlinks">` +
-        `${navPill('/posts', 'compass', 'Khám phá')}` +
-        `${navPill('/map', 'mapPin', 'Bản đồ')}` +
-        `${user ? navPill('/messenger', 'messageSquare', 'Tin nhắn') : ''}` +
-        `${user ? navPill('/me/posts', 'fileText', 'Tin của tôi') + navPill('/me/claims', 'checkSquare', 'Yêu cầu') : ''}` +
+        `${navPill('/posts', 'compass', t('nav_explore'))}` +
+        `${navPill('/map', 'mapPin', t('nav_map'))}` +
+        `${user ? navPill('/messenger', 'messageSquare', t('nav_messages')) : ''}` +
+        `${user ? navPill('/me/posts', 'fileText', t('nav_my_posts')) : ''}` +
         `</nav>` +
         `</div>` +
         `<div class="navend">` +
         `${user ? bellDropdownMarkup() : ''}` +
         `${
             user
-                ? `<a href="/new" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>Đăng tin</span></a>` +
+                ? `<a href="/new" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('nav_post'))}</span></a>` +
                   userDropdownMarkup(user)
-                : `${link('/login', 'Đăng nhập', 'nav-login-link')}<a href="/new?type=LOST" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>Đăng tin thất lạc</span></a>`
+                : `${link('/login', t('nav_login'), 'nav-login-link')}<a href="/new?type=LOST" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('nav_post_lost'))}</span></a>`
         }` +
         `</div></div>`;
     hydrateBellNotifications();
