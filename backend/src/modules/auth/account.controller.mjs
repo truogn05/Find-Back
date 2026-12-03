@@ -1,5 +1,5 @@
 import { enqueue } from '../notifications/email-queue.mjs';
-import { sendDirectEmail } from '../../integrations/email/send-email.mjs';
+import { sendDirectEmail, buildOtpEmailHtml } from '../../integrations/email/send-email.mjs';
 import { randomBytes, randomInt } from 'node:crypto';
 import { id, now } from '../../database/connection.mjs';
 import {
@@ -168,6 +168,13 @@ async function createAndSendEmailOtp(d, { target, purpose, userId, subject, body
         to: target,
         subject,
         text: `${bodyIntro}\n\nMã OTP của bạn là: ${code}\nMã có hiệu lực trong 10 phút.`,
+        html: buildOtpEmailHtml({
+            title: subject.replace(/^FindBack\s*[—-]\s*/i, ''),
+            intro: bodyIntro,
+            code,
+            targetEmail: target,
+            expiryMinutes: 10,
+        }),
     }).catch(() => 'DEV_FALLBACK');
     return { code, status };
 }
@@ -464,8 +471,10 @@ export async function resetPassword({ d, b, ip }) {
 
 export async function changePassword({ d, u, b }) {
     rate('password:' + u.id, 5, 3600000);
-    if (!passwordOK(text(b.oldPassword, 1, 128, 'Mật khẩu'), u.password_hash))
-        fail(403, 'WRONG_PASSWORD', 'Mật khẩu hiện tại không đúng.');
+    if (Number(u.has_password) !== 0) {
+        if (!passwordOK(text(b.oldPassword, 1, 128, 'Mật khẩu'), u.password_hash))
+            fail(403, 'WRONG_PASSWORD', 'Mật khẩu hiện tại không đúng.');
+    }
     await d.run(
         'UPDATE users SET password_hash=?,updated_at=?,has_password=1 WHERE id=?',
         passwordHash(text(b.password, 8, 128, 'Mật khẩu mới')),
@@ -478,7 +487,7 @@ export async function changePassword({ d, u, b }) {
         u.id,
         u.sid
     );
-    return { ok: true };
+    return { ok: true, hasPassword: true };
 }
 
 export const listSessions = async ({ d, u }) =>

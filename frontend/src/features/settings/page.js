@@ -385,7 +385,15 @@ export async function mountSettingsWorkspace(root, ctx) {
             for (const [tab, entry] of [...mountedTabs.entries()]) {
                 if (tab === 'info' && entry.slot.dataset.editing === '1') continue;
                 if (tab === activeTab && mountedTabs.size === 1 && !cached) continue;
-                // Re-hydrate inactive tabs cleanly in background so they're fresh without interrupting active tab
+                if (tab === activeTab && tab === 'security' && !entry.slot.querySelector('dialog[open]')) {
+                    entry.cleanup?.();
+                    entry.cleanup = await mountSecurityPanel(entry.slot, ctx, {
+                        settings: snapshot.settings,
+                        sessions: snapshot.sessions,
+                        mfa: snapshot.mfa,
+                    });
+                    continue;
+                }
                 if (tab !== activeTab) {
                     entry.cleanup?.();
                     entry.slot.remove();

@@ -3041,6 +3041,43 @@ dialog.password-modal::backdrop {
     padding: 20px;
 }
 
+.pw-modal-body.is-tab {
+    min-height: 356px;
+    display: flex;
+    flex-direction: column;
+}
+
+.pw-setup-notice {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #edf8f2;
+    border: 1px solid #b7e2cc;
+    color: #0f2924;
+}
+
+.pw-setup-notice strong {
+    display: block;
+    font-size: 13.5px;
+    margin-bottom: 4px;
+}
+
+.pw-setup-notice p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #334155;
+}
+
+:root[data-theme='dark'] .pw-setup-notice {
+    background: #142f28;
+    border-color: #265447;
+    color: #e2ebe8;
+}
+
+:root[data-theme='dark'] .pw-setup-notice p {
+    color: #cbd5e1;
+}
+
 .recovery-empty-note {
     margin: 0;
     padding: 12px 14px;

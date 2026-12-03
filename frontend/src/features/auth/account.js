@@ -58,6 +58,8 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
           ]);
 
     let recoveryEmails = Array.isArray(s.recoveryEmails) ? [...s.recoveryEmails] : [];
+    const hasPassword = s.hasPassword !== false;
+    const pwActionLabel = hasPassword ? t('sec_change_pw_btn') : 'Thiết lập mật khẩu';
 
     function recoveryListHtml() {
         if (!recoveryEmails.length) {
@@ -178,12 +180,16 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
                 </button>
             </div>
             <div class="modal-tabs" role="tablist">
-                <button type="button" class="modal-tab-btn is-active" data-pw-tab="change">${esc(t('sec_change_pw_btn'))}</button>
+                <button type="button" class="modal-tab-btn is-active" data-pw-tab="change">${esc(pwActionLabel)}</button>
                 <button type="button" class="modal-tab-btn" data-pw-tab="forgot">${esc(t('sec_forgot_pw_btn'))}</button>
             </div>
 
-            <form id="password" class="pw-modal-body pw-form-stack">
-                <label>${esc(t('sec_old_pw'))}<input name="oldPassword" type="password" placeholder="••••••••" required></label>
+            <form id="password" class="pw-modal-body is-tab pw-form-stack">
+                ${
+                    hasPassword
+                        ? `<label>${esc(t('sec_old_pw'))}<input name="oldPassword" type="password" placeholder="••••••••" required></label>`
+                        : `<div class="pw-setup-notice"><strong>Tài khoản của bạn chưa thiết lập mật khẩu.</strong><p>Bạn có thể tạo mật khẩu để đăng nhập FindBack bằng email hoặc tên đăng nhập song song với Google.</p></div>`
+                }
                 <div>
                     <label>${esc(t('sec_new_pw'))}
                         <div class="pw-field-wrap">
@@ -197,13 +203,13 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
                     </div>
                 </div>
                 <label>${esc(t('sec_confirm_pw'))}<input name="confirmPassword" type="password" minlength="8" placeholder="${esc(t('sec_confirm_pw_ph'))}" required></label>
-                <div class="avatar-picker-footer" style="margin:6px -20px -20px;border-radius:0">
+                <div class="avatar-picker-footer" style="margin:auto -20px -20px;border-radius:0">
                     <button type="button" class="secondary pw-modal-cancel">Hủy</button>
-                    <button type="submit" class="primary">${esc(t('sec_change_pw_btn'))}</button>
+                    <button type="submit" class="primary">${esc(pwActionLabel)}</button>
                 </div>
             </form>
 
-            <form id="pw-forgot-otp-form" class="pw-modal-body pw-form-stack" hidden>
+            <form id="pw-forgot-otp-form" class="pw-modal-body is-tab pw-form-stack" hidden>
                 <label>Chọn email nhận mã xác thực
                     <select id="pw-forgot-email" name="recoveryEmail" required>${forgotEmailOptionsHtml()}</select>
                 </label>
@@ -215,7 +221,7 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
                     <button type="button" class="secondary" id="pw-forgot-send-otp">${esc(t('sec_send_otp'))}</button>
                 </div>
                 <p class="auth-hint" id="pw-forgot-hint" hidden></p>
-                <div class="avatar-picker-footer" style="margin:6px -20px -20px;border-radius:0">
+                <div class="avatar-picker-footer" style="margin:auto -20px -20px;border-radius:0">
                     <button type="button" class="secondary pw-modal-cancel">Hủy</button>
                     <button type="submit" class="primary">Xác nhận mã</button>
                 </div>
@@ -621,7 +627,18 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
                 lbl.textContent = 'Chưa nhập';
             }
             closePwModal();
-            toast('Đã cập nhật mật khẩu mới.');
+            if (!hasPassword) {
+                const nextSettings = { ...s, hasPassword: true };
+                writeSettingsCache(ctx.user?.id, { settings: nextSettings });
+                toast('Đã thiết lập mật khẩu thành công.');
+                await mountSecurityPanel(panelRoot, ctx, {
+                    settings: nextSettings,
+                    sessions,
+                    mfa,
+                });
+            } else {
+                toast('Đã cập nhật mật khẩu mới.');
+            }
             return;
         }
         if (f.id === 'pw-forgot-otp-form') {

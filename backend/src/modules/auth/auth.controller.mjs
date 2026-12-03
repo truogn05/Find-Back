@@ -17,7 +17,7 @@ import { checkTurnstile } from './google.routes.mjs';
 import { conflict } from '../common/errors.mjs';
 import { settings } from '../common/access.mjs';
 import { notice } from '../notifications/notification.service.mjs';
-import { sendDirectEmail, sendToEmail } from '../../integrations/email/send-email.mjs';
+import { sendDirectEmail, sendToEmail, buildOtpEmailHtml } from '../../integrations/email/send-email.mjs';
 
 export const health = async () => ({ status: 'ok' });
 
@@ -117,6 +117,13 @@ export async function sendRegisterOtp({ d, b, ip, sendRegistrationEmail }) {
                 to: email,
                 subject,
                 text: body,
+                html: buildOtpEmailHtml({
+                    title: 'Mã xác nhận đăng ký tài khoản',
+                    intro: 'Cảm ơn bạn đã đăng ký tham gia cộng đồng FindBack. Hãy nhập mã OTP bên dưới để hoàn tất xác thực email.',
+                    code: otp,
+                    targetEmail: email,
+                    expiryMinutes: 10,
+                }),
                 idempotencyKey: 'reg-otp-' + otpId,
             });
         }
