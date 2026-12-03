@@ -44,7 +44,7 @@ function groupedAreaOptions(areas, selectedId) {
     }
     const optionHtml = (a) =>
         `<option value="${esc(a.id)}"${a.id === selectedId ? ' selected' : ''}>${esc(a.name)}</option>`;
-    let out = `<option value="">-- Chọn Tỉnh / Thành phố --</option>`;
+    let out = `<option value="">Chưa cập nhật</option>`;
     for (const z of zones) {
         const list = byZone.get(z);
         if (list.length) out += `<optgroup label="${esc(z)}">${list.map(optionHtml).join('')}</optgroup>`;
@@ -78,15 +78,15 @@ function renderInfoHtml(u, areas = []) {
                 </div>
 
                 <div class="profile-form-grid">
-                    <label>${esc(t('field_display_name'))}<input data-editable name="displayName" required minlength="2" maxlength="80" value="${esc(u.displayName || '')}" disabled></label>
-                    <label>${esc(t('field_username'))}<input data-editable name="username" minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(u.username || '')}" placeholder="${esc(t('field_username_ph'))}" disabled></label>
-                    <label>${esc(t('field_gender'))}<select data-editable name="gender" disabled><option value="">${esc(t('gender_none'))}</option><option value="MALE"${u.gender === 'MALE' ? ' selected' : ''}>${esc(t('gender_male'))}</option><option value="FEMALE"${u.gender === 'FEMALE' ? ' selected' : ''}>${esc(t('gender_female'))}</option><option value="OTHER"${u.gender === 'OTHER' ? ' selected' : ''}>${esc(t('gender_other'))}</option></select></label>
+                    <label>${esc(t('field_display_name'))}<input data-editable name="displayName" required minlength="2" maxlength="80" value="${esc(u.displayName || '')}" data-view-ph="Chưa cập nhật" data-edit-ph="Nhập tên hiển thị của bạn" placeholder="Chưa cập nhật" disabled></label>
+                    <label>${esc(t('field_username'))}<div class="username-input-wrap"><span class="username-prefix" aria-hidden="true">@</span><input data-editable name="username" minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(u.username || '')}" data-view-ph="Chưa cập nhật" data-edit-ph="Nhập tên đăng nhập" placeholder="Chưa cập nhật" disabled></div></label>
+                    <label>${esc(t('field_gender'))}<select data-editable name="gender" disabled><option value="" data-view-label="Chưa cập nhật" data-edit-label="Chọn giới tính">Chưa cập nhật</option><option value="MALE"${u.gender === 'MALE' ? ' selected' : ''}>${esc(t('gender_male'))}</option><option value="FEMALE"${u.gender === 'FEMALE' ? ' selected' : ''}>${esc(t('gender_female'))}</option><option value="OTHER"${u.gender === 'OTHER' ? ' selected' : ''}>${esc(t('gender_other'))}</option></select></label>
                     <div>
                         <label>${esc(t('field_birth_date'))}<input data-editable name="birthDate" type="date" max="${today}" value="${esc(u.birthDate || '')}" disabled></label>
                         <label class="info-inline-check"><input data-editable type="checkbox" name="showBirthDate" ${u.showBirthDate !== false ? 'checked' : ''} disabled><span>${esc(t('field_show_birth_date'))}</span></label>
                     </div>
-                    <label>${esc(t('field_nationality'))}<input data-editable name="nationality" maxlength="80" value="${esc(u.nationality || '')}" placeholder="${esc(t('field_nationality_ph'))}" disabled></label>
-                    <label>${esc(t('field_hometown'))}<input data-editable name="hometown" maxlength="120" value="${esc(u.hometown || '')}" placeholder="${esc(t('field_hometown_ph'))}" disabled></label>
+                    <label>${esc(t('field_nationality'))}<input data-editable name="nationality" maxlength="80" value="${esc(u.nationality || '')}" data-view-ph="Chưa cập nhật" data-edit-ph="Nhập quốc tịch của bạn" placeholder="Chưa cập nhật" disabled></label>
+                    <label>${esc(t('field_hometown'))}<input data-editable name="hometown" maxlength="120" value="${esc(u.hometown || '')}" data-view-ph="Chưa cập nhật" data-edit-ph="Nhập quê quán của bạn" placeholder="Chưa cập nhật" disabled></label>
                 </div>
             </div>
 
@@ -95,15 +95,15 @@ function renderInfoHtml(u, areas = []) {
                 <p class="account-panel-lead">${esc(t('info_contact_lead'))}</p>
 
                 <div class="profile-form-grid">
-                    <label>${esc(t('field_email'))}<input value="${esc(u.email || '')}" disabled></label>
-                    <label>${esc(t('field_phone'))}<input data-editable name="phone" type="tel" maxlength="20" value="${esc(u.phone || '')}" placeholder="0912345678" disabled></label>
+                    <label>${esc(t('field_email'))}<input value="${esc(u.email || '')}" placeholder="Chưa cập nhật" disabled></label>
+                    <label>${esc(t('field_phone'))}<input data-editable name="phone" type="tel" maxlength="20" value="${esc(u.phone || '')}" data-view-ph="Chưa cập nhật" data-edit-ph="Nhập số điện thoại của bạn" placeholder="Chưa cập nhật" disabled></label>
                     <label>${esc(t('field_province'))}<select data-editable name="provinceId" id="info-province-select" disabled>${groupedAreaOptions(areas, u.provinceId || '')}</select></label>
                     <div class="ward-picker">
-                        <label>${esc(t('field_ward'))}<input data-editable type="text" id="info-ward-search" autocomplete="off" placeholder="Chọn Tỉnh/Thành phố trước…" value="${esc(u.ward || '')}" disabled></label>
+                        <label>${esc(t('field_ward'))}<input data-editable type="text" id="info-ward-search" autocomplete="off" data-view-ph="Chưa cập nhật" data-edit-ph="Nhập để tìm Phường / Xã" placeholder="Chưa cập nhật" value="${esc(u.ward || '')}" disabled></label>
                         <input type="hidden" name="ward" id="info-ward-value" value="${esc(u.ward || '')}">
                         <div class="ward-picker-list" id="info-ward-list" hidden role="listbox" aria-label="Danh sách xã phường"></div>
                     </div>
-                    <label class="info-full-span">${esc(t('field_address_detail'))}<input data-editable name="addressDetail" maxlength="200" value="${esc(u.addressDetail || u.address || '')}" placeholder="${esc(t('field_address_detail_ph'))}" disabled></label>
+                    <label class="info-full-span"><span>${esc(t('field_address_detail'))} <span class="optional-tag" hidden>${esc(t('optional_tag'))}</span></span><input data-editable name="addressDetail" maxlength="200" value="${esc(u.addressDetail || '')}" data-view-ph="Chưa cập nhật" data-edit-ph="Nhập địa chỉ chi tiết của bạn" placeholder="Chưa cập nhật" disabled></label>
                 </div>
 
                 <div class="info-actions-bar">
@@ -217,6 +217,26 @@ export function mountProfile(root, ctx = null) {
             } else {
                 el.disabled = !editing;
             }
+            if (el.dataset.editPh && el.dataset.viewPh) {
+                if (el === wardSearch && editing && !areaSelect?.value) {
+                    el.placeholder = 'Chọn Tỉnh / Thành phố trước';
+                } else if (el === wardSearch && editing && wards.length) {
+                    el.placeholder = `Gõ để tìm trong ${wards.length} Xã/Phường…`;
+                } else {
+                    el.placeholder = editing ? el.dataset.editPh : el.dataset.viewPh;
+                }
+            }
+        }
+        const genderBlank = form?.elements.gender?.querySelector('option[value=""]');
+        if (genderBlank) {
+            genderBlank.textContent = editing ? 'Chọn giới tính' : 'Chưa cập nhật';
+        }
+        const provBlank = areaSelect?.querySelector('option[value=""]');
+        if (provBlank) {
+            provBlank.textContent = editing ? '-- Chọn Tỉnh / Thành phố --' : 'Chưa cập nhật';
+        }
+        for (const tag of form?.querySelectorAll('.optional-tag') || []) {
+            tag.hidden = !editing;
         }
         if (wardList) wardList.hidden = true;
         if (editToggleBtn) {
@@ -260,11 +280,11 @@ export function mountProfile(root, ctx = null) {
         wardList.hidden = true;
         if (!areaId) {
             wardSearch.disabled = true;
-            wardSearch.placeholder = 'Chọn Tỉnh/Thành phố trước…';
+            wardSearch.placeholder = isEditing ? 'Chọn Tỉnh / Thành phố trước' : 'Chưa cập nhật';
             return;
         }
         wardSearch.disabled = !isEditing;
-        wardSearch.placeholder = 'Đang tải danh sách Xã/Phường…';
+        if (isEditing) wardSearch.placeholder = 'Đang tải danh sách Xã/Phường…';
         try {
             let rows = wardsByAreaCache.get(areaId);
             if (!rows) {
@@ -274,7 +294,9 @@ export function mountProfile(root, ctx = null) {
             if (signal.aborted) return;
             wards = wardsByAreaCache.get(areaId) || [];
             wardSearch.disabled = !isEditing;
-            wardSearch.placeholder = `Gõ để tìm trong ${wards.length} Xã/Phường…`;
+            wardSearch.placeholder = isEditing
+                ? `Gõ để tìm trong ${wards.length} Xã/Phường…`
+                : 'Chưa cập nhật';
             if (preserveCurrent && wardValue.value) {
                 const valid = wards.some((w) => w.name === wardValue.value);
                 if (!valid) {

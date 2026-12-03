@@ -210,6 +210,10 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
             </form>
 
             <form id="pw-forgot-otp-form" class="pw-modal-body is-tab pw-form-stack" hidden>
+                <div class="pw-setup-notice">
+                    <strong>Khôi phục mật khẩu qua mã xác thực OTP.</strong>
+                    <p>Chọn email chính hoặc email khôi phục đã xác minh để nhận mã OTP 6 chữ số, sau đó đặt mật khẩu mới.</p>
+                </div>
                 <label>Chọn email nhận mã xác thực
                     <select id="pw-forgot-email" name="recoveryEmail" required>${forgotEmailOptionsHtml()}</select>
                 </label>

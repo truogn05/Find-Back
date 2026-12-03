@@ -3042,7 +3042,8 @@ dialog.password-modal::backdrop {
 }
 
 .pw-modal-body.is-tab {
-    min-height: 356px;
+    height: 390px;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
 }
@@ -3158,4 +3159,35 @@ dialog.password-modal::backdrop {
 
 :root[data-theme='dark'] .info-inline-check {
     color: #cbd5e1;
+}
+
+.username-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.username-prefix {
+    position: absolute;
+    left: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #64748b;
+    pointer-events: none;
+    user-select: none;
+}
+
+.username-input-wrap input {
+    padding-left: 28px;
+    width: 100%;
+}
+
+.optional-tag {
+    font-weight: 500;
+    color: #64748b;
+}
+
+:root[data-theme='dark'] .username-prefix,
+:root[data-theme='dark'] .optional-tag {
+    color: #94a3b8;
 }
