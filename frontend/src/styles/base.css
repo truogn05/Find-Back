@@ -81,6 +81,11 @@ header {
     margin: auto;
     padding: 0 32px;
 }
+header .shell.nav {
+    max-width: none;
+    width: 100%;
+    padding: 0 16px 0 24px;
+}
 .nav {
     min-height: 64px;
     display: flex;
@@ -726,6 +731,9 @@ dialog::backdrop {
     .shell {
         padding-left: 14px;
         padding-right: 14px;
+    }
+    header .shell.nav {
+        padding: 10px 12px;
     }
     .grid,
     .formgrid,

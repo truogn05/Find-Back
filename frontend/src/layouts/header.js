@@ -119,7 +119,7 @@ function userDropdownMarkup(u) {
                     <small>${esc(u.email || handle)}</small>
                 </div>
             </div>
-            <span class="nav-dropdown-item is-disabled" aria-disabled="true">${icon('user', 'ico-sm')}<span>${esc(t('menu_profile'))}</span></span>
+            <a href="/profile" data-nav class="nav-dropdown-item">${icon('user', 'ico-sm')}<span>${esc(t('menu_profile'))}</span></a>
             <a href="/messenger" data-nav class="nav-dropdown-item">${icon('messageSquare', 'ico-sm')}<span>${esc(t('nav_messages'))}</span></a>
             <div class="nav-dropdown-divider"></div>
             <a href="/settings?tab=info" data-nav class="nav-dropdown-item">${icon('user', 'ico-sm')}<span>${esc(t('menu_info'))}</span></a>
@@ -189,6 +189,7 @@ export function header() {
         `${navPill('/map', 'mapPin', t('nav_map'))}` +
         `${user ? navPill('/messenger', 'messageSquare', t('nav_messages')) : ''}` +
         `${user ? navPill('/me/posts', 'fileText', t('nav_my_posts')) : ''}` +
+        `${user ? navPill('/profile', 'user', t('menu_profile')) : ''}` +
         `</nav>` +
         `</div>` +
         `<div class="navend">` +

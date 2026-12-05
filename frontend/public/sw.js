@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v25';
+const CACHE = 'findback-shell-v26';
 const SHELL = [
     '/',
     '/style.css',
@@ -21,6 +21,7 @@ const SHELL = [
     '/src/components/listing-card.js',
     '/src/components/panel-events.js',
     '/src/components/post-card.js',
+    '/src/components/review-modal.js',
     '/src/components/toast.js',
     '/src/components/ui.js',
     '/src/features/admin/insights.js',
@@ -48,6 +49,7 @@ const SHELL = [
     '/src/features/posts/list.js',
     '/src/features/settings/page.js',
     '/src/features/users/profile.js',
+    '/src/features/users/public-profile.js',
     '/src/features/watches/page.js',
     '/src/layouts/header.js',
     '/src/pages/home.js',
