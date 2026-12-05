@@ -10,7 +10,8 @@ import { googleButton, antiBot } from '../features/auth/identity.js';
 import { home, mountHome } from '../pages/home.js';
 import { listPosts, mountExplore } from '../features/posts/list.js';
 import { auth, onboarding } from '../features/auth/login-page.js';
-import { detail } from '../features/posts/detail.js';
+import { detail, mountDetail } from '../features/posts/detail.js';
+import { publicProfile, mountPublicProfile } from '../features/users/public-profile.js';
 import { postForm, mountPostForm } from '../features/posts/form.js';
 import { matches, search } from '../features/matching/pages.js';
 import { chat, claimDetail } from '../features/claims/pages.js';
@@ -45,7 +46,6 @@ export async function render() {
     let p = location.pathname;
     const legacyTabs = {
         '/info': 'info',
-        '/profile': 'info',
         '/account': 'security',
         '/watches': 'privacy',
     };
@@ -73,7 +73,10 @@ export async function render() {
     app.classList.toggle('is-home', p === '/');
     app.innerHTML = '<div class="loading">Đang tải dữ liệu…</div>';
     try {
-        let out, m;
+        let out,
+            m,
+            detailPid = null,
+            profileUid = null;
         if (isV2(p)) {
             if (!publicV2(p) && !requireUser(p === '/admin/insights')) return;
             const root = document.createElement('section');
@@ -102,8 +105,17 @@ export async function render() {
         } else if ((m = p.match(/^\/posts\/([^/]+)\/edit$/))) {
             if (!requireUser()) return;
             out = await postForm(m[1]);
-        } else if ((m = p.match(/^\/posts\/([^/]+)$/))) out = await detail(m[1]);
-        else if (p === '/image-search') {
+        } else if ((m = p.match(/^\/posts\/([^/]+)$/))) {
+            detailPid = m[1];
+            out = await detail(detailPid);
+        } else if (p === '/profile') {
+            if (!requireUser()) return;
+            profileUid = user.id;
+            out = await publicProfile(profileUid);
+        } else if ((m = p.match(/^\/users\/([^/]+)$/))) {
+            profileUid = m[1];
+            out = await publicProfile(profileUid);
+        } else if (p === '/image-search') {
             if (!requireUser()) return;
             out = await search();
         } else if (p === '/me/posts') {
@@ -134,6 +146,10 @@ export async function render() {
             viewState.cleanup = mountHome(app);
         } else if (p === '/posts') {
             viewState.cleanup = mountExplore(app);
+        } else if (detailPid) {
+            viewState.cleanup = mountDetail(app, detailPid);
+        } else if (profileUid) {
+            viewState.cleanup = mountPublicProfile(app, profileUid);
         }
         if (p === '/login' || p === '/register') {
             let otpTimer = null;

@@ -3,6 +3,7 @@ import { fm } from '../components/ui.js';
 import { get, post, api, user, setSession, setUser } from '../services/api.js';
 import { toast } from '../components/toast.js';
 import { ask } from '../components/dialog.js';
+import { openHandoverReviewModal } from '../components/review-modal.js';
 import { nav, render } from './router.js';
 import { cards } from '../components/post-card.js';
 import { viewState } from '../stores/view-state.js';
@@ -289,7 +290,22 @@ async function act(el) {
             ['reject', 'dispute'].includes(d.action)
         );
         if (!r) return;
-        await post('/claims/' + d.id + '/' + d.action, { ...r, agree: d.agree === 'true' });
+        const claimRes = await post('/claims/' + d.id + '/' + d.action, {
+            ...r,
+            agree: d.agree === 'true',
+        });
+        if (d.action === 'confirm' && claimRes?.status === 'COMPLETED') {
+            toast('Bàn giao hoàn tất! Hãy đánh giá trải nghiệm của bạn.');
+            const peerName =
+                user?.id === claimRes.finderId ? claimRes.claimantName : claimRes.finderName;
+            openHandoverReviewModal({
+                claimId: d.id,
+                peerName: peerName || 'đối phương',
+                autoSkipOnDismiss: true,
+                onDone: () => render(),
+            });
+            return;
+        }
     } else if (a === 'report-post' || a === 'report-message') {
         r = await ask('Báo cáo vi phạm');
         if (!r) return;

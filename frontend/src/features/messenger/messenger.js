@@ -1,15 +1,113 @@
+import { icon, initials } from '../../components/icons.js';
+
+function formatShortTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) {
+        return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    }
+    return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+}
+
 // Messenger owns its own lifecycle, separate from the claim page.
 export async function messenger(root, ctx, cid) {
     const { get, post, api, esc, user, toast, nav } = ctx;
     let disposed = false,
-        active = cid,
+        active = cid || '',
+        inboxTab = 'all',
+        showRightContext = true,
         signature = '',
         lastTyping = 0,
         replyId = null,
+        reportTargetMid = null,
         controller = new AbortController(),
-        imageUrls = [],
+        blobCache = new Map(),
         running = false;
-    root.innerHTML = `<h1>Tin nhắn</h1><div class="v2-messenger"><aside class="panel v2-inbox"><input id="inbox-search" placeholder="Tìm cuộc trò chuyện"><label><input id="inbox-archived" type="checkbox"> Đã lưu trữ</label><div id="inbox-list"></div><h3>Trao đổi theo yêu cầu cũ</h3><div id="legacy-chat"></div></aside><section class="panel v2-thread"><div id="thread-head"></div><div id="thread-messages" class="v2-messages"></div><div id="thread-typing" class="v2-muted"></div><form id="thread-compose" hidden><div id="reply-preview"></div><textarea name="body" placeholder="Nhập tin nhắn..." maxlength="2000"></textarea><div class="actions"><input name="image" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" class="secondary" id="chat-location">Chia sẻ điểm hẹn</button><button class="primary">Gửi</button></div></form></section></div>`;
+
+    root.innerHTML = `
+    <div class="fb-msg-shell">
+        <aside class="fb-msg-inbox">
+            <div class="fb-msg-inbox-head">
+                <h1>Tin nhắn</h1>
+                <div class="fb-msg-search-wrap">
+                    ${icon('search', 'ico-sm', '1.8')}
+                    <input id="inbox-search" type="text" placeholder="Tìm người dùng..." autocomplete="off">
+                </div>
+                <div class="fb-msg-tabs">
+                    <button type="button" class="fb-msg-tab is-active" data-itab="all">Tất cả</button>
+                    <button type="button" class="fb-msg-tab" data-itab="pending">Chờ xác nhận</button>
+                    <button type="button" class="fb-msg-tab" data-itab="archived">Lưu trữ</button>
+                </div>
+            </div>
+            <div id="inbox-list" class="fb-msg-list"></div>
+        </aside>
+
+        <section class="fb-msg-thread">
+            <div id="thread-head" class="fb-msg-thread-head"></div>
+            <div id="thread-search-bar" class="fb-thread-search-bar" hidden>
+                ${icon('search', 'ico-sm', '1.8')}
+                <input id="thread-search-input" type="text" placeholder="Tìm trong tin nhắn gần nhất...">
+                <button type="button" id="thread-search-close" class="linkbtn" style="font-size:12px">Đóng</button>
+            </div>
+            <div id="pending-banner" class="fb-pending-banner" hidden></div>
+            <div id="thread-messages" class="fb-msg-messages">
+                <div style="margin:auto;text-align:center;color:#64748b;font-size:13px">Chọn một cuộc trò chuyện để bắt đầu trao đổi.</div>
+            </div>
+            <div id="thread-typing" class="v2-muted" style="padding:0 18px 4px;font-size:12px"></div>
+            <div id="thread-quick-chips" class="fb-quick-chips" hidden>
+                <button type="button" class="fb-quick-chip" data-quick="Chào bạn, mình liên hệ để trao đổi xác minh món đồ nhé!">Mình có thông tin về món đồ</button>
+                <button type="button" class="fb-quick-chip" data-quick="Bạn mô tả chi tiết hơn để mình đối chiếu nhé?">Xác minh đặc điểm</button>
+                <button type="button" class="fb-quick-chip is-accent" id="chat-location">${icon('calendar', 'ico-xs', '2')}<span>Đề xuất lịch bàn giao</span></button>
+            </div>
+            <form id="thread-compose" class="fb-msg-compose" hidden>
+                <label title="Đính kèm ảnh" class="fb-icon-btn" style="cursor:pointer;margin:0">
+                    ${icon('image', 'ico-sm', '1.8')}
+                    <input name="image" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                </label>
+                <div style="flex:1;min-width:0;display:grid;gap:4px">
+                    <div id="reply-preview" style="font-size:11px;color:#0d5c4d;font-weight:600" hidden></div>
+                    <input name="body" id="msg-body-input" type="text" placeholder="Nhập tin nhắn trao đổi..." maxlength="2000" autocomplete="off">
+                </div>
+                <button type="submit" class="primary" style="height:40px;border-radius:12px;padding:0 16px;font-size:13px">
+                    <span>Gửi</span>
+                    ${icon('send', 'ico-xs', '2.2')}
+                </button>
+            </form>
+        </section>
+
+        <aside id="right-context" class="fb-msg-right"></aside>
+    </div>
+
+    <dialog id="msg-location-dialog">
+        <h3 style="margin-bottom:6px">Đề xuất lịch hẹn bàn giao</h3>
+        <p style="font-size:12.5px;margin-bottom:12px">Ưu tiên chọn địa điểm công cộng đông người hoặc Điểm tiếp nhận FindBack.</p>
+        <form id="msg-location-form" style="display:grid;gap:12px">
+            <label>Địa điểm công cộng<input name="place" required minlength="3" maxlength="160" placeholder="VD: Cổng ĐH Sư Phạm, đường Xuân Thủy"></label>
+            <label>Thời gian dự kiến<input name="time" required maxlength="80" placeholder="VD: 17:30 hôm nay"></label>
+            <div class="actions" style="justify-content:flex-end">
+                <button type="button" class="secondary" id="msg-location-cancel">Hủy</button>
+                <button type="submit" class="primary">Chèn vào tin nhắn</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="msg-report-dialog">
+        <h3 style="margin-bottom:10px">Báo cáo tin nhắn vi phạm</h3>
+        <form id="msg-report-form" style="display:grid;gap:12px">
+            <label>Lý do báo cáo<textarea name="reason" rows="3" required minlength="10" maxlength="1000" placeholder="Mô tả lý do báo cáo (tối thiểu 10 ký tự)..."></textarea></label>
+            <div class="actions" style="justify-content:flex-end">
+                <button type="button" class="secondary" id="msg-report-cancel">Hủy</button>
+                <button type="submit" class="danger">Gửi báo cáo</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="msg-lightbox-dialog" class="fb-lightbox-dialog">
+        <button type="button" id="msg-lightbox-close" class="fb-lightbox-close" aria-label="Đóng">${icon('x', 'ico-md', '2')}</button>
+        <img id="msg-lightbox-img" src="" alt="Ảnh đính kèm">
+    </dialog>`;
+
     const $ = (s) => root.querySelector(s);
     const safe =
         (fn) =>
@@ -20,174 +118,526 @@ export async function messenger(root, ctx, cid) {
                 toast(e.message);
             }
         };
-    const legacy = await get('/me/claims?limit=50');
-    if (disposed) return () => {};
-    $('#legacy-chat').innerHTML =
-        legacy
+
+    async function fetchAuthImageUrl(imgPath) {
+        if (blobCache.has(imgPath)) return blobCache.get(imgPath);
+        const blob = await api(imgPath.slice(7), 'GET', undefined, true);
+        if (disposed) return '';
+        const url = URL.createObjectURL(blob);
+        blobCache.set(imgPath, url);
+        return url;
+    }
+
+    function avatarHtml(peer) {
+        if (peer?.avatar_key) {
+            return `<img src="${esc(peer.avatar_key)}" alt="${esc(peer.display_name || '')}">`;
+        }
+        return `<span>${esc(initials(peer?.display_name || 'FB'))}</span>`;
+    }
+
+    function applyThreadSearchFilter() {
+        const q = ($('#thread-search-input')?.value || '').trim().toLowerCase();
+        for (const el of $('#thread-messages').children) {
+            if (!el.classList.contains('fb-bubble-row')) continue;
+            el.hidden = q ? !el.textContent.toLowerCase().includes(q) : false;
+        }
+    }
+
+    async function renderMediaGallery(rows) {
+        const mediaGrid = $('#right-media-grid');
+        if (!mediaGrid) return;
+        const imgs = rows.filter((m) => m.image && !m.removed_at);
+        if (!imgs.length) {
+            mediaGrid.innerHTML =
+                '<p style="font-size:12px;color:#94a3b8;margin:0;grid-column:1/-1">Chưa có ảnh nào được gửi.</p>';
+            return;
+        }
+        mediaGrid.innerHTML = imgs
+            .slice()
+            .reverse()
             .map(
-                (c) => `<a data-nav class="listrow" href="/claims/${c.id}">${esc(c.foundTitle)}</a>`
+                (m) =>
+                    `<button type="button" class="fb-media-thumb" data-media-open="${esc(m.image)}" title="Xem ảnh">
+                        <img data-auth-img="${esc(m.image)}" alt="Ảnh đã gửi">
+                    </button>`
             )
-            .join('') || '<p class="v2-muted">Không có yêu cầu cũ.</p>';
+            .join('');
+        for (const imgEl of mediaGrid.querySelectorAll('[data-auth-img]')) {
+            try {
+                const url = await fetchAuthImageUrl(imgEl.dataset.authImg);
+                if (!disposed && imgEl.isConnected && url) imgEl.src = url;
+            } catch {}
+        }
+    }
+
+    function renderRightPanel(c, rows) {
+        const el = $('#right-context');
+        if (!el) return;
+        el.hidden = !showRightContext || !c;
+        if (!c) {
+            el.innerHTML = '';
+            return;
+        }
+        const handle = c.peer?.username ? `@${c.peer.username}` : '';
+        el.innerHTML = `
+            <div class="fb-msg-right-profile">
+                <div class="fb-avatar-box" style="width:64px;height:64px;margin:0 auto;font-size:20px">
+                    ${avatarHtml(c.peer)}
+                    <span class="fb-online-dot${c.online ? ' is-online' : ''}"></span>
+                </div>
+                <div>
+                    <h3 style="margin:0;font-size:15px;font-weight:800">${esc(c.peer.display_name)}</h3>
+                    ${handle ? `<p style="margin:2px 0 0;font-size:12px;color:#64748b">${esc(handle)}</p>` : ''}
+                </div>
+                <a href="/users/${esc(c.peer.id)}" data-nav class="fb-util-btn" style="justify-content:center;background:#edf8f2;border-color:#cfe7dc;color:#0d5c4d">
+                    ${icon('user', 'ico-xs', '2')}
+                    <span>Mở trang cá nhân</span>
+                </a>
+            </div>
+
+            <div>
+                <p class="fb-tag-heading" style="margin-bottom:8px">File phương tiện</p>
+                <div id="right-media-grid" class="fb-media-grid"></div>
+            </div>
+
+            <div style="border-top:1px solid #f1f5f9;padding-top:14px;display:grid;gap:4px">
+                <p class="fb-tag-heading" style="margin-bottom:6px">Quản lý cuộc trò chuyện</p>
+                <button type="button" class="fb-manage-btn" data-chat-action="pin">
+                    <span style="display:inline-flex;align-items:center;gap:8px">${icon('pin', 'ico-sm', '1.8')}<span>${c.own.pinned ? 'Bỏ ghim hội thoại' : 'Ghim lên đầu'}</span></span>
+                    <span style="font-size:11px;color:${c.own.pinned ? '#0d5c4d' : '#94a3b8'}">${c.own.pinned ? 'Đang ghim' : ''}</span>
+                </button>
+                <button type="button" class="fb-manage-btn" data-chat-action="mute">
+                    <span style="display:inline-flex;align-items:center;gap:8px">${icon('bellOff', 'ico-sm', '1.8')}<span>${c.own.muted ? 'Bật thông báo' : 'Tắt thông báo'}</span></span>
+                    <span style="font-size:11px;color:${c.own.muted ? '#d97706' : '#94a3b8'}">${c.own.muted ? 'Đang tắt' : ''}</span>
+                </button>
+                <button type="button" class="fb-manage-btn" data-chat-action="archive">
+                    <span style="display:inline-flex;align-items:center;gap:8px">${icon('archive', 'ico-sm', '1.8')}<span>${c.own.archived ? 'Bỏ lưu trữ' : 'Lưu trữ cuộc trò chuyện'}</span></span>
+                </button>
+                <button type="button" class="fb-manage-btn is-danger" data-chat-action="${c.blocked ? 'unblock' : 'block'}">
+                    <span style="display:inline-flex;align-items:center;gap:8px">${icon('ban', 'ico-sm', '1.8')}<span>${c.blocked ? 'Bỏ chặn người dùng' : 'Chặn người dùng'}</span></span>
+                </button>
+            </div>`;
+        renderMediaGallery(rows);
+    }
+
     async function update() {
         if (disposed || running) return;
         running = true;
         try {
-            const list = await get(
-                '/messenger/conversations?archived=' + ($('#inbox-archived').checked ? '1' : '0')
-            );
+            const list = await get('/messenger/conversations?tab=' + encodeURIComponent(inboxTab));
             if (disposed) return;
-            const term = $('#inbox-search').value.toLowerCase();
+
+            const term = ($('#inbox-search')?.value || '').trim().toLowerCase();
+            const filtered = list.filter((c) =>
+                (c.peer?.display_name || '').toLowerCase().includes(term)
+            );
+
             $('#inbox-list').innerHTML =
-                list
-                    .filter((c) =>
-                        `${c.peer.display_name} ${c.post.title}`.toLowerCase().includes(term)
-                    )
-                    .map(
-                        (c) =>
-                            `<a class="v2-conversation ${active === c.id ? 'selected' : ''}" href="/messenger/${c.id}" data-nav><span class="v2-avatar">${esc(c.peer.display_name.slice(0, 1))}</span><span><strong>${esc(c.peer.display_name)}</strong><small>${esc(c.last?.body || c.post.title)}</small></span>${c.unread ? `<b>${c.unread}</b>` : ''}</a>`
-                    )
-                    .join('') || '<p>Chưa có cuộc trò chuyện. Mở tin đăng để liên hệ.</p>';
+                filtered
+                    .map((c) => {
+                        const isSel = active === c.id;
+                        const lastText = c.last?.body
+                            ? c.last.body
+                            : c.status === 'REQUESTED'
+                              ? 'Chờ chấp nhận'
+                              : 'Chưa có tin nhắn';
+                        return `<a class="fb-msg-item${isSel ? ' is-active' : ''}" href="/messenger/${esc(c.id)}" data-nav>
+                            <div class="fb-msg-item-avatar">
+                                ${avatarHtml(c.peer)}
+                                <span class="fb-online-dot${c.online ? ' is-online' : ''}"></span>
+                            </div>
+                            <div class="fb-msg-item-body">
+                                <div class="fb-msg-item-top">
+                                    <span class="fb-msg-item-name">
+                                        <span>${esc(c.peer.display_name)}</span>
+                                        ${c.own.pinned ? icon('pin', 'ico-2xs', '2') : ''}
+                                        ${c.own.muted ? icon('bellOff', 'ico-2xs', '2') : ''}
+                                    </span>
+                                    <span class="fb-msg-item-time">${esc(formatShortTime(c.last?.created_at))}</span>
+                                </div>
+                                <div class="fb-msg-item-bottom">
+                                    <p class="fb-msg-item-last">${esc(lastText)}</p>
+                                    ${c.unread ? `<span class="fb-msg-unread">${c.unread}</span>` : ''}
+                                </div>
+                            </div>
+                        </a>`;
+                    })
+                    .join('') ||
+                '<div style="padding:28px 14px;text-align:center;font-size:12.5px;color:#94a3b8">Không có cuộc trò chuyện nào trong mục này.</div>';
+
             if (!active) {
                 $('#thread-head').innerHTML =
-                    '<h2>Chọn cuộc trò chuyện</h2><p>Hoặc mở một tin đăng để gửi yêu cầu trò chuyện.</p>';
+                    '<div><strong style="font-size:15px">Chọn cuộc trò chuyện</strong><div style="font-size:12px;color:#64748b">Hoặc mở một tin đăng để liên hệ với người đăng.</div></div>';
+                $('#pending-banner').hidden = true;
+                $('#thread-compose').hidden = true;
+                $('#thread-quick-chips').hidden = true;
+                renderRightPanel(null, []);
                 return;
             }
-            const c = await get('/messenger/conversations/' + active),
-                rows = await get('/messenger/conversations/' + active + '/messages');
+
+            const [c, rows] = await Promise.all([
+                get('/messenger/conversations/' + active),
+                get('/messenger/conversations/' + active + '/messages'),
+            ]);
             if (disposed) return;
-            const action = (t, a) =>
-                `<button type="button" class="secondary" data-chat-action="${a}">${t}</button>`;
-            const head = `<div class="v2-row"><div><h2>${esc(c.peer.display_name)}</h2><small>${c.online ? 'Đang hoạt động' : 'Ngoại tuyến'} · ${c.status === 'ACTIVE' ? 'Đã kết nối' : c.status === 'REQUESTED' ? 'Chờ chấp nhận' : 'Đã từ chối'}</small></div><a data-nav href="/posts/${c.post.id}">${esc(c.post.title)}</a></div><div class="actions">${c.status === 'REQUESTED' && c.requestedBy !== user.id ? action('Chấp nhận', 'accept') + action('Từ chối', 'decline') : ''}${action(c.own.pinned ? 'Bỏ ghim' : 'Ghim', 'pin')}${action(c.own.muted ? 'Bật thông báo' : 'Tắt thông báo', 'mute')}${action(c.own.archived ? 'Bỏ lưu trữ' : 'Lưu trữ', 'archive')}${action('Chặn người dùng', 'block')}${action('Bỏ chặn của tôi', 'unblock')}</div><input id="message-search" placeholder="Tìm trong 50 tin gần nhất">`;
-            if ($('#thread-head').dataset.value !== head) {
-                $('#thread-head').innerHTML = head;
-                $('#thread-head').dataset.value = head;
-                $('#message-search').oninput = () => {
-                    for (const el of $('#thread-messages').children)
-                        el.hidden = !el.textContent
-                            .toLowerCase()
-                            .includes($('#message-search').value.toLowerCase());
-                };
+
+            // Check prefilled message from post detail
+            const prefillKey = 'fb_prefill_chat:' + active;
+            const prefillVal = sessionStorage.getItem(prefillKey);
+            if (prefillVal && $('#msg-body-input')) {
+                $('#msg-body-input').value = prefillVal;
+                sessionStorage.removeItem(prefillKey);
             }
-            $('#thread-compose').hidden = c.status !== 'ACTIVE' || c.blocked;
+
+            const statusBadge = c.blocked
+                ? '<span class="badge hidden">Đã chặn</span>'
+                : c.status === 'REQUESTED'
+                  ? '<span class="badge pending">Chờ chấp nhận</span>'
+                  : '<span class="badge open">Đang trao đổi</span>';
+
+            const headHtml = `
+                <div class="fb-msg-peer">
+                    <a href="/users/${esc(c.peer.id)}" data-nav class="fb-msg-peer-link">
+                        <div class="fb-avatar-box" style="width:40px;height:40px;border-radius:11px;font-size:14px">
+                            ${avatarHtml(c.peer)}
+                            <span class="fb-online-dot${c.online ? ' is-online' : ''}"></span>
+                        </div>
+                        <div style="min-width:0">
+                            <div style="display:flex;align-items:center;gap:8px">
+                                <strong style="font-size:14.5px;color:#0f2924">${esc(c.peer.display_name)}</strong>
+                                ${statusBadge}
+                            </div>
+                            <div style="font-size:11.5px;color:#64748b">${c.online ? 'Đang hoạt động' : 'Ngoại tuyến'}</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="fb-msg-head-actions">
+                    <button type="button" id="toggle-thread-search" class="fb-icon-btn" title="Tìm trong tin nhắn">
+                        ${icon('search', 'ico-sm', '1.8')}
+                    </button>
+                    <a href="/users/${esc(c.peer.id)}" data-nav class="fb-util-btn" style="height:36px">
+                        ${icon('user', 'ico-xs', '1.8')}
+                        <span>Trang cá nhân</span>
+                    </a>
+                    <button type="button" id="toggle-right-panel" class="fb-icon-btn${showRightContext ? ' is-active' : ''}" title="Thông tin hội thoại">
+                        ${icon('panelRight', 'ico-sm', '1.8')}
+                    </button>
+                </div>`;
+
+            if ($('#thread-head').dataset.sig !== headHtml) {
+                $('#thread-head').innerHTML = headHtml;
+                $('#thread-head').dataset.sig = headHtml;
+            }
+
+            const banner = $('#pending-banner');
+            if (c.status === 'REQUESTED' && !c.blocked) {
+                banner.hidden = false;
+                if (c.requestedBy !== user.id) {
+                    banner.innerHTML = `
+                        <span><strong>Yêu cầu trò chuyện mới:</strong> Chấp nhận để bắt đầu trao đổi.</span>
+                        <div style="display:flex;gap:8px">
+                            <button type="button" class="primary" style="padding:6px 12px;font-size:12px" data-chat-action="accept">Chấp nhận</button>
+                            <button type="button" class="secondary" style="padding:6px 12px;font-size:12px" data-chat-action="decline">Từ chối</button>
+                        </div>`;
+                } else {
+                    banner.innerHTML =
+                        '<span><strong>Đang chờ xác nhận:</strong> Đang chờ đối phương chấp nhận yêu cầu trò chuyện của bạn.</span>';
+                }
+            } else {
+                banner.hidden = true;
+            }
+
+            const canChat = c.status === 'ACTIVE' && !c.blocked;
+            $('#thread-compose').hidden = !canChat;
+            $('#thread-quick-chips').hidden = !canChat;
             $('#thread-typing').textContent =
                 c.remote?.typing_until && Date.parse(c.remote.typing_until) > Date.now()
                     ? `${c.peer.display_name} đang nhập…`
                     : '';
-            const sig = JSON.stringify([rows, c.remote?.read_at, c.remote?.delivered_at]);
+
+            const sig = JSON.stringify([
+                active,
+                rows,
+                c.remote?.read_at,
+                c.remote?.delivered_at,
+                c.own,
+                c.blocked,
+            ]);
             if (sig !== signature) {
                 signature = sig;
-                imageUrls.forEach(URL.revokeObjectURL);
-                imageUrls = [];
                 const box = $('#thread-messages');
                 box.innerHTML =
                     rows
-                        .map(
-                            (m) =>
-                                `<div class="bubble ${m.sender_id === user.id ? 'mine' : ''}"><small>${esc(new Date(m.created_at).toLocaleString('vi-VN'))}${m.sender_id === user.id ? ' · ' + (c.remote?.read_at >= m.created_at ? 'Đã xem' : c.remote?.delivered_at >= m.created_at ? 'Đã nhận' : 'Đã gửi') : ''}</small>${m.reply_id ? '<small>Trả lời: ' + esc(rows.find((r) => r.id === m.reply_id)?.body?.slice(0, 100) || 'Tin trước đó') + '</small>' : ''}<span>${esc(m.body)}</span>${m.image ? `<img class="v2-chat-image" data-chat-image="${m.image}">` : ''}${m.removed_at ? '' : `<div class="v2-message-actions"><button type="button" data-message="${m.id}" data-chat-action="reply">Trả lời</button><button type="button" data-message="${m.id}" data-chat-action="${m.sender_id === user.id ? 'recall' : 'report'}">${m.sender_id === user.id ? 'Thu hồi' : 'Báo cáo'}</button></div>`}</div>`
-                        )
-                        .join('') || '<p>Chưa có tin nhắn.</p>';
-                for (const img of box.querySelectorAll('[data-chat-image]')) {
+                        .map((m) => {
+                            const mine = m.sender_id === user.id;
+                            const receipt = mine
+                                ? c.remote?.read_at >= m.created_at
+                                    ? ' · Đã xem'
+                                    : c.remote?.delivered_at >= m.created_at
+                                      ? ' · Đã nhận'
+                                      : ' · Đã gửi'
+                                : '';
+                            const replyText = m.reply_id
+                                ? rows.find((r) => r.id === m.reply_id)?.body?.slice(0, 80) ||
+                                  'Tin trước đó'
+                                : '';
+                            return `<div class="fb-bubble-row${mine ? ' is-mine' : ''}">
+                                <div class="fb-bubble">
+                                    ${replyText ? `<div style="font-size:11px;opacity:0.78;border-left:2px solid currentColor;padding-left:6px;margin-bottom:4px">Trả lời: ${esc(replyText)}</div>` : ''}
+                                    ${m.image ? `<img class="fb-bubble-img" data-chat-image="${esc(m.image)}" alt="Ảnh đính kèm">` : ''}
+                                    ${m.body ? `<div>${esc(m.body)}</div>` : ''}
+                                    <div class="fb-bubble-meta">
+                                        <span>${esc(formatShortTime(m.created_at))}${receipt}</span>
+                                        ${
+                                            m.removed_at
+                                                ? ''
+                                                : `<span class="v2-message-actions">
+                                                       <button type="button" data-message="${esc(m.id)}" data-chat-action="reply">Trả lời</button>
+                                                       <button type="button" data-message="${esc(m.id)}" data-chat-action="${mine ? 'recall' : 'report'}">${mine ? 'Thu hồi' : 'Báo cáo'}</button>
+                                                   </span>`
+                                        }
+                                    </div>
+                                </div>
+                            </div>`;
+                        })
+                        .join('') ||
+                    '<div style="margin:auto;text-align:center;color:#94a3b8;font-size:13px">Chưa có tin nhắn nào. Hãy gửi lời chào để bắt đầu trao đổi!</div>';
+
+                for (const imgEl of box.querySelectorAll('[data-chat-image]')) {
                     try {
-                        const blob = await api(
-                            img.dataset.chatImage.slice(7),
-                            'GET',
-                            undefined,
-                            true
-                        );
-                        if (!disposed && img.isConnected) {
-                            const url = URL.createObjectURL(blob);
-                            imageUrls.push(url);
-                            img.src = url;
-                        }
+                        const url = await fetchAuthImageUrl(imgEl.dataset.chatImage);
+                        if (!disposed && imgEl.isConnected && url) imgEl.src = url;
                     } catch {}
                 }
+                applyThreadSearchFilter();
                 box.scrollTop = box.scrollHeight;
+                renderRightPanel(c, rows);
             }
+
             if (
                 rows.length &&
                 (!c.own.read_at || c.own.read_at < rows.at(-1).created_at) &&
                 !document.hidden
-            )
+            ) {
                 await post('/messenger/conversations/' + active + '/read', {
                     messageId: rows.at(-1).id,
                 });
-            root.onclick = safe(async (e) => {
-                const el = e.target.closest('[data-chat-action]');
-                if (!el) return;
-                const a = el.dataset.chatAction,
-                    base = '/messenger/conversations/' + active;
-                if (a === 'accept' || a === 'decline')
-                    await post(base + '/decision', {
-                        status: a === 'accept' ? 'ACTIVE' : 'DECLINED',
-                    });
-                if (['pin', 'archive', 'mute'].includes(a)) {
-                    const key = { pin: 'pinned', archive: 'archived', mute: 'muted' }[a];
-                    await api(base + '/settings', 'PATCH', { [key]: !c.own[key] });
-                }
-                if (a === 'block' || a === 'unblock')
-                    await api('/messenger/blocks/' + c.peer.id, 'PUT', { blocked: a === 'block' });
-                if (a === 'reply') {
-                    replyId = el.dataset.message;
-                    $('#reply-preview').textContent =
-                        'Đang trả lời tin nhắn · ' +
-                        (rows.find((m) => m.id === replyId)?.body || '').slice(0, 80);
-                    return;
-                }
-                if (a === 'recall')
-                    await post('/messenger/messages/' + el.dataset.message + '/recall');
-                if (a === 'report') {
-                    const reason = prompt('Lý do báo cáo (ít nhất 10 ký tự)');
-                    if (!reason) return;
-                    await post('/messenger/messages/' + el.dataset.message + '/report', { reason });
-                    toast('Đã gửi báo cáo.');
-                }
-                await update();
-            });
+            }
         } finally {
             running = false;
         }
     }
+
+    root.addEventListener(
+        'click',
+        safe(async (e) => {
+            const tabBtn = e.target.closest('[data-itab]');
+            if (tabBtn) {
+                inboxTab = tabBtn.dataset.itab;
+                root.querySelectorAll('[data-itab]').forEach((b) =>
+                    b.classList.toggle('is-active', b.dataset.itab === inboxTab)
+                );
+                await update();
+                return;
+            }
+            if (e.target.closest('#toggle-thread-search')) {
+                const bar = $('#thread-search-bar');
+                bar.hidden = !bar.hidden;
+                if (!bar.hidden) $('#thread-search-input')?.focus();
+                return;
+            }
+            if (e.target.closest('#thread-search-close')) {
+                $('#thread-search-input').value = '';
+                $('#thread-search-bar').hidden = true;
+                applyThreadSearchFilter();
+                return;
+            }
+            if (e.target.closest('#toggle-right-panel')) {
+                showRightContext = !showRightContext;
+                const btnPanel = $('#toggle-right-panel');
+                btnPanel?.classList.toggle('is-active', showRightContext);
+                const rc = $('#right-context');
+                if (rc) {
+                    rc.hidden = !showRightContext;
+                    rc.classList.toggle('is-open-mobile', showRightContext);
+                }
+                return;
+            }
+            const quickBtn = e.target.closest('[data-quick]');
+            if (quickBtn && active) {
+                const form = new FormData();
+                form.append(
+                    'payload',
+                    JSON.stringify({
+                        body: quickBtn.dataset.quick,
+                        clientId: crypto.randomUUID(),
+                    })
+                );
+                await api('/messenger/conversations/' + active + '/messages', 'POST', form);
+                await update();
+                return;
+            }
+            if (e.target.closest('#chat-location')) {
+                $('#msg-location-dialog')?.showModal();
+                return;
+            }
+            if (e.target.closest('#msg-location-cancel')) {
+                $('#msg-location-dialog')?.close();
+                return;
+            }
+            if (e.target.closest('#msg-report-cancel')) {
+                $('#msg-report-dialog')?.close();
+                return;
+            }
+            if (e.target.closest('#msg-lightbox-close')) {
+                $('#msg-lightbox-dialog')?.close();
+                return;
+            }
+            const openImg =
+                e.target.closest('.fb-bubble-img') || e.target.closest('[data-media-open]');
+            if (openImg) {
+                const src =
+                    openImg.tagName === 'IMG'
+                        ? openImg.src
+                        : openImg.querySelector('img')?.src || '';
+                if (src) {
+                    $('#msg-lightbox-img').src = src;
+                    $('#msg-lightbox-dialog')?.showModal();
+                }
+                return;
+            }
+            const el = e.target.closest('[data-chat-action]');
+            if (!el || !active) return;
+            const a = el.dataset.chatAction;
+            const base = '/messenger/conversations/' + active;
+            const conv = await get(base);
+            if (a === 'accept' || a === 'decline') {
+                await post(base + '/decision', {
+                    status: a === 'accept' ? 'ACTIVE' : 'DECLINED',
+                });
+                toast(a === 'accept' ? 'Đã chấp nhận cuộc trò chuyện' : 'Đã từ chối yêu cầu');
+                if (a === 'accept') {
+                    inboxTab = 'all';
+                    root.querySelectorAll('[data-itab]').forEach((b) =>
+                        b.classList.toggle('is-active', b.dataset.itab === 'all')
+                    );
+                }
+            } else if (['pin', 'archive', 'mute'].includes(a)) {
+                const key = { pin: 'pinned', archive: 'archived', mute: 'muted' }[a];
+                await api(base + '/settings', 'PATCH', { [key]: !conv.own[key] });
+                toast('Đã cập nhật cuộc trò chuyện.');
+            } else if (a === 'block' || a === 'unblock') {
+                await api('/messenger/blocks/' + conv.peer.id, 'PUT', {
+                    blocked: a === 'block',
+                });
+                toast(a === 'block' ? 'Đã chặn người dùng' : 'Đã bỏ chặn người dùng');
+            } else if (a === 'reply') {
+                replyId = el.dataset.message;
+                const preview = $('#reply-preview');
+                const targetText =
+                    el.closest('.fb-bubble')?.querySelector('div')?.textContent || 'Tin nhắn';
+                preview.textContent = 'Đang trả lời: ' + targetText.slice(0, 70);
+                preview.hidden = false;
+                $('#msg-body-input')?.focus();
+                return;
+            } else if (a === 'recall') {
+                await post('/messenger/messages/' + el.dataset.message + '/recall');
+                toast('Đã thu hồi tin nhắn.');
+            } else if (a === 'report') {
+                reportTargetMid = el.dataset.message;
+                $('#msg-report-dialog')?.showModal();
+                return;
+            }
+            signature = '';
+            await update();
+        })
+    );
+
+    $('#msg-lightbox-dialog')?.addEventListener('click', (e) => {
+        if (e.target.id === 'msg-lightbox-dialog') e.target.close();
+    });
+
+    $('#msg-location-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const place = String(fd.get('place') || '').trim();
+        const time = String(fd.get('time') || '').trim();
+        if ($('#msg-body-input')) {
+            $('#msg-body-input').value = `Đề xuất lịch hẹn bàn giao: ${time} tại ${place}`;
+            $('#msg-body-input').focus();
+        }
+        e.target.reset();
+        $('#msg-location-dialog')?.close();
+    });
+
+    $('#msg-report-form')?.addEventListener(
+        'submit',
+        safe(async (e) => {
+            e.preventDefault();
+            if (!reportTargetMid) return;
+            const fd = new FormData(e.target);
+            await post('/messenger/messages/' + reportTargetMid + '/report', {
+                reason: String(fd.get('reason') || '').trim(),
+            });
+            e.target.reset();
+            reportTargetMid = null;
+            $('#msg-report-dialog')?.close();
+            toast('Đã gửi báo cáo tới quản trị viên.');
+        })
+    );
+
     $('#inbox-search').oninput = safe(update);
-    $('#inbox-archived').onchange = safe(update);
-    $('#chat-location').onclick = () => {
-        const label = prompt(
-            'Nhập tên địa điểm công cộng hoặc tọa độ điểm hẹn (không chia sẻ vị trí riêng tư):'
-        );
-        if (label) $('#thread-compose').elements.body.value += '\nĐiểm hẹn: ' + label;
-    };
+    $('#thread-search-input').oninput = applyThreadSearchFilter;
+
     $('#thread-compose').oninput = () => {
-        if (Date.now() - lastTyping > 3500) {
+        if (active && Date.now() - lastTyping > 3500) {
             lastTyping = Date.now();
             post('/messenger/conversations/' + active + '/typing').catch(() => {});
         }
     };
+
     let sending = false;
     $('#thread-compose').onsubmit = safe(async (e) => {
         e.preventDefault();
-        if (sending) return;
+        if (sending || !active) return;
+        const f = e.target;
+        const hasFile = !!f.image.files[0];
+        const bodyText = f.body.value.trim();
+        if (!hasFile && !bodyText) return;
         sending = true;
         try {
-            const f = e.target,
-                form = new FormData();
+            const form = new FormData();
             form.append(
                 'payload',
-                JSON.stringify({ body: f.body.value, clientId: crypto.randomUUID(), replyId })
+                JSON.stringify({ body: bodyText, clientId: crypto.randomUUID(), replyId })
             );
-            if (f.image.files[0]) form.append('images', f.image.files[0]);
+            if (hasFile) form.append('images', f.image.files[0]);
             await api('/messenger/conversations/' + active + '/messages', 'POST', form);
             f.reset();
             replyId = null;
+            $('#reply-preview').hidden = true;
             $('#reply-preview').textContent = '';
+            signature = '';
             await update();
         } finally {
             sending = false;
         }
     });
+
+    // Auto-send when user picks an image file
+    $('#thread-compose input[name=image]')?.addEventListener(
+        'change',
+        safe(async (e) => {
+            if (!e.target.files?.[0] || !active || sending) return;
+            $('#thread-compose').requestSubmit();
+        })
+    );
+
     await update();
     const timer = setInterval(() => {
         if (!document.hidden) update().catch(() => {});
     }, 4000);
-    // SSE is an accelerator, periodic REST reconciliation remains the fallback.
+
     (async () => {
         while (!disposed) {
             try {
@@ -206,11 +656,12 @@ export async function messenger(root, ctx, cid) {
             if (!disposed) await new Promise((r) => setTimeout(r, 3000));
         }
     })();
+
     return () => {
         disposed = true;
         controller.abort();
         clearInterval(timer);
-        imageUrls.forEach(URL.revokeObjectURL);
-        root.onclick = null;
+        for (const url of blobCache.values()) URL.revokeObjectURL(url);
+        blobCache.clear();
     };
 }
