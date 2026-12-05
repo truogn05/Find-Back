@@ -4,7 +4,7 @@ import { fail, uuid, choice, rate } from '../../middlewares/security.mjs';
 import { load } from '../../integrations/storage/images.mjs';
 import { setLocation } from '../geolocation/geolocation.service.mjs';
 import { notfound, conflict, need, reason } from '../common/errors.mjs';
-import { getPost } from './posts.repository.mjs';
+import { getPost, selectPost } from './posts.repository.mjs';
 import {
     visible,
     owner,
@@ -43,7 +43,50 @@ export const listModerationPosts = async ({ d, u, q }) => listPosts(d, u, q, 'ad
 export async function getPostDetail({ d, u, p }) {
     const post = await getPost(d, p.pid);
     if (!visible(post, u)) notfound();
-    return postView(d, post, u);
+    return postView(d, post, u, { detailed: true });
+}
+
+export async function incrementPostView({ d, u, p, ip }) {
+    const post = await getPost(d, p.pid);
+    if (!visible(post, u)) notfound();
+    rate(`post-view:${ip || 'anon'}:${post.id}`, 10, 60000);
+    await d.run('UPDATE posts SET view_count=view_count+1 WHERE id=?', post.id);
+    return { ok: true };
+}
+
+export async function getRelatedPosts({ d, u, p }) {
+    const post = await getPost(d, p.pid);
+    if (!visible(post, u)) notfound();
+    const rows = await d.all(
+        `${selectPost} WHERE p.id<>? AND p.status IN ('OPEN','RESERVED') ORDER BY (CASE WHEN p.area_id=? AND p.category_id=? THEN 0 WHEN p.area_id=? THEN 1 WHEN p.category_id=? THEN 2 ELSE 3 END) ASC, p.created_at DESC LIMIT 4`,
+        post.id,
+        post.area_id,
+        post.category_id,
+        post.area_id,
+        post.category_id
+    );
+    return Promise.all(rows.map((r) => postView(d, r, u)));
+}
+
+export async function toggleSavePost({ d, u, p }) {
+    const post = await getPost(d, p.pid);
+    if (!visible(post, u)) notfound();
+    const existing = await d.get(
+        'SELECT post_id FROM saved_posts WHERE user_id=? AND post_id=?',
+        u.id,
+        post.id
+    );
+    if (existing) {
+        await d.run('DELETE FROM saved_posts WHERE user_id=? AND post_id=?', u.id, post.id);
+        return { saved: false };
+    }
+    await d.run(
+        'INSERT INTO saved_posts(user_id,post_id,created_at) VALUES(?,?,?)',
+        u.id,
+        post.id,
+        now()
+    );
+    return { saved: true };
 }
 
 export async function getPostImage({ d, u, p }) {

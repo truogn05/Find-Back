@@ -77,6 +77,8 @@ export const publicUser = (u) => ({
     addressDetail: u.address_detail || '',
     address: u.address || null,
     avatarDataUrl: u.avatar_key || '',
+    bio: u.bio || '',
+    createdAt: u.created_at || null,
     profileCompleted: !!u.profile_completed,
     hasPassword: Number(u.has_password) !== 0,
     locale: u.locale === 'en' ? 'en' : 'vi',

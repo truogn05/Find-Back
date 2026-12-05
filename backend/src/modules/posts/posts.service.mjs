@@ -24,12 +24,50 @@ async function active(d, pid) {
         pid
     );
 }
-async function postView(d, p, u) {
+async function postView(d, p, u, { detailed = false } = {}) {
     const imgs = await d.all(
         'SELECT id,sort_order,model_version FROM post_images WHERE post_id=? ORDER BY sort_order',
         p.id
     );
     const location = await d.get('SELECT * FROM post_locations WHERE post_id=?', p.id);
+    let extra = {};
+    if (detailed) {
+        const [unameRow, presence, postCountRow, handoverCountRow, savedRow] = await Promise.all([
+            !p.author_username
+                ? d.get('SELECT username FROM user_usernames WHERE user_id=?', p.author_id)
+                : null,
+            d.get('SELECT seen_at FROM presence WHERE user_id=?', p.author_id),
+            d.get(
+                "SELECT COUNT(*) AS n FROM posts WHERE author_id=? AND status IN ('OPEN','RESERVED','RESOLVED')",
+                p.author_id
+            ),
+            d.get(
+                "SELECT COUNT(*) AS n FROM claims WHERE status='COMPLETED' AND (finder_id=? OR claimant_id=?)",
+                p.author_id,
+                p.author_id
+            ),
+            u
+                ? d.get(
+                      'SELECT post_id FROM saved_posts WHERE user_id=? AND post_id=?',
+                      u.id,
+                      p.id
+                  )
+                : null,
+        ]);
+        extra = {
+            authorUsername: p.author_username || unameRow?.username || null,
+            authorPhone: p.author_phone || null,
+            authorAvatar: p.author_avatar || '',
+            authorCreatedAt: p.author_created_at || null,
+            authorVerified: Boolean(p.author_verified || p.author_phone_verified),
+            authorOnline: !!presence && Date.now() - Date.parse(presence.seen_at) < 35000,
+            authorStats: {
+                postsCount: Number(postCountRow?.n || 0),
+                completedHandovers: Number(handoverCountRow?.n || 0),
+            },
+            isSaved: Boolean(savedRow),
+        };
+    }
     return {
         location: location || null,
         id: p.id,
@@ -47,6 +85,7 @@ async function postView(d, p, u) {
         ward: p.ward || null,
         locationDetail: p.location_detail || null,
         hasReward: Boolean(p.has_reward),
+        viewCount: Number(p.view_count || 0),
         eventAt: p.event_at,
         createdAt: p.created_at,
         version: p.version,
@@ -55,6 +94,7 @@ async function postView(d, p, u) {
             hasEmbedding: !!i.model_version,
             url: `/api/v1/posts/${p.id}/images/${i.id}`,
         })),
+        ...extra,
         ...(u?.id === p.author_id || u?.role === 'ADMIN'
             ? { moderationReason: p.moderation_reason, closeReason: p.close_reason }
             : {}),

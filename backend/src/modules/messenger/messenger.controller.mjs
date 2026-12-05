@@ -26,7 +26,14 @@ async function blocked(d, a, b) {
 
 async function view(d, c, uid) {
     const peer = other(c, uid),
-        person = await d.get('SELECT id,display_name,status FROM users WHERE id=?', peer);
+        person = await d.get(
+            'SELECT id,display_name,username,avatar_key,status FROM users WHERE id=?',
+            peer
+        );
+    if (person && !person.username) {
+        const un = await d.get('SELECT username FROM user_usernames WHERE user_id=?', peer);
+        person.username = un?.username || null;
+    }
     const own = await d.get(
         'SELECT * FROM conversation_members WHERE conversation_id=? AND user_id=?',
         c.id,
@@ -57,7 +64,7 @@ async function view(d, c, uid) {
         id: c.id,
         status: c.status,
         requestedBy: c.requested_by,
-        peer: person,
+        peer,
         post,
         own,
         remote,
@@ -76,20 +83,67 @@ async function view(d, c, uid) {
 
 export async function createConversation({ d, u, b }) {
     rate('conversation:' + u.id, 20, 3600000);
-    const p = await postFor(d, b.postId, u.id);
-    if (p.author_id === u.id || !['OPEN', 'RESERVED'].includes(p.status)) conflict();
-    if (await blocked(d, u.id, p.author_id)) conflict('Không thể mở cuộc trò chuyện.');
-    const [a, z] = [u.id, p.author_id].sort();
+    let postId = b.postId || null;
+    let peerId = null;
+    if (postId) {
+        const p = await postFor(d, postId, u.id);
+        if (p.author_id === u.id || !['OPEN', 'RESERVED'].includes(p.status)) conflict();
+        peerId = p.author_id;
+    } else if (b.peerUserId) {
+        peerId = uuid(b.peerUserId);
+        if (peerId === u.id) conflict('Không thể tự nhắn tin cho chính mình.');
+        const targetUser = await d.get(
+            "SELECT id FROM users WHERE id=? AND status='ACTIVE'",
+            peerId
+        );
+        if (!targetUser) conflict('Người dùng không tồn tại.');
+        const [a0, z0] = [u.id, peerId].sort();
+        const existingConv = await d.get(
+            "SELECT * FROM conversations WHERE user_a=? AND user_b=? AND status<>'DECLINED' ORDER BY created_at DESC LIMIT 1",
+            a0,
+            z0
+        );
+        if (existingConv) {
+            if (await blocked(d, u.id, peerId)) conflict('Không thể mở cuộc trò chuyện.');
+            await d.run(
+                'UPDATE conversation_members SET archived=0 WHERE conversation_id=? AND user_id=?',
+                existingConv.id,
+                u.id
+            );
+            return view(d, existingConv, u.id);
+        }
+        const fallbackPost =
+            (await d.get(
+                "SELECT id FROM posts WHERE author_id=? AND status IN ('OPEN','RESERVED') ORDER BY created_at DESC LIMIT 1",
+                peerId
+            )) ||
+            (await d.get(
+                "SELECT id FROM posts WHERE author_id=? AND status IN ('OPEN','RESERVED') ORDER BY created_at DESC LIMIT 1",
+                u.id
+            )) ||
+            (await d.get(
+                'SELECT id FROM posts WHERE author_id=? ORDER BY created_at DESC LIMIT 1',
+                peerId
+            ));
+        if (!fallbackPost)
+            conflict('Người dùng này chưa có tin đăng nào để bắt đầu cuộc trò chuyện.');
+        postId = fallbackPost.id;
+    } else {
+        fail(422, 'INVALID_FIELD', 'Thiếu thông tin tin đăng hoặc người nhận.');
+    }
+
+    if (await blocked(d, u.id, peerId)) conflict('Không thể mở cuộc trò chuyện.');
+    const [a, z] = [u.id, peerId].sort();
     let c = await d.get(
         'SELECT * FROM conversations WHERE user_a=? AND user_b=? AND post_id=?',
         a,
         z,
-        p.id
+        postId
     );
     if (!c) {
         const peerSettings = await d.get(
             'SELECT allow_messages FROM account_settings WHERE user_id=?',
-            p.author_id
+            peerId
         );
         if (peerSettings && Number(peerSettings.allow_messages) === 0) {
             fail(
@@ -104,7 +158,7 @@ export async function createConversation({ d, u, b }) {
             cid,
             a,
             z,
-            p.id,
+            postId,
             'REQUESTED',
             u.id,
             now()
@@ -115,7 +169,7 @@ export async function createConversation({ d, u, b }) {
                 cid,
                 uid
             );
-        await notice(d, p.author_id, 'conversation:' + cid, 'CHAT_REQUEST', {
+        await notice(d, peerId, 'conversation:' + cid, 'CHAT_REQUEST', {
             conversationId: cid,
         });
         c = await member(d, cid, u.id);
@@ -134,10 +188,19 @@ export async function listConversations({ d, u, q }) {
         u.id,
         u.id
     );
+    const tab = q.get('tab');
     const out = [];
     for (const c of rows) {
         const x = await view(d, c, u.id);
-        if (q.get('archived') === '1' ? x.own.archived : !x.own.archived) out.push(x);
+        if (tab === 'archived') {
+            if (x.own.archived) out.push(x);
+        } else if (tab === 'pending') {
+            if (!x.own.archived && x.status === 'REQUESTED') out.push(x);
+        } else if (tab === 'all') {
+            if (!x.own.archived && x.status === 'ACTIVE') out.push(x);
+        } else if (q.get('archived') === '1' ? x.own.archived : !x.own.archived) {
+            out.push(x);
+        }
     }
     return out.sort(
         (a, b) =>

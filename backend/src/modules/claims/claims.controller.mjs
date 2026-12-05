@@ -143,6 +143,22 @@ export async function changeClaimState({ d, u, b, p }, action) {
                 await stateClaim(d, n, 'COMPLETED');
                 for (const pid of [c.found_post_id, c.lost_post_id].filter(Boolean))
                     await statePost(d, pid, 'RESOLVED');
+                const [ua, ub] = [n.finder_id, n.claimant_id].sort();
+                const postIds = [n.found_post_id, n.lost_post_id].filter(Boolean);
+                for (const pid of postIds) {
+                    const conv = await d.get(
+                        'SELECT id FROM conversations WHERE user_a=? AND user_b=? AND post_id=?',
+                        ua,
+                        ub,
+                        pid
+                    );
+                    if (conv) {
+                        await d.run(
+                            'UPDATE conversation_members SET archived=1 WHERE conversation_id=?',
+                            conv.id
+                        );
+                    }
+                }
             }
         }
         if (action === 'dispute') {

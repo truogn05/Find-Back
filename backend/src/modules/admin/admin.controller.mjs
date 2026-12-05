@@ -267,3 +267,37 @@ export async function listAudit({ d, q }) {
         },
     };
 }
+
+export async function listUserReports({ d, q }) {
+    const status = q.get('status');
+    const conds = [];
+    const params = [];
+    if (status) {
+        conds.push('r.status=?');
+        params.push(status);
+    }
+    const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+    const rows = await d.all(
+        `SELECT r.*,ru.display_name AS reporter_name,tu.display_name AS target_name,tu.username AS target_username FROM user_reports r JOIN users ru ON ru.id=r.reporter_id JOIN users tu ON tu.id=r.target_user_id${where} ORDER BY r.created_at DESC LIMIT 100`,
+        ...params
+    );
+    return rows;
+}
+
+export async function resolveUserReport({ d, u, b, p, requestId }) {
+    const x = need(await d.get('SELECT * FROM user_reports WHERE id=?', uuid(p.rid)));
+    if (x.status !== 'OPEN') conflict();
+    const action = choice(b.action, ['VERIFY', 'DISMISS']);
+    const nextStatus = action === 'VERIFY' ? 'VERIFIED' : 'DISMISSED';
+    const r = reason(b);
+    await d.run(
+        'UPDATE user_reports SET status=?,resolution=?,resolved_by=?,resolved_at=? WHERE id=?',
+        nextStatus,
+        r,
+        u.id,
+        now(),
+        x.id
+    );
+    await audit(d, u, action, 'USER_REPORT', x.id, r, requestId);
+    return { ok: true, status: nextStatus };
+}

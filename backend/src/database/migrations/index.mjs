@@ -292,6 +292,24 @@ export async function runMigrations({ db, pool }) {
                 }
             },
         },
+        {
+            version: '009_profile_detail_messenger_upgrades',
+            name: 'Add user bio, post view_count, review is_default, saved_posts, and user_reports tables',
+            async up() {
+                await addColumnIfMissing('users', 'bio', 'TEXT');
+                await addColumnIfMissing('posts', 'view_count', 'INTEGER NOT NULL DEFAULT 0');
+                await addColumnIfMissing('reviews', 'is_default', 'INTEGER NOT NULL DEFAULT 0');
+                await exec(
+                    'CREATE TABLE IF NOT EXISTS saved_posts(user_id TEXT NOT NULL REFERENCES users(id), post_id TEXT NOT NULL REFERENCES posts(id), created_at TEXT NOT NULL, PRIMARY KEY(user_id, post_id));'
+                );
+                await exec(
+                    "CREATE TABLE IF NOT EXISTS user_reports(id TEXT PRIMARY KEY, reporter_id TEXT NOT NULL REFERENCES users(id), target_user_id TEXT NOT NULL REFERENCES users(id), category TEXT NOT NULL DEFAULT 'Hành vi tiêu cực', reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','VERIFIED','DISMISSED')), resolved_by TEXT REFERENCES users(id), resolution TEXT, resolved_at TEXT, created_at TEXT NOT NULL, CHECK(reporter_id <> target_user_id));"
+                );
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_user_reports_target ON user_reports(target_user_id, status, created_at DESC);'
+                );
+            },
+        },
     ];
 
     for (const m of migrations) {

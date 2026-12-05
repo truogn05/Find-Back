@@ -5,13 +5,26 @@ import { claimFor, conflict, requireRow } from '../common/access.mjs';
 export async function reviewHandover({ d, u, p, b }) {
     const c = await claimFor(d, p.cid, u.id);
     if (c.status !== 'COMPLETED') conflict();
-    const r = b.rating;
+    const revieweeId = u.id === c.finder_id ? c.claimant_id : c.finder_id;
+    if (b.skipped === true) {
+        await d.run(
+            'INSERT INTO reviews(claim_id,reviewer_id,reviewee_id,rating,comment,is_default,created_at) VALUES(?,?,?,?,?,1,?) ON CONFLICT(claim_id,reviewer_id) DO NOTHING',
+            c.id,
+            u.id,
+            revieweeId,
+            5,
+            '',
+            now()
+        );
+        return { ok: true, skipped: true };
+    }
+    const r = Number(b.rating);
     if (!Number.isInteger(r) || r < 1 || r > 5) fail(422, 'INVALID_RATING', 'Điểm từ 1 đến 5.');
     await d.run(
-        'INSERT INTO reviews(claim_id,reviewer_id,reviewee_id,rating,comment,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(claim_id,reviewer_id) DO NOTHING',
+        'INSERT INTO reviews(claim_id,reviewer_id,reviewee_id,rating,comment,is_default,created_at) VALUES(?,?,?,?,?,0,?) ON CONFLICT(claim_id,reviewer_id) DO UPDATE SET rating=excluded.rating,comment=excluded.comment,is_default=0,created_at=excluded.created_at WHERE reviews.is_default=1',
         c.id,
         u.id,
-        u.id === c.finder_id ? c.claimant_id : c.finder_id,
+        revieweeId,
         r,
         text(b.comment || '', 0, 500, 'Nhận xét'),
         now()

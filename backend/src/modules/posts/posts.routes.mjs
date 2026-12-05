@@ -6,6 +6,9 @@ import {
     listOwnPosts,
     listModerationPosts,
     getPostDetail,
+    incrementPostView,
+    getRelatedPosts,
+    toggleSavePost,
     getPostImage,
     createPost,
     updatePost,
@@ -22,6 +25,9 @@ export function register(route) {
     route('GET', '/me/posts', 'user', listOwnPosts);
     route('GET', '/admin/posts', 'admin', listModerationPosts);
     route('GET', '/posts/:pid', 'public', getPostDetail);
+    route('POST', '/posts/:pid/view', 'public', incrementPostView);
+    route('GET', '/posts/:pid/related', 'public', getRelatedPosts);
+    route('POST', '/posts/:pid/save', 'user', toggleSavePost);
     route('GET', '/posts/:pid/images/:iid', 'public', getPostImage);
     route('POST', '/posts', 'user', createPost);
     route('PATCH', '/posts/:pid', 'user', updatePost);

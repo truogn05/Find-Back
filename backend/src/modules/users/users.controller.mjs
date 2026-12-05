@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PUBLIC_DIR } from '../../../../shared/paths.mjs';
-import { now } from '../../database/connection.mjs';
-import { fail, text, publicUser } from '../../middlewares/security.mjs';
+import { id, now } from '../../database/connection.mjs';
+import { fail, text, publicUser, rate } from '../../middlewares/security.mjs';
 import { save, load, remove, sanitize } from '../../integrations/storage/images.mjs';
 import { conflict, notfound } from '../common/errors.mjs';
 
@@ -209,9 +209,16 @@ export async function updateProfile({ d, u, b, newKeys }) {
         }
     }
 
+    let bio = u.bio || null;
+    if (b.bio !== undefined) {
+        const rawBio = String(b.bio || '').trim();
+        if (rawBio.length > 500) fail(422, 'INVALID_FIELD', 'Mô tả giới thiệu tối đa 500 ký tự.');
+        bio = rawBio || null;
+    }
+
     const completed = username ? 1 : Number(u.profile_completed || 0);
     await d.run(
-        'UPDATE users SET display_name=?,username=?,gender=?,phone=?,address=?,birth_date=?,show_birth_date=?,nationality=?,hometown=?,province_id=?,ward=?,address_detail=?,avatar_key=?,profile_completed=?,updated_at=? WHERE id=?',
+        'UPDATE users SET display_name=?,username=?,gender=?,phone=?,address=?,birth_date=?,show_birth_date=?,nationality=?,hometown=?,province_id=?,ward=?,address_detail=?,avatar_key=?,bio=?,profile_completed=?,updated_at=? WHERE id=?',
         displayName,
         username,
         gender,
@@ -225,6 +232,7 @@ export async function updateProfile({ d, u, b, newKeys }) {
         ward,
         addressDetail,
         avatarKey,
+        bio,
         completed,
         now(),
         u.id
@@ -240,4 +248,226 @@ export async function updateProfile({ d, u, b, newKeys }) {
         await remove(oldCustomKey).catch(() => {});
     }
     return profileData(d, await d.get('SELECT * FROM users WHERE id=?', u.id));
+}
+
+export async function getPublicProfile({ d, u, p }) {
+    const rawKey = String(p.uid || '').trim();
+    if (!rawKey) notfound();
+    let target = await d.get(
+        "SELECT * FROM users WHERE (id=? OR username=?) AND status='ACTIVE'",
+        rawKey,
+        rawKey.toLowerCase()
+    );
+    if (!target) {
+        const mapped = await d.get(
+            'SELECT user_id FROM user_usernames WHERE username=?',
+            rawKey.toLowerCase()
+        );
+        if (mapped) {
+            target = await d.get(
+                "SELECT * FROM users WHERE id=? AND status='ACTIVE'",
+                mapped.user_id
+            );
+        }
+    }
+    if (!target) notfound();
+
+    const unameRow = await d.get('SELECT username FROM user_usernames WHERE user_id=?', target.id);
+    const username = target.username || unameRow?.username || null;
+    const areaRow = target.province_id
+        ? await d.get('SELECT name FROM areas WHERE id=?', target.province_id)
+        : null;
+    const displayAddress =
+        [target.ward, areaRow?.name].filter(Boolean).join(', ') || target.address || '';
+
+    const isOwn = u?.id === target.id;
+    const presence = await d.get('SELECT seen_at FROM presence WHERE user_id=?', target.id);
+    const online = !!presence && Date.now() - Date.parse(presence.seen_at) < 35000;
+    const settingsRow = await d.get(
+        'SELECT verified_at FROM account_settings WHERE user_id=?',
+        target.id
+    );
+    const verified = Boolean(settingsRow?.verified_at || target.phone_verified_at);
+
+    const handoverStats = await d.get(
+        "SELECT COUNT(*) AS n FROM claims WHERE status='COMPLETED' AND (finder_id=? OR claimant_id=?)",
+        target.id,
+        target.id
+    );
+    const completedHandovers = Number(handoverStats?.n || 0);
+
+    const reviewAgg = await d.get(
+        'SELECT COUNT(*) AS count, AVG(rating) AS average FROM reviews WHERE reviewee_id=?',
+        target.id
+    );
+    const reviewCount = Number(reviewAgg?.count || 0);
+    const reputationAvg = reviewCount
+        ? Math.round(Number(reviewAgg.average) * 10) / 10
+        : completedHandovers > 0
+          ? 5.0
+          : null;
+
+    const reportAgg = await d.get(
+        "SELECT COUNT(*) AS n FROM user_reports WHERE target_user_id=? AND status IN ('OPEN','VERIFIED')",
+        target.id
+    );
+    const reportCount = Number(reportAgg?.n || 0);
+
+    const postStatuses = isOwn
+        ? "('OPEN','RESERVED','RESOLVED','PENDING','CLOSED','REJECTED')"
+        : "('OPEN','RESERVED','RESOLVED')";
+    const postRows = await d.all(
+        `SELECT p.id,p.type,p.status,p.title,p.ward,p.created_at,p.event_at,p.has_reward,c.name AS category_name,a.name AS area_name FROM posts p JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id WHERE p.author_id=? AND p.status IN ${postStatuses} ORDER BY p.created_at DESC`,
+        target.id
+    );
+    const posts = [];
+    for (const row of postRows) {
+        const firstImg = await d.get(
+            'SELECT id FROM post_images WHERE post_id=? ORDER BY sort_order LIMIT 1',
+            row.id
+        );
+        posts.push({
+            id: row.id,
+            type: row.type,
+            status: row.status,
+            title: row.title,
+            categoryName: row.category_name,
+            areaName: row.area_name,
+            ward: row.ward || '',
+            hasReward: Boolean(row.has_reward),
+            eventAt: row.event_at,
+            createdAt: row.created_at,
+            imageUrl: firstImg ? `/api/v1/posts/${row.id}/images/${firstImg.id}` : null,
+        });
+    }
+
+    const claimRows = await d.all(
+        "SELECT c.id,c.found_post_id,c.lost_post_id,c.finder_id,c.claimant_id,c.updated_at,c.created_at,p.title AS post_title,p.ward AS post_ward,a.name AS area_name FROM claims c JOIN posts p ON p.id=c.found_post_id JOIN areas a ON a.id=p.area_id WHERE c.status='COMPLETED' AND (c.finder_id=? OR c.claimant_id=?) ORDER BY c.updated_at DESC",
+        target.id,
+        target.id
+    );
+    const handovers = [];
+    for (const ch of claimRows) {
+        const peerId = ch.finder_id === target.id ? ch.claimant_id : ch.finder_id;
+        const peer = await d.get(
+            'SELECT id,display_name,username,avatar_key FROM users WHERE id=?',
+            peerId
+        );
+        const rev = await d.get(
+            'SELECT rating,comment,is_default,created_at FROM reviews WHERE claim_id=? AND reviewer_id=? AND reviewee_id=?',
+            ch.id,
+            peerId,
+            target.id
+        );
+        const canReview =
+            Boolean(u && u.id === peerId) && (!rev || Number(rev.is_default || 0) === 1);
+        handovers.push({
+            claimId: ch.id,
+            postId: ch.found_post_id,
+            postTitle: ch.post_title,
+            area: [ch.post_ward, ch.area_name].filter(Boolean).join(', '),
+            completedAt: ch.updated_at || ch.created_at,
+            role: ch.finder_id === target.id ? 'Người trả đồ' : 'Người nhận lại',
+            peer: peer
+                ? {
+                      id: peer.id,
+                      displayName: peer.display_name,
+                      username: peer.username || null,
+                      avatarDataUrl: peer.avatar_key || '',
+                  }
+                : null,
+            review: rev
+                ? {
+                      rating: Number(rev.rating),
+                      comment: rev.comment || '',
+                      isDefault: Number(rev.is_default || 0) === 1,
+                      createdAt: rev.created_at,
+                  }
+                : null,
+            canReview,
+        });
+    }
+
+    const reportRows = await d.all(
+        "SELECT r.id,r.reporter_id,r.category,r.reason,r.status,r.created_at,u.display_name AS reporter_name,u.username AS reporter_username FROM user_reports r JOIN users u ON u.id=r.reporter_id WHERE r.target_user_id=? AND r.status<>'DISMISSED' ORDER BY r.created_at DESC",
+        target.id
+    );
+    const reports = reportRows.map((r) => ({
+        id: r.id,
+        reporterId: r.reporter_id,
+        reporterName: r.reporter_name,
+        reporterUsername: r.reporter_username || null,
+        category: r.category || 'Hành vi tiêu cực',
+        reason: r.reason,
+        status: r.status,
+        createdAt: r.created_at,
+    }));
+
+    const badges = [
+        ...(verified ? ['Đã xác minh tài khoản'] : []),
+        ...(completedHandovers >= 1 ? ['Đã hoàn trả đồ'] : []),
+        ...(completedHandovers >= 5 ? ['Thành viên tích cực'] : []),
+        ...(reputationAvg !== null && reputationAvg >= 4.5 && reviewCount >= 2
+            ? ['Cộng đồng tin cậy']
+            : []),
+    ];
+
+    return {
+        id: target.id,
+        displayName: target.display_name,
+        username,
+        avatarDataUrl: target.avatar_key || '',
+        bio: target.bio || '',
+        address: displayAddress,
+        provinceId: target.province_id || '',
+        ward: target.ward || '',
+        addressDetail: target.address_detail || '',
+        joinedAt: target.created_at,
+        online,
+        verified,
+        isOwn,
+        stats: {
+            address: displayAddress || 'Chưa cập nhật',
+            completedHandovers,
+            reputationAverage: reputationAvg,
+            reputationCount: reviewCount,
+            reportCount,
+        },
+        badges,
+        posts,
+        handovers,
+        reports,
+    };
+}
+
+export async function reportUser({ d, u, p, b }) {
+    rate('user-report:' + u.id, 10, 3600000);
+    const targetId = String(p.uid || '').trim();
+    const target = await d.get(
+        "SELECT id FROM users WHERE (id=? OR username=?) AND status='ACTIVE'",
+        targetId,
+        targetId.toLowerCase()
+    );
+    if (!target) notfound();
+    if (target.id === u.id) conflict('Bạn không thể tự báo cáo chính mình.');
+    const existing = await d.get(
+        "SELECT id FROM user_reports WHERE reporter_id=? AND target_user_id=? AND status='OPEN'",
+        u.id,
+        target.id
+    );
+    if (existing) conflict('Bạn đã gửi báo cáo về người dùng này và đang chờ quản trị viên xử lý.');
+    const category = text(b.category || 'Hành vi tiêu cực', 1, 100, 'Loại báo cáo');
+    const reason = text(b.reason || '', 10, 1000, 'Nội dung báo cáo');
+    const rid = id();
+    await d.run(
+        'INSERT INTO user_reports(id,reporter_id,target_user_id,category,reason,status,created_at) VALUES(?,?,?,?,?,?,?)',
+        rid,
+        u.id,
+        target.id,
+        category,
+        reason,
+        'OPEN',
+        now()
+    );
+    return { id: rid };
 }

@@ -3,6 +3,8 @@ import {
     listCases,
     getCase,
     resolveCase,
+    listUserReports,
+    resolveUserReport,
     listUsers,
     setUserStatus,
     getStats,
@@ -11,6 +13,8 @@ import {
 
 export function register(route) {
     route('POST', '/reports', 'user', createReport);
+    route('GET', '/admin/user-reports', 'admin', listUserReports);
+    route('POST', '/admin/user-reports/:rid/resolve', 'admin', resolveUserReport);
     for (const table of ['reports', 'disputes']) {
         route('GET', '/admin/' + table, 'admin', (ctx) => listCases(ctx, table));
         route('GET', '/admin/' + table + '/:rid', 'admin', (ctx) => getCase(ctx, table));
