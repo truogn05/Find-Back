@@ -50,6 +50,7 @@ function formatPostView(p, u, imgs, location, extra = {}) {
             id: i.id,
             hasEmbedding: !!i.model_version,
             url: `/api/v1/posts/${p.id}/images/${i.id}`,
+            thumbUrl: `/api/v1/posts/${p.id}/images/${i.id}?size=thumb`,
         })),
         ...extra,
         ...(u?.id === p.author_id || u?.role === 'ADMIN'

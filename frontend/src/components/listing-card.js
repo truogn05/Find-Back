@@ -31,7 +31,7 @@ export function renderListingCard(post) {
     const badgeClass = isLost ? 'listing-badge--lost' : 'listing-badge--found';
     const badgeLabel = isLost ? 'THẤT LẠC' : 'NHẶT ĐƯỢC';
     const thumb = post.images?.length
-        ? `<img src="${esc(post.images[0].url)}" alt="${esc(post.title)}" loading="lazy">`
+        ? `<img src="${esc(post.images[0].thumbUrl || post.images[0].url)}" alt="${esc(post.title)}" loading="lazy">`
         : `<div class="listing-card-placeholder">${esc(post.categoryName || 'FindBack')}</div>`;
     const locText = formatLocation(post);
     const timeText = relativeTime(post.eventAt || post.createdAt);

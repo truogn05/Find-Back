@@ -95,8 +95,15 @@ export async function createApp({ sendRegistrationEmail = sendToEmail } = {}) {
                         error: { code: e.code, message: e.message, requestId },
                     });
                 }
+                if (data?.__notModified) {
+                    if (data.__etag) res.setHeader('ETag', data.__etag);
+                    if (data.__cacheControl) res.setHeader('Cache-Control', data.__cacheControl);
+                    res.statusCode = 304;
+                    return res.end();
+                }
                 if (data?.__image) {
                     res.setHeader('Content-Type', data.__contentType || 'image/jpeg');
+                    if (data.__etag) res.setHeader('ETag', data.__etag);
                     if (data.__cacheControl) res.setHeader('Cache-Control', data.__cacheControl);
                     return res.end(data.__image);
                 }

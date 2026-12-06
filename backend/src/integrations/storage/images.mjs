@@ -119,8 +119,48 @@ export async function save(bytes) {
     return key;
 }
 
-export async function load(key) {
-    if (!/^[\w-]+\.jpg$/.test(key)) throw Error('bad key');
+const IMAGE_CACHE_MAX_BYTES = Number(process.env.IMAGE_CACHE_MAX_MB || 50) * 1024 * 1024;
+const imageCache = new Map();
+let imageCacheBytes = 0;
+const inflightLoads = new Map();
+
+function cacheGet(cacheKey) {
+    const buf = imageCache.get(cacheKey);
+    if (!buf) return null;
+    imageCache.delete(cacheKey);
+    imageCache.set(cacheKey, buf);
+    return buf;
+}
+
+function cacheSet(cacheKey, buf) {
+    if (!Buffer.isBuffer(buf) || !buf.length || buf.length > IMAGE_CACHE_MAX_BYTES / 4) return;
+    const prev = imageCache.get(cacheKey);
+    if (prev) {
+        imageCacheBytes -= prev.length;
+        imageCache.delete(cacheKey);
+    }
+    while (imageCacheBytes + buf.length > IMAGE_CACHE_MAX_BYTES && imageCache.size > 0) {
+        const oldestKey = imageCache.keys().next().value;
+        const oldestBuf = imageCache.get(oldestKey);
+        imageCacheBytes -= oldestBuf.length;
+        imageCache.delete(oldestKey);
+    }
+    imageCache.set(cacheKey, buf);
+    imageCacheBytes += buf.length;
+}
+
+function cacheDelete(key) {
+    for (const prefix of ['full:', 'thumb:']) {
+        const k = prefix + key;
+        const buf = imageCache.get(k);
+        if (buf) {
+            imageCacheBytes -= buf.length;
+            imageCache.delete(k);
+        }
+    }
+}
+
+async function fetchStorageBytes(key) {
     if (s3) {
         return Buffer.from(
             await (
@@ -144,8 +184,50 @@ export async function load(key) {
     return readFile(resolve(dir, key));
 }
 
+export async function load(key) {
+    if (!/^[\w-]+\.jpg$/.test(key)) throw Error('bad key');
+    const cacheKey = 'full:' + key;
+    const cached = cacheGet(cacheKey);
+    if (cached) return cached;
+    let pending = inflightLoads.get(cacheKey);
+    if (!pending) {
+        pending = fetchStorageBytes(key)
+            .then((buf) => {
+                cacheSet(cacheKey, buf);
+                return buf;
+            })
+            .finally(() => inflightLoads.delete(cacheKey));
+        inflightLoads.set(cacheKey, pending);
+    }
+    return pending;
+}
+
+export async function loadThumb(key, width = 480) {
+    if (!/^[\w-]+\.jpg$/.test(key)) throw Error('bad key');
+    const cacheKey = 'thumb:' + key;
+    const cached = cacheGet(cacheKey);
+    if (cached) return cached;
+    let pending = inflightLoads.get(cacheKey);
+    if (!pending) {
+        pending = (async () => {
+            const full = await load(key);
+            const out = sharp
+                ? await sharp(full)
+                      .resize(width, width, { fit: 'inside', withoutEnlargement: true })
+                      .jpeg({ quality: 78, progressive: true })
+                      .toBuffer()
+                : full;
+            cacheSet(cacheKey, out);
+            return out;
+        })().finally(() => inflightLoads.delete(cacheKey));
+        inflightLoads.set(cacheKey, pending);
+    }
+    return pending;
+}
+
 export async function remove(key) {
     if (!/^[\w-]+\.jpg$/.test(key)) throw Error('bad key');
+    cacheDelete(key);
     if (s3) {
         await s3.send(
             new commands.DeleteObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key })

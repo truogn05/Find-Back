@@ -398,7 +398,7 @@ export async function getPublicProfile({ d, u, p }) {
             hasReward: Boolean(row.has_reward),
             eventAt: row.event_at,
             createdAt: row.created_at,
-            imageUrl: firstImgId ? `/api/v1/posts/${row.id}/images/${firstImgId}` : null,
+            imageUrl: firstImgId ? `/api/v1/posts/${row.id}/images/${firstImgId}?size=thumb` : null,
         };
     });
 

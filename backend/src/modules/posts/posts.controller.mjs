@@ -1,12 +1,13 @@
 import { id, now } from '../../database/connection.mjs';
 import { getWardsForProvince } from '../../database/vn-admin.mjs';
 import { fail, uuid, choice, rate } from '../../middlewares/security.mjs';
-import { load } from '../../integrations/storage/images.mjs';
+import { load, loadThumb } from '../../integrations/storage/images.mjs';
 import { setLocation } from '../geolocation/geolocation.service.mjs';
 import { notfound, conflict, need, reason } from '../common/errors.mjs';
 import { getPost, selectPost } from './posts.repository.mjs';
 import {
     visible,
+    publicStatuses,
     owner,
     version,
     active,
@@ -116,17 +117,34 @@ export async function toggleSavePost({ d, u, p }) {
     return { saved: true };
 }
 
-export async function getPostImage({ d, u, p }) {
-    const post = await getPost(d, p.pid);
-    if (!visible(post, u)) notfound();
-    const img = need(
+export async function getPostImage({ d, u, p, q, req }) {
+    const pid = uuid(p.pid);
+    const iid = uuid(p.iid);
+    const row = need(
         await d.get(
-            'SELECT storage_key FROM post_images WHERE id=? AND post_id=?',
-            uuid(p.iid),
-            post.id
+            'SELECT p.status, p.author_id, i.storage_key FROM posts p JOIN post_images i ON i.post_id=p.id WHERE p.id=? AND i.id=?',
+            pid,
+            iid
         )
     );
-    return { __image: await load(img.storage_key) };
+    if (!visible(row, u)) notfound();
+    const isThumb = q.get('size') === 'thumb';
+    const isPublic = publicStatuses.includes(row.status);
+    const etag = `"${iid}-${isThumb ? 't' : 'f'}"`;
+    const cacheControl = isPublic
+        ? 'public, max-age=31536000, immutable'
+        : 'private, max-age=600';
+    const inm = req.headers['if-none-match'];
+    if (inm && inm.split(',').some((t) => t.trim() === etag || t.trim() === `W/${etag}`)) {
+        return { __notModified: true, __etag: etag, __cacheControl: cacheControl };
+    }
+    const bytes = isThumb ? await loadThumb(row.storage_key) : await load(row.storage_key);
+    return {
+        __image: bytes,
+        __contentType: 'image/jpeg',
+        __etag: etag,
+        __cacheControl: cacheControl,
+    };
 }
 
 export async function createPost(ctx) {
