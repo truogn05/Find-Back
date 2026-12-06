@@ -1,4 +1,4 @@
-import { api, get, post, setUser, user } from '../../services/api.js';
+import { api, get, post, refresh, setUser, user } from '../../services/api.js';
 import { esc, names, date } from '../../components/ui.js';
 import { icon, initials, starIcon } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
@@ -174,13 +174,21 @@ function renderReportsTab(profile) {
 }
 
 export async function publicProfile(uid) {
-    const p = await get(`/users/${encodeURIComponent(uid)}/profile`);
+    let p =
+        uid === 'me'
+            ? await get('/me/profile')
+            : await get(`/users/${encodeURIComponent(uid)}/profile`);
+    if (uid !== 'me' && user && !p.isOwn && user.id === p.id && (await refresh())) {
+        p = await get(`/users/${encodeURIComponent(uid)}/profile`);
+    }
+    const isOwn = uid === 'me' || Boolean(p.isOwn || (user && user.id === p.id));
     const repDisplay =
         p.stats.reputationAverage !== null ? `${Number(p.stats.reputationAverage).toFixed(1)} / 5` : 'Chưa có';
     const handle = p.username ? `@${p.username}` : '@thanhvien';
+    const userInitials = initials(p.displayName || p.username || 'FB');
 
     return `
-    <div class="fb-profile-page" data-profile-id="${esc(p.id)}" data-is-own="${p.isOwn ? '1' : '0'}">
+    <div class="fb-profile-page" data-profile-id="${esc(p.id)}" data-is-own="${isOwn ? '1' : '0'}" data-current-avatar="${esc(p.avatarDataUrl || '')}" data-initials="${esc(userInitials)}">
         <section class="fb-profile-hero">
             <div class="fb-profile-cover">
                 <svg viewBox="0 0 1200 160" preserveAspectRatio="none" fill="none" aria-hidden="true">
@@ -212,7 +220,6 @@ export async function publicProfile(uid) {
                         <div style="padding-bottom:4px">
                             <div class="fb-profile-name-row">
                                 <h1>${esc(p.displayName)}</h1>
-                                ${p.verified ? '<span class="badge open">Đã xác minh</span>' : ''}
                             </div>
                             <p style="font-size:12.5px;color:#64748b;margin:4px 0 0">${esc(handle)} · Tham gia ${esc(formatJoined(p.joinedAt))}</p>
                         </div>
@@ -220,7 +227,7 @@ export async function publicProfile(uid) {
 
                     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-bottom:4px">
                         ${
-                            p.isOwn
+                            isOwn
                                 ? `<button type="button" id="profile-edit-btn" class="primary" style="height:40px;border-radius:12px;font-size:13px">
                                        ${icon('edit', 'ico-xs', '2')}
                                        <span>Chỉnh sửa trang cá nhân</span>
@@ -290,31 +297,32 @@ export async function publicProfile(uid) {
                     <button type="button" class="fb-profile-tab" data-ptab="reports">Báo cáo (${p.reports.length})</button>
                 </div>
                 <div id="profile-tab-posts">${renderPostsTab(p.posts)}</div>
-                <div id="profile-tab-handovers" hidden>${renderHandoversTab(p.handovers, p.isOwn)}</div>
-                <div id="profile-tab-reports" hidden>${renderReportsTab(p)}</div>
+                <div id="profile-tab-handovers" hidden>${renderHandoversTab(p.handovers, isOwn)}</div>
+                <div id="profile-tab-reports" hidden>${renderReportsTab({ ...p, isOwn })}</div>
             </section>
         </div>
 
         ${
-            p.isOwn
+            isOwn
                 ? `<dialog id="profile-edit-dialog" style="max-width:560px">
                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
                            <h3 style="margin:0;font-size:18px;font-weight:800">Chỉnh sửa trang cá nhân</h3>
                            <button type="button" id="edit-profile-close" class="fb-icon-btn" aria-label="Đóng">${icon('x', 'ico-sm', '2')}</button>
                        </div>
                        <form id="profile-edit-form" style="display:grid;gap:12px">
-                           <div style="display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;background:#f8faf9;border:1px solid #e5ece9">
-                               <div id="edit-avatar-preview" class="fb-avatar-box" style="width:56px;height:56px">${avatarHtml(p.avatarDataUrl, p.displayName)}</div>
-                               <div style="flex:1;min-width:0">
-                                   <strong style="display:block;font-size:13px">Ảnh đại diện</strong>
-                                   <small style="font-size:11.5px;color:#64748b">Tải ảnh từ thiết bị hoặc chọn avatar mẫu</small>
+                           <div class="profile-avatar-card">
+                               <div class="profile-avatar-box" id="edit-avatar-preview">${avatarHtml(p.avatarDataUrl, p.displayName)}</div>
+                               <div class="profile-avatar-info">
+                                   <strong>Ảnh đại diện</strong>
+                                   <small>Ảnh đại diện sẽ được hiển thị công khai với mọi người</small>
                                </div>
-                               <label class="secondary" style="padding:7px 12px;font-size:12px;cursor:pointer;margin:0">
-                                   <span>Tải ảnh</span>
-                                   <input type="file" id="edit-avatar-file" accept="image/jpeg,image/png,image/webp" hidden>
-                               </label>
+                               <div class="profile-avatar-actions">
+                                   <button type="button" id="edit-avatar-open" class="profile-upload-btn">
+                                       ${icon('camera', 'ico-xs', '1.8')}
+                                       <span>Đổi ảnh</span>
+                                   </button>
+                               </div>
                            </div>
-                           <div id="edit-avatar-presets" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px"></div>
                            <label>Tên hiển thị<input name="displayName" required minlength="2" maxlength="80" value="${esc(p.displayName)}"></label>
                            <label>Mô tả giới thiệu<textarea name="bio" rows="3" maxlength="500" placeholder="Giới thiệu ngắn về bạn hoặc khu vực thường xuyên hỗ trợ...">${esc(p.bio || '')}</textarea></label>
                            <div class="formgrid">
@@ -327,6 +335,27 @@ export async function publicProfile(uid) {
                                <button type="submit" class="primary">Lưu thay đổi</button>
                            </div>
                        </form>
+                   </dialog>
+                   <dialog id="profile-avatar-picker-dialog" class="avatar-picker-dialog">
+                       <div class="avatar-picker-head">
+                           <h2>Chọn ảnh đại diện</h2>
+                           <button type="button" id="pap-close" class="avatar-picker-close" aria-label="Đóng">${icon('x', 'ico-sm')}</button>
+                       </div>
+                       <div class="avatar-picker-body">
+                           <div class="avatar-picker-preview">
+                               <div class="avatar-picker-preview-box" id="pap-preview-box">${avatarHtml(p.avatarDataUrl, p.displayName)}</div>
+                               <div class="avatar-picker-preview-meta">
+                                   <strong id="pap-preview-label">Ảnh hiện tại</strong>
+                                   <small>Chọn avatar mẫu hoặc tải ảnh từ thiết bị, tối đa 2MB.</small>
+                               </div>
+                           </div>
+                           <input type="file" id="pap-file" accept="image/jpeg,image/png,image/webp" hidden>
+                           <div class="avatar-picker-grid" id="pap-grid"></div>
+                       </div>
+                       <div class="avatar-picker-footer">
+                           <button type="button" id="pap-cancel" class="secondary">Hủy</button>
+                           <button type="button" id="pap-apply" class="primary avatar-picker-save" disabled>Thay đổi</button>
+                       </div>
                    </dialog>`
                 : ''
         }
@@ -338,7 +367,77 @@ export function mountPublicProfile(root, uid) {
     if (!pageEl) return () => {};
 
     const profileId = pageEl.dataset.profileId || uid;
+    const savedAvatar = pageEl.dataset.currentAvatar || '';
+    const userInitials = pageEl.dataset.initials || 'FB';
+    let appliedAvatar = savedAvatar;
     let draftAvatar = null;
+    let pickerDraft = savedAvatar;
+    let presetCache = null;
+    const presetLabels = new Map();
+
+    const avatarDlg = pageEl.querySelector('#profile-avatar-picker-dialog');
+    const papGrid = pageEl.querySelector('#pap-grid');
+    const papPreviewBox = pageEl.querySelector('#pap-preview-box');
+    const papPreviewLabel = pageEl.querySelector('#pap-preview-label');
+    const papApplyBtn = pageEl.querySelector('#pap-apply');
+    const papFile = pageEl.querySelector('#pap-file');
+
+    function syncAvatarPicker() {
+        if (papPreviewBox) {
+            papPreviewBox.innerHTML = pickerDraft
+                ? `<img src="${esc(pickerDraft)}" alt="Avatar">`
+                : `<span>${esc(userInitials)}</span>`;
+        }
+        if (papPreviewLabel) {
+            if (!pickerDraft) papPreviewLabel.textContent = 'Ảnh mặc định';
+            else if (presetLabels.has(pickerDraft)) {
+                papPreviewLabel.textContent = presetLabels.get(pickerDraft);
+            } else {
+                papPreviewLabel.textContent = 'Ảnh tải lên từ thiết bị';
+            }
+        }
+        const isUpload = pickerDraft.startsWith('data:image/');
+        for (const tile of papGrid?.querySelectorAll('.avatar-picker-tile') || []) {
+            if (tile.dataset.avatarAction === 'upload') {
+                tile.classList.toggle('is-selected', isUpload);
+            } else {
+                tile.classList.toggle('is-selected', (tile.dataset.avatarValue ?? '') === pickerDraft);
+            }
+        }
+        if (papApplyBtn) {
+            papApplyBtn.disabled = pickerDraft === appliedAvatar;
+        }
+    }
+
+    async function openAvatarPicker() {
+        if (!avatarDlg || !papGrid) return;
+        pickerDraft = appliedAvatar;
+        if (!presetCache) {
+            try {
+                const res = await get('/avatars');
+                presetCache = Array.isArray(res?.items) ? res.items : [];
+                presetLabels.clear();
+                for (const it of presetCache) {
+                    if (it?.url && it?.label) presetLabels.set(it.url, it.label);
+                }
+            } catch {
+                presetCache = [];
+            }
+        }
+        if (!papGrid.children.length) {
+            const uploadTile = `<button type="button" class="avatar-picker-tile avatar-picker-upload" data-avatar-action="upload" aria-label="Tải ảnh lên">${icon('upload', 'ico-md', '1.8')}<span>Tải ảnh</span></button>`;
+            const defaultTile = `<button type="button" class="avatar-picker-tile avatar-picker-default" data-avatar-value="" aria-label="Ảnh mặc định"><span class="avatar-picker-default-initials">${esc(userInitials)}</span></button>`;
+            const presetTiles = presetCache
+                .map(
+                    (it) =>
+                        `<button type="button" class="avatar-picker-tile" data-avatar-value="${esc(it.url)}" title="${esc(it.label || it.id)}"><img src="${esc(it.url)}" alt="${esc(it.label || '')}" loading="lazy"></button>`
+                )
+                .join('');
+            papGrid.innerHTML = uploadTile + defaultTile + presetTiles;
+        }
+        syncAvatarPicker();
+        avatarDlg.showModal();
+    }
 
     pageEl.addEventListener('click', async (ev) => {
         const tabBtn = ev.target.closest('[data-ptab]');
@@ -403,12 +502,42 @@ export function mountPublicProfile(root, uid) {
             return;
         }
 
-        const presetBtn = ev.target.closest('[data-preset-avatar]');
-        if (presetBtn) {
-            draftAvatar = presetBtn.dataset.presetAvatar;
-            const prev = pageEl.querySelector('#edit-avatar-preview');
-            if (prev) prev.innerHTML = `<img src="${esc(draftAvatar)}" alt="Avatar">`;
+        if (ev.target.closest('#edit-avatar-open') || ev.target.closest('#edit-avatar-preview')) {
+            await openAvatarPicker();
+            return;
         }
+
+        if (ev.target.closest('#pap-close') || ev.target.closest('#pap-cancel')) {
+            avatarDlg?.close();
+            return;
+        }
+
+        const tile = ev.target.closest('.avatar-picker-tile');
+        if (tile) {
+            if (tile.dataset.avatarAction === 'upload') {
+                papFile?.click();
+                return;
+            }
+            pickerDraft = tile.dataset.avatarValue ?? '';
+            syncAvatarPicker();
+            return;
+        }
+
+        if (ev.target.closest('#pap-apply')) {
+            appliedAvatar = pickerDraft;
+            draftAvatar = pickerDraft;
+            const prev = pageEl.querySelector('#edit-avatar-preview');
+            if (prev) {
+                prev.innerHTML = appliedAvatar
+                    ? `<img src="${esc(appliedAvatar)}" alt="Avatar">`
+                    : `<span>${esc(userInitials)}</span>`;
+            }
+            avatarDlg?.close();
+        }
+    });
+
+    avatarDlg?.addEventListener('click', (e) => {
+        if (e.target === avatarDlg) avatarDlg.close();
     });
 
     async function loadWardsSelect(wardSelect, areaId, initialWard = '') {
@@ -435,7 +564,6 @@ export function mountPublicProfile(root, uid) {
     async function hydrateEditDialog(dlg) {
         const provSelect = dlg.querySelector('#edit-province-select');
         const wardSelect = dlg.querySelector('#edit-ward-select');
-        const presetsBox = dlg.querySelector('#edit-avatar-presets');
         const initialProv = provSelect?.dataset.initial || '';
         const initialWard = wardSelect?.dataset.initial || '';
 
@@ -457,25 +585,9 @@ export function mountPublicProfile(root, uid) {
                 loadWardsSelect(wardSelect, provSelect.value, '')
             );
         }
-
-        if (presetsBox && !presetsBox.dataset.loaded) {
-            presetsBox.dataset.loaded = '1';
-            try {
-                const res = await get('/avatars');
-                const items = Array.isArray(res?.items) ? res.items.slice(0, 12) : [];
-                presetsBox.innerHTML = items
-                    .map(
-                        (it) =>
-                            `<button type="button" data-preset-avatar="${esc(it.url)}" style="width:40px;height:40px;padding:2px;border-radius:10px;border:1px solid #dfe5e1;background:#fff;flex-shrink:0" title="${esc(it.label || '')}">
-                                <img src="${esc(it.url)}" style="width:100%;height:100%;border-radius:8px;display:block" alt="">
-                            </button>`
-                    )
-                    .join('');
-            } catch {}
-        }
     }
 
-    pageEl.querySelector('#edit-avatar-file')?.addEventListener('change', async (e) => {
+    papFile?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         if (file.size > 2 * 1024 * 1024) {
@@ -484,9 +596,8 @@ export function mountPublicProfile(root, uid) {
             return;
         }
         try {
-            draftAvatar = await compressAvatar(file);
-            const prev = pageEl.querySelector('#edit-avatar-preview');
-            if (prev) prev.innerHTML = `<img src="${esc(draftAvatar)}" alt="Avatar">`;
+            pickerDraft = await compressAvatar(file);
+            syncAvatarPicker();
         } catch (err) {
             toast(err.message);
         } finally {

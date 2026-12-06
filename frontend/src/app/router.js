@@ -71,6 +71,7 @@ export async function render() {
     header();
     document.body.classList.toggle('is-map-page', p === '/map');
     app.classList.toggle('is-home', p === '/');
+    app.classList.toggle('is-messenger', p === '/messenger' || p.startsWith('/messenger/'));
     app.innerHTML = '<div class="loading">Đang tải dữ liệu…</div>';
     try {
         let out,
@@ -110,8 +111,8 @@ export async function render() {
             out = await detail(detailPid);
         } else if (p === '/profile') {
             if (!requireUser()) return;
-            profileUid = user.id;
-            out = await publicProfile(profileUid);
+            profileUid = 'me';
+            out = await publicProfile('me');
         } else if ((m = p.match(/^\/users\/([^/]+)$/))) {
             profileUid = m[1];
             out = await publicProfile(profileUid);

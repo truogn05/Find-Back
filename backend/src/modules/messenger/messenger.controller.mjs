@@ -298,8 +298,11 @@ export async function sendMessage({ d, u, p, b, files, newKeys }) {
         client
     );
     if (prev) return prev;
-    if (c.status !== 'ACTIVE' || (await blocked(d, u.id, peer)))
-        conflict('Cuộc trò chuyện chưa được chấp nhận hoặc đã bị chặn.');
+    if (!['ACTIVE', 'REQUESTED'].includes(c.status) || (await blocked(d, u.id, peer)))
+        conflict('Cuộc trò chuyện đã bị từ chối hoặc đã bị chặn.');
+    if (c.status === 'REQUESTED' && u.id !== c.requested_by) {
+        await d.run("UPDATE conversations SET status='ACTIVE' WHERE id=?", c.id);
+    }
     rate('chat:' + u.id, 60, 60000);
     if (files.length > 1) fail(422, 'INVALID_IMAGE', 'Tối đa một ảnh mỗi tin.');
     const body = text(b.body || '', files.length ? 0 : 1, 2000, 'Tin nhắn');

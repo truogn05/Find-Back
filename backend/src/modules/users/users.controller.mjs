@@ -277,8 +277,11 @@ export async function getPublicProfile({ d, u, p }) {
     const areaRow = target.province_id
         ? await d.get('SELECT name FROM areas WHERE id=?', target.province_id)
         : null;
-    const displayAddress =
-        [target.ward, areaRow?.name].filter(Boolean).join(', ') || target.address || '';
+    const provinceOnly =
+        areaRow?.name ||
+        (target.address ? String(target.address).split(',').pop().trim() : '') ||
+        '';
+    const displayAddress = provinceOnly;
 
     const isOwn = u?.id === target.id;
     const presence = await d.get('SELECT seen_at FROM presence WHERE user_id=?', target.id);
@@ -438,6 +441,10 @@ export async function getPublicProfile({ d, u, p }) {
         handovers,
         reports,
     };
+}
+
+export async function getOwnProfile({ d, u }) {
+    return getPublicProfile({ d, u, p: { uid: u.id } });
 }
 
 export async function reportUser({ d, u, p, b }) {

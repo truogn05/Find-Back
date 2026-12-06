@@ -1002,18 +1002,22 @@
 }
 
 /* ==================== MESSENGER 3-COLUMN UPGRADE ==================== */
+main.is-messenger {
+    max-width: 1440px;
+    padding: 20px 24px 28px;
+}
 .fb-msg-shell {
     background: #ffffff;
     border: 1px solid #dfe5e1;
     border-radius: 16px;
     overflow: hidden;
     display: flex;
-    height: calc(100vh - 148px);
-    min-height: 560px;
+    height: calc(100vh - 128px);
+    min-height: 600px;
     box-shadow: 0 1px 4px rgba(15, 41, 36, 0.05);
 }
 .fb-msg-inbox {
-    width: 320px;
+    width: 332px;
     flex-shrink: 0;
     border-right: 1px solid #e5ece9;
     display: flex;
@@ -1361,7 +1365,7 @@
     font-size: 13.5px;
 }
 .fb-msg-right {
-    width: 300px;
+    width: 308px;
     flex-shrink: 0;
     border-left: 1px solid #e5ece9;
     background: #ffffff;
@@ -1447,26 +1451,26 @@
     height: 100%;
 }
 .fb-profile-head-inner {
-    padding: 0 28px 24px;
-    margin-top: -46px;
+    padding: 16px 28px 24px;
     position: relative;
 }
 .fb-profile-top-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
 }
 .fb-profile-id {
     display: flex;
-    align-items: flex-end;
-    gap: 16px;
+    align-items: flex-start;
+    gap: 18px;
 }
 .fb-profile-avatar-lg {
     position: relative;
     width: 96px;
     height: 96px;
+    margin-top: -62px;
     border-radius: 20px;
     background: #0d5c4d;
     color: #ffffff;
@@ -1671,6 +1675,9 @@
     }
 }
 @media (max-width: 600px) {
+    main.is-messenger {
+        padding: 12px;
+    }
     .fb-spec-grid,
     .fb-related-grid {
         grid-template-columns: 1fr;

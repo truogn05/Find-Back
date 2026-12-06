@@ -347,7 +347,7 @@ export async function messenger(root, ctx, cid) {
                 banner.hidden = true;
             }
 
-            const canChat = c.status === 'ACTIVE' && !c.blocked;
+            const canChat = ['ACTIVE', 'REQUESTED'].includes(c.status) && !c.blocked;
             $('#thread-compose').hidden = !canChat;
             $('#thread-quick-chips').hidden = !canChat;
             $('#thread-typing').textContent =
@@ -617,6 +617,13 @@ export async function messenger(root, ctx, cid) {
             replyId = null;
             $('#reply-preview').hidden = true;
             $('#reply-preview').textContent = '';
+            const updatedConv = await get('/messenger/conversations/' + active);
+            if (updatedConv?.status === 'ACTIVE' && inboxTab === 'pending') {
+                inboxTab = 'all';
+                root.querySelectorAll('[data-itab]').forEach((b) =>
+                    b.classList.toggle('is-active', b.dataset.itab === 'all')
+                );
+            }
             signature = '';
             await update();
         } finally {
