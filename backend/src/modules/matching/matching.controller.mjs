@@ -3,7 +3,7 @@ import { fail, uuid, choice, rate } from '../../middlewares/security.mjs';
 import { MODEL, vector, score, similarity } from './scoring.mjs';
 import { conflict, need } from '../common/errors.mjs';
 import { selectPost, getPost } from '../posts/posts.repository.mjs';
-import { owner, active, postView, filterPosts } from '../posts/posts.service.mjs';
+import { owner, active, postViews, filterPosts } from '../posts/posts.service.mjs';
 import { vectors, matches } from './matching.service.mjs';
 
 export async function updateEmbedding({ d, u, b, p }) {
@@ -51,14 +51,20 @@ export async function searchImage({ d, u, b }) {
         ),
         filters
     );
-    const out = [];
+    const scored = [];
     for (const x of rows) {
         const vv = await vectors(d, x.id);
         if (vv.length)
-            out.push({
+            scored.push({
                 score: Math.max(...vv.map((y) => similarity(v, y))),
-                post: await postView(d, x, u),
+                row: x,
             });
     }
-    return out.sort((a, b) => b.score - a.score).slice(0, 20);
+    const top = scored.sort((a, b) => b.score - a.score).slice(0, 20);
+    const views = await postViews(
+        d,
+        top.map((x) => x.row),
+        u
+    );
+    return top.map((x, idx) => ({ score: x.score, post: views[idx] }));
 }

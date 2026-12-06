@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PUBLIC_DIR } from '../../../../shared/paths.mjs';
 import { id, now } from '../../database/connection.mjs';
-import { fail, text, publicUser, rate } from '../../middlewares/security.mjs';
+import {
+    fail,
+    text,
+    publicUser,
+    rate,
+    invalidateAuthCache,
+} from '../../middlewares/security.mjs';
 import { save, load, remove, sanitize } from '../../integrations/storage/images.mjs';
 import { conflict, notfound } from '../common/errors.mjs';
 
@@ -247,6 +253,7 @@ export async function updateProfile({ d, u, b, newKeys }) {
     if (avatarChanged && oldCustomKey) {
         await remove(oldCustomKey).catch(() => {});
     }
+    invalidateAuthCache({ userId: u.id });
     return profileData(d, await d.get('SELECT * FROM users WHERE id=?', u.id));
 }
 
@@ -272,64 +279,115 @@ export async function getPublicProfile({ d, u, p }) {
     }
     if (!target) notfound();
 
-    const unameRow = await d.get('SELECT username FROM user_usernames WHERE user_id=?', target.id);
+    const isOwn = u?.id === target.id;
+    const postStatuses = isOwn
+        ? "('OPEN','RESERVED','RESOLVED','PENDING','CLOSED','REJECTED')"
+        : "('OPEN','RESERVED','RESOLVED')";
+
+    const [
+        unameRow,
+        areaRow,
+        presence,
+        settingsRow,
+        handoverStats,
+        reviewAgg,
+        reportAgg,
+        postRows,
+        claimRows,
+        reportRows,
+    ] = await Promise.all([
+        !target.username
+            ? d.get('SELECT username FROM user_usernames WHERE user_id=?', target.id)
+            : null,
+        target.province_id
+            ? d.get('SELECT name FROM areas WHERE id=?', target.province_id)
+            : null,
+        d.get('SELECT seen_at FROM presence WHERE user_id=?', target.id),
+        d.get('SELECT verified_at FROM account_settings WHERE user_id=?', target.id),
+        d.get(
+            "SELECT COUNT(*) AS n FROM claims WHERE status='COMPLETED' AND (finder_id=? OR claimant_id=?)",
+            target.id,
+            target.id
+        ),
+        d.get(
+            'SELECT COUNT(*) AS count, AVG(rating) AS average FROM reviews WHERE reviewee_id=?',
+            target.id
+        ),
+        d.get(
+            "SELECT COUNT(*) AS n FROM user_reports WHERE target_user_id=? AND status IN ('OPEN','VERIFIED')",
+            target.id
+        ),
+        d.all(
+            `SELECT p.id,p.type,p.status,p.title,p.ward,p.created_at,p.event_at,p.has_reward,c.name AS category_name,a.name AS area_name FROM posts p JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id WHERE p.author_id=? AND p.status IN ${postStatuses} ORDER BY p.created_at DESC`,
+            target.id
+        ),
+        d.all(
+            "SELECT c.id,c.found_post_id,c.lost_post_id,c.finder_id,c.claimant_id,c.updated_at,c.created_at,p.title AS post_title,p.ward AS post_ward,a.name AS area_name FROM claims c JOIN posts p ON p.id=c.found_post_id JOIN areas a ON a.id=p.area_id WHERE c.status='COMPLETED' AND (c.finder_id=? OR c.claimant_id=?) ORDER BY c.updated_at DESC",
+            target.id,
+            target.id
+        ),
+        d.all(
+            "SELECT r.id,r.reporter_id,r.category,r.reason,r.status,r.created_at,u.display_name AS reporter_name,u.username AS reporter_username FROM user_reports r JOIN users u ON u.id=r.reporter_id WHERE r.target_user_id=? AND r.status<>'DISMISSED' ORDER BY r.created_at DESC",
+            target.id
+        ),
+    ]);
+
     const username = target.username || unameRow?.username || null;
-    const areaRow = target.province_id
-        ? await d.get('SELECT name FROM areas WHERE id=?', target.province_id)
-        : null;
     const provinceOnly =
         areaRow?.name ||
         (target.address ? String(target.address).split(',').pop().trim() : '') ||
         '';
     const displayAddress = provinceOnly;
-
-    const isOwn = u?.id === target.id;
-    const presence = await d.get('SELECT seen_at FROM presence WHERE user_id=?', target.id);
     const online = !!presence && Date.now() - Date.parse(presence.seen_at) < 35000;
-    const settingsRow = await d.get(
-        'SELECT verified_at FROM account_settings WHERE user_id=?',
-        target.id
-    );
     const verified = Boolean(settingsRow?.verified_at || target.phone_verified_at);
-
-    const handoverStats = await d.get(
-        "SELECT COUNT(*) AS n FROM claims WHERE status='COMPLETED' AND (finder_id=? OR claimant_id=?)",
-        target.id,
-        target.id
-    );
     const completedHandovers = Number(handoverStats?.n || 0);
-
-    const reviewAgg = await d.get(
-        'SELECT COUNT(*) AS count, AVG(rating) AS average FROM reviews WHERE reviewee_id=?',
-        target.id
-    );
     const reviewCount = Number(reviewAgg?.count || 0);
     const reputationAvg = reviewCount
         ? Math.round(Number(reviewAgg.average) * 10) / 10
         : completedHandovers > 0
           ? 5.0
           : null;
-
-    const reportAgg = await d.get(
-        "SELECT COUNT(*) AS n FROM user_reports WHERE target_user_id=? AND status IN ('OPEN','VERIFIED')",
-        target.id
-    );
     const reportCount = Number(reportAgg?.n || 0);
 
-    const postStatuses = isOwn
-        ? "('OPEN','RESERVED','RESOLVED','PENDING','CLOSED','REJECTED')"
-        : "('OPEN','RESERVED','RESOLVED')";
-    const postRows = await d.all(
-        `SELECT p.id,p.type,p.status,p.title,p.ward,p.created_at,p.event_at,p.has_reward,c.name AS category_name,a.name AS area_name FROM posts p JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id WHERE p.author_id=? AND p.status IN ${postStatuses} ORDER BY p.created_at DESC`,
-        target.id
-    );
-    const posts = [];
-    for (const row of postRows) {
-        const firstImg = await d.get(
-            'SELECT id FROM post_images WHERE post_id=? ORDER BY sort_order LIMIT 1',
-            row.id
-        );
-        posts.push({
+    const peerIds = [
+        ...new Set(claimRows.map((ch) => (ch.finder_id === target.id ? ch.claimant_id : ch.finder_id))),
+    ];
+    const postPh = postRows.map(() => '?').join(',');
+    const peerPh = peerIds.map(() => '?').join(',');
+    const claimPh = claimRows.map(() => '?').join(',');
+
+    const [imgRows, peerRows, reviewRows] = await Promise.all([
+        postRows.length
+            ? d.all(
+                  `SELECT post_id,id,sort_order FROM post_images WHERE post_id IN (${postPh}) ORDER BY sort_order`,
+                  ...postRows.map((r) => r.id)
+              )
+            : [],
+        peerIds.length
+            ? d.all(
+                  `SELECT id,display_name,username,avatar_key FROM users WHERE id IN (${peerPh})`,
+                  ...peerIds
+              )
+            : [],
+        claimRows.length
+            ? d.all(
+                  `SELECT claim_id,reviewer_id,rating,comment,is_default,created_at FROM reviews WHERE reviewee_id=? AND claim_id IN (${claimPh})`,
+                  target.id,
+                  ...claimRows.map((c) => c.id)
+              )
+            : [],
+    ]);
+
+    const firstImgByPost = new Map();
+    for (const img of imgRows) {
+        if (!firstImgByPost.has(img.post_id)) firstImgByPost.set(img.post_id, img.id);
+    }
+    const peerById = new Map(peerRows.map((row) => [row.id, row]));
+    const reviewByKey = new Map(reviewRows.map((r) => [`${r.claim_id}:${r.reviewer_id}`, r]));
+
+    const posts = postRows.map((row) => {
+        const firstImgId = firstImgByPost.get(row.id);
+        return {
             id: row.id,
             type: row.type,
             status: row.status,
@@ -340,31 +398,17 @@ export async function getPublicProfile({ d, u, p }) {
             hasReward: Boolean(row.has_reward),
             eventAt: row.event_at,
             createdAt: row.created_at,
-            imageUrl: firstImg ? `/api/v1/posts/${row.id}/images/${firstImg.id}` : null,
-        });
-    }
+            imageUrl: firstImgId ? `/api/v1/posts/${row.id}/images/${firstImgId}` : null,
+        };
+    });
 
-    const claimRows = await d.all(
-        "SELECT c.id,c.found_post_id,c.lost_post_id,c.finder_id,c.claimant_id,c.updated_at,c.created_at,p.title AS post_title,p.ward AS post_ward,a.name AS area_name FROM claims c JOIN posts p ON p.id=c.found_post_id JOIN areas a ON a.id=p.area_id WHERE c.status='COMPLETED' AND (c.finder_id=? OR c.claimant_id=?) ORDER BY c.updated_at DESC",
-        target.id,
-        target.id
-    );
-    const handovers = [];
-    for (const ch of claimRows) {
+    const handovers = claimRows.map((ch) => {
         const peerId = ch.finder_id === target.id ? ch.claimant_id : ch.finder_id;
-        const peer = await d.get(
-            'SELECT id,display_name,username,avatar_key FROM users WHERE id=?',
-            peerId
-        );
-        const rev = await d.get(
-            'SELECT rating,comment,is_default,created_at FROM reviews WHERE claim_id=? AND reviewer_id=? AND reviewee_id=?',
-            ch.id,
-            peerId,
-            target.id
-        );
+        const peer = peerById.get(peerId);
+        const rev = reviewByKey.get(`${ch.id}:${peerId}`);
         const canReview =
             Boolean(u && u.id === peerId) && (!rev || Number(rev.is_default || 0) === 1);
-        handovers.push({
+        return {
             claimId: ch.id,
             postId: ch.found_post_id,
             postTitle: ch.post_title,
@@ -388,13 +432,9 @@ export async function getPublicProfile({ d, u, p }) {
                   }
                 : null,
             canReview,
-        });
-    }
+        };
+    });
 
-    const reportRows = await d.all(
-        "SELECT r.id,r.reporter_id,r.category,r.reason,r.status,r.created_at,u.display_name AS reporter_name,u.username AS reporter_username FROM user_reports r JOIN users u ON u.id=r.reporter_id WHERE r.target_user_id=? AND r.status<>'DISMISSED' ORDER BY r.created_at DESC",
-        target.id
-    );
     const reports = reportRows.map((r) => ({
         id: r.id,
         reporterId: r.reporter_id,

@@ -115,15 +115,53 @@ export async function session(d, u, family = id(), ttlMs = 604800000) {
     );
     return { sid, token, data: { user: publicUser(u), accessToken: jwt(u, sid) } };
 }
+const AUTH_CACHE_TTL_MS = 20000;
+const AUTH_CACHE_MAX = 2000;
+const authCache = new Map();
+
+export function invalidateAuthCache({ sid, userId, familyId } = {}) {
+    if (sid) {
+        authCache.delete(sid);
+    }
+    if (userId || familyId) {
+        for (const [k, v] of authCache.entries()) {
+            if ((userId && v.userId === userId) || (familyId && v.familyId === familyId)) {
+                authCache.delete(k);
+            }
+        }
+    } else if (!sid) {
+        authCache.clear();
+    }
+}
+
 export async function authenticate(d, req) {
     const p = decode((req.headers.authorization || '').replace(/^Bearer /, ''));
     if (!p) return null;
-    return await d.get(
+    const cached = authCache.get(p.sid);
+    if (cached && cached.expiresAt > Date.now() && cached.userId === p.sub) {
+        return cached.user;
+    }
+    const row = await d.get(
         "SELECT u.*,s.id AS sid,s.family_id FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.id=? AND s.id=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='ACTIVE'",
         p.sub,
         p.sid,
         now()
     );
+    if (!row) {
+        authCache.delete(p.sid);
+        return null;
+    }
+    if (authCache.size >= AUTH_CACHE_MAX) {
+        const oldestKey = authCache.keys().next().value;
+        if (oldestKey !== undefined) authCache.delete(oldestKey);
+    }
+    authCache.set(p.sid, {
+        user: row,
+        userId: row.id,
+        familyId: row.family_id,
+        expiresAt: Date.now() + AUTH_CACHE_TTL_MS,
+    });
+    return row;
 }
 export function text(v, min, max, name) {
     if (typeof v !== 'string' || v.trim().length < min || v.trim().length > max)

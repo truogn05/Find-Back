@@ -11,6 +11,7 @@ import {
     cookie,
     hash,
     rate,
+    invalidateAuthCache,
 } from '../../middlewares/security.mjs';
 import { requireMfa } from './mfa.routes.mjs';
 import { checkTurnstile } from './google.routes.mjs';
@@ -284,6 +285,7 @@ export async function refreshSession({ d, req, res }) {
             now(),
             s.family_id
         );
+        invalidateAuthCache({ familyId: s.family_id });
         res.setHeader('Set-Cookie', cookie(''));
         return {
             __error: {
@@ -302,6 +304,7 @@ export async function refreshSession({ d, req, res }) {
     const remember = pref ? !!pref.remember : true;
     const n = await session(d, u, s.family_id);
     await d.run('UPDATE sessions SET revoked_at=?,replaced_by=? WHERE id=?', now(), n.sid, s.id);
+    invalidateAuthCache({ sid: s.id });
     res.setHeader('Set-Cookie', cookie(n.token, remember));
     return n.data;
 }
@@ -312,12 +315,16 @@ export async function logout({ d, u, req, res }) {
         hash(refreshCookie(req))
     );
     const family = s?.family_id || u?.family_id;
-    if (family)
+    if (family) {
         await d.run(
             'UPDATE sessions SET revoked_at=? WHERE family_id=? AND revoked_at IS NULL',
             now(),
             family
         );
+        invalidateAuthCache({ familyId: family, sid: u?.sid });
+    } else if (u?.sid) {
+        invalidateAuthCache({ sid: u.sid });
+    }
     res.setHeader('Set-Cookie', cookie(''));
     return null;
 }

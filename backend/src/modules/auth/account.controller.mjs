@@ -11,6 +11,7 @@ import {
     rate,
     fail,
     uuid,
+    invalidateAuthCache,
 } from '../../middlewares/security.mjs';
 import { settings, requireRow, conflict } from '../common/access.mjs';
 
@@ -422,6 +423,7 @@ export async function resetPasswordByRecoveryOtp({ d, u, b, ip }) {
             targetUserId
         );
     }
+    invalidateAuthCache({ userId: targetUserId });
     return { ok: true };
 }
 
@@ -466,6 +468,7 @@ export async function resetPassword({ d, b, ip }) {
         now(),
         t.user_id
     );
+    invalidateAuthCache({ userId: t.user_id });
     return { ok: true };
 }
 
@@ -487,6 +490,7 @@ export async function changePassword({ d, u, b }) {
         u.id,
         u.sid
     );
+    invalidateAuthCache({ userId: u.id });
     return { ok: true, hasPassword: true };
 }
 
@@ -510,6 +514,7 @@ export async function revokeSession({ d, u, p }) {
         s.family_id,
         u.id
     );
+    invalidateAuthCache({ familyId: s.family_id });
     return { ok: true };
 }
 
@@ -548,6 +553,7 @@ export async function requestDeletion({ d, u, b, res }) {
         ts,
         u.id
     );
+    invalidateAuthCache({ userId: u.id });
     if (res) res.setHeader('Set-Cookie', cookie(''));
     return { ok: true, deleted: true };
 }

@@ -1,10 +1,11 @@
 import { origin, web, source } from './config/http.mjs';
 import { streamEvents } from './realtime/messenger-events.mjs';
 import http from 'node:http';
+import { performance } from 'node:perf_hooks';
 import { parse } from './core/body-parser.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-import { id, init, read, transaction } from './database/connection.mjs';
+import { id, init, read, transaction, runWithDbMetrics } from './database/connection.mjs';
 import { dispatch, isReadOnly } from './core/router.mjs';
 import { HttpError, fail } from './middlewares/security.mjs';
 import { sendToEmail } from './integrations/email/send-email.mjs';
@@ -52,25 +53,42 @@ export async function createApp({ sendRegistrationEmail = sendToEmail } = {}) {
                     fail(403, 'INVALID_ORIGIN', 'Nguồn yêu cầu không hợp lệ.');
                 if (path === '/messenger/events' && req.method === 'GET')
                     return await streamEvents(req, res);
-                const { b, files } = await parse(req);
-                const runDb = isReadOnly(req.method, path) ? read : transaction;
-                const data = await runDb((d) =>
-                    dispatch(
-                        {
-                            d,
-                            sendRegistrationEmail,
-                            req,
-                            res,
-                            b,
-                            files,
-                            q: url.searchParams,
-                            requestId,
-                            newKeys,
-                            ip: req.socket.remoteAddress,
-                        },
-                        path
-                    )
-                );
+                const reqStart = performance.now();
+                const executeApi = async () => {
+                    const { b, files } = await parse(req);
+                    const runDb = isReadOnly(req.method, path) ? read : transaction;
+                    return runDb((d) =>
+                        dispatch(
+                            {
+                                d,
+                                sendRegistrationEmail,
+                                req,
+                                res,
+                                b,
+                                files,
+                                q: url.searchParams,
+                                requestId,
+                                newKeys,
+                                ip: req.socket.remoteAddress,
+                            },
+                            path
+                        )
+                    );
+                };
+                let metrics = null;
+                const data =
+                    process.env.NODE_ENV !== 'production'
+                        ? await runWithDbMetrics((m) => {
+                              metrics = m;
+                              return executeApi();
+                          })
+                        : await executeApi();
+                if (metrics && !res.headersSent) {
+                    res.setHeader(
+                        'Server-Timing',
+                        `db;dur=${metrics.dbMs.toFixed(1)};desc="queries=${metrics.queries}", total;dur=${(performance.now() - reqStart).toFixed(1)}`
+                    );
+                }
                 if (data?.__error) {
                     const e = data.__error;
                     return reply(res, e.status, {

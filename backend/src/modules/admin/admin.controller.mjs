@@ -1,5 +1,5 @@
 import { id, now, dbInfo } from '../../database/connection.mjs';
-import { fail, uuid, choice } from '../../middlewares/security.mjs';
+import { fail, uuid, choice, invalidateAuthCache } from '../../middlewares/security.mjs';
 import { notfound, conflict, need, reason } from '../common/errors.mjs';
 import { getPost } from '../posts/posts.repository.mjs';
 import { visible, postView, statePost } from '../posts/posts.service.mjs';
@@ -223,6 +223,7 @@ export async function setUserStatus({ d, u, b, p, requestId }) {
             now(),
             x.id
         );
+    invalidateAuthCache({ userId: x.id });
     await audit(d, u, s, 'USER', x.id, r, requestId);
     return { ok: true };
 }

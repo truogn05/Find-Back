@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { performance } from 'node:perf_hooks';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -13,6 +15,13 @@ mkdirSync(local, { recursive: true });
 let db,
     pool,
     queue = Promise.resolve();
+
+const dbTimingStore = new AsyncLocalStorage();
+
+export function runWithDbMetrics(fn) {
+    const metrics = { dbMs: 0, queries: 0 };
+    return dbTimingStore.run(metrics, () => fn(metrics));
+}
 
 function pgOptions(url) {
     const isSupabase = /supabase\.(co|com)/i.test(url);
@@ -30,8 +39,10 @@ function pgOptions(url) {
     return {
         connectionString: url,
         max: Number(process.env.PG_POOL_MAX || 10),
-        idleTimeoutMillis: 30000,
+        idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 300000),
         connectionTimeoutMillis: 10000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10000,
         ...(needSsl
             ? {
                   ssl: {
@@ -60,6 +71,7 @@ export async function init() {
         const { Pool } = await import('pg');
         pool = new Pool(pgOptions(process.env.DATABASE_URL));
         await pool.query(schema);
+        await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1')]).catch(() => {});
     } else {
         db = new DatabaseSync(resolve(local, 'findback.sqlite'));
         db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
@@ -104,10 +116,22 @@ function api(c) {
             p
         );
     };
+    const track = async (fn) => {
+        const store = dbTimingStore.getStore();
+        if (!store) return fn();
+        const t0 = performance.now();
+        try {
+            return await fn();
+        } finally {
+            store.queries += 1;
+            store.dbMs += performance.now() - t0;
+        }
+    };
     return {
-        all: async (s, ...p) => (c ? (await query(s, p)).rows : db.prepare(s).all(...p)),
-        get: async (s, ...p) => (c ? (await query(s, p)).rows[0] : db.prepare(s).get(...p)),
-        run: async (s, ...p) => (c ? query(s, p) : db.prepare(s).run(...p)),
+        all: (s, ...p) => track(async () => (c ? (await query(s, p)).rows : db.prepare(s).all(...p))),
+        get: (s, ...p) =>
+            track(async () => (c ? (await query(s, p)).rows[0] : db.prepare(s).get(...p))),
+        run: (s, ...p) => track(async () => (c ? query(s, p) : db.prepare(s).run(...p))),
     };
 }
 

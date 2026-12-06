@@ -1,6 +1,6 @@
 import { MODEL, score } from './scoring.mjs';
 import { selectPost } from '../posts/posts.repository.mjs';
-import { postView } from '../posts/posts.service.mjs';
+import { postViews } from '../posts/posts.service.mjs';
 import { notice } from '../notifications/notification.service.mjs';
 
 async function vectors(d, p) {
@@ -36,29 +36,38 @@ async function matches(d, p, u, notify = false) {
             b.b.created_at.localeCompare(a.b.created_at) ||
             a.b.id.localeCompare(b.b.id)
     );
+    const selected = [
+        ...all.filter((x) => x.method === 'AI').slice(0, 10),
+        ...all.filter((x) => x.method === 'METADATA').slice(0, 10),
+    ];
+    const views = await postViews(
+        d,
+        selected.map((x) => x.b),
+        u
+    );
+    const viewById = new Map(views.map((v) => [v.id, v]));
     const result = { ai: [], metadata: [] };
-    for (const method of ['AI', 'METADATA'])
-        for (const x of all.filter((x) => x.method === method).slice(0, 10)) {
-            const { b, ...s } = x;
-            result[method === 'AI' ? 'ai' : 'metadata'].push({
-                ...s,
-                post: await postView(d, b, u),
-            });
-            if (
-                notify &&
-                method === 'AI' &&
-                s.score >= 0.8 &&
-                s.visual >= 0.8 &&
-                process.env.ENABLE_AI_ALERTS === '1'
-            ) {
-                const lost = p.type === 'LOST' ? p : b,
-                    found = p.type === 'FOUND' ? p : b;
-                for (const x of [lost, found])
-                    await notice(d, x.author_id, `match:${lost.id}:${found.id}:${MODEL}`, 'MATCH', {
-                        postId: x.id,
-                    });
-            }
+    for (const x of selected) {
+        const { b, ...s } = x;
+        result[s.method === 'AI' ? 'ai' : 'metadata'].push({
+            ...s,
+            post: viewById.get(b.id),
+        });
+        if (
+            notify &&
+            s.method === 'AI' &&
+            s.score >= 0.8 &&
+            s.visual >= 0.8 &&
+            process.env.ENABLE_AI_ALERTS === '1'
+        ) {
+            const lost = p.type === 'LOST' ? p : b,
+                found = p.type === 'FOUND' ? p : b;
+            for (const target of [lost, found])
+                await notice(d, target.author_id, `match:${lost.id}:${found.id}:${MODEL}`, 'MATCH', {
+                    postId: target.id,
+                });
         }
+    }
     return result;
 }
 

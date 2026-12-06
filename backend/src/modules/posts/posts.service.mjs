@@ -24,12 +24,47 @@ async function active(d, pid) {
         pid
     );
 }
+function formatPostView(p, u, imgs, location, extra = {}) {
+    return {
+        location: location || null,
+        id: p.id,
+        authorId: p.author_id,
+        authorName: p.author_name,
+        type: p.type,
+        status: p.status,
+        title: p.title,
+        description: p.description,
+        categoryId: p.category_id,
+        categoryName: p.category_name,
+        areaId: p.area_id,
+        areaName: p.area_name,
+        zone: p.zone || null,
+        ward: p.ward || null,
+        locationDetail: p.location_detail || null,
+        hasReward: Boolean(p.has_reward),
+        viewCount: Number(p.view_count || 0),
+        eventAt: p.event_at,
+        createdAt: p.created_at,
+        version: p.version,
+        images: imgs.map((i) => ({
+            id: i.id,
+            hasEmbedding: !!i.model_version,
+            url: `/api/v1/posts/${p.id}/images/${i.id}`,
+        })),
+        ...extra,
+        ...(u?.id === p.author_id || u?.role === 'ADMIN'
+            ? { moderationReason: p.moderation_reason, closeReason: p.close_reason }
+            : {}),
+    };
+}
 async function postView(d, p, u, { detailed = false } = {}) {
-    const imgs = await d.all(
-        'SELECT id,sort_order,model_version FROM post_images WHERE post_id=? ORDER BY sort_order',
-        p.id
-    );
-    const location = await d.get('SELECT * FROM post_locations WHERE post_id=?', p.id);
+    const [imgs, location] = await Promise.all([
+        d.all(
+            'SELECT id,sort_order,model_version FROM post_images WHERE post_id=? ORDER BY sort_order',
+            p.id
+        ),
+        d.get('SELECT * FROM post_locations WHERE post_id=?', p.id),
+    ]);
     let extra = {};
     if (detailed) {
         const [unameRow, presence, postCountRow, handoverCountRow, savedRow] = await Promise.all([
@@ -68,37 +103,35 @@ async function postView(d, p, u, { detailed = false } = {}) {
             isSaved: Boolean(savedRow),
         };
     }
-    return {
-        location: location || null,
-        id: p.id,
-        authorId: p.author_id,
-        authorName: p.author_name,
-        type: p.type,
-        status: p.status,
-        title: p.title,
-        description: p.description,
-        categoryId: p.category_id,
-        categoryName: p.category_name,
-        areaId: p.area_id,
-        areaName: p.area_name,
-        zone: p.zone || null,
-        ward: p.ward || null,
-        locationDetail: p.location_detail || null,
-        hasReward: Boolean(p.has_reward),
-        viewCount: Number(p.view_count || 0),
-        eventAt: p.event_at,
-        createdAt: p.created_at,
-        version: p.version,
-        images: imgs.map((i) => ({
-            id: i.id,
-            hasEmbedding: !!i.model_version,
-            url: `/api/v1/posts/${p.id}/images/${i.id}`,
-        })),
-        ...extra,
-        ...(u?.id === p.author_id || u?.role === 'ADMIN'
-            ? { moderationReason: p.moderation_reason, closeReason: p.close_reason }
-            : {}),
-    };
+    return formatPostView(p, u, imgs, location, extra);
+}
+async function postViews(d, rows, u) {
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const ph = ids.map(() => '?').join(',');
+    const [allImgs, allLocations] = await Promise.all([
+        d.all(
+            `SELECT post_id,id,sort_order,model_version FROM post_images WHERE post_id IN (${ph}) ORDER BY sort_order`,
+            ...ids
+        ),
+        d.all(`SELECT * FROM post_locations WHERE post_id IN (${ph})`, ...ids),
+    ]);
+    const imgsByPost = new Map();
+    for (const img of allImgs) {
+        let list = imgsByPost.get(img.post_id);
+        if (!list) {
+            list = [];
+            imgsByPost.set(img.post_id, list);
+        }
+        list.push(img);
+    }
+    const locByPost = new Map();
+    for (const loc of allLocations) {
+        locByPost.set(loc.post_id, loc);
+    }
+    return rows.map((p) =>
+        formatPostView(p, u, imgsByPost.get(p.id) || [], locByPost.get(p.id) || null)
+    );
 }
 async function statePost(d, pid, state) {
     await d.run(
@@ -227,7 +260,7 @@ async function listPosts(d, u, q, mode) {
             return true;
         });
         const out = page(filtered, q);
-        out.data = await Promise.all(out.data.map((p) => postView(d, p, u)));
+        out.data = await postViews(d, out.data, u);
         return { __page: out };
     }
 
@@ -247,35 +280,46 @@ async function listPosts(d, u, q, mode) {
     }
 
     const baseWhere = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
-    const total = Number(
-        (
-            await d.get(
-                'SELECT COUNT(*) AS n FROM posts p JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id' +
-                    baseWhere,
-                ...params
-            )
-        ).n
-    );
+    const countQuery =
+        'SELECT COUNT(*) AS n FROM posts p JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id' +
+        baseWhere;
     const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 12)));
     const pageConds = [...conds];
     const pageParams = [...params];
     const cursorId = q.get('cursor');
+    let totalRow;
+    let rows;
     if (cursorId) {
-        const cur = await d.get('SELECT id,created_at FROM posts WHERE id=?', cursorId);
+        const [cnt, cur] = await Promise.all([
+            d.get(countQuery, ...params),
+            d.get('SELECT id,created_at FROM posts WHERE id=?', cursorId),
+        ]);
+        totalRow = cnt;
         if (cur) {
             pageConds.push('(p.created_at<? OR (p.created_at=? AND p.id>?))');
             pageParams.push(cur.created_at, cur.created_at, cur.id);
         }
+        const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
+        rows = await d.all(
+            selectPost + pageWhere + ' ORDER BY p.created_at DESC,p.id ASC LIMIT ?',
+            ...pageParams,
+            limit + 1
+        );
+    } else {
+        const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
+        [totalRow, rows] = await Promise.all([
+            d.get(countQuery, ...params),
+            d.all(
+                selectPost + pageWhere + ' ORDER BY p.created_at DESC,p.id ASC LIMIT ?',
+                ...pageParams,
+                limit + 1
+            ),
+        ]);
     }
-    const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
-    const rows = await d.all(
-        selectPost + pageWhere + ' ORDER BY p.created_at DESC,p.id ASC LIMIT ?',
-        ...pageParams,
-        limit + 1
-    );
+    const total = Number(totalRow.n);
     const hasMore = rows.length > limit;
     const slice = hasMore ? rows.slice(0, limit) : rows;
-    const data = await Promise.all(slice.map((p) => postView(d, p, u)));
+    const data = await postViews(d, slice, u);
     return {
         __page: {
             data,
@@ -295,6 +339,7 @@ export {
     version,
     active,
     postView,
+    postViews,
     statePost,
     filterPosts,
     addImages,

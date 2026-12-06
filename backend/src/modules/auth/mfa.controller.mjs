@@ -9,7 +9,14 @@ import {
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { local, now } from '../../database/connection.mjs';
-import { fail, hash, passwordOK, text, rate } from '../../middlewares/security.mjs';
+import {
+    fail,
+    hash,
+    passwordOK,
+    text,
+    rate,
+    invalidateAuthCache,
+} from '../../middlewares/security.mjs';
 import { requireRow, conflict } from '../common/access.mjs';
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -143,6 +150,7 @@ export async function enableMfa({ d, u, b }) {
         u.id,
         u.sid
     );
+    invalidateAuthCache({ userId: u.id });
     return { codes };
 }
 

@@ -11,6 +11,7 @@ import {
     version,
     active,
     postView,
+    postViews,
     statePost,
     addImages,
     listPosts,
@@ -21,17 +22,43 @@ import { stateClaim } from '../claims/claims.service.mjs';
 import { matches } from '../matching/matching.service.mjs';
 import { fields } from './posts.validator.mjs';
 
-export const listCategories = async ({ d }) =>
-    d.all('SELECT id,name FROM categories WHERE active=1 ORDER BY name');
+const CATALOG_TTL_MS = 3600000;
+let categoriesCache = null;
+let areasCache = null;
+const wardsCache = new Map();
 
-export const listAreas = async ({ d }) =>
-    d.all('SELECT id,name,zone,code FROM areas WHERE active=1 ORDER BY zone,name');
+export async function listCategories({ d, res }) {
+    res?.setHeader('Cache-Control', 'public, max-age=3600');
+    if (categoriesCache && categoriesCache.expiresAt > Date.now()) {
+        return categoriesCache.data;
+    }
+    const data = await d.all('SELECT id,name FROM categories WHERE active=1 ORDER BY name');
+    categoriesCache = { data, expiresAt: Date.now() + CATALOG_TTL_MS };
+    return data;
+}
 
-export async function listAreaWards({ d, p }) {
-    const area = need(
-        await d.get('SELECT id,name,code FROM areas WHERE id=? AND active=1', uuid(p.aid))
-    );
-    return getWardsForProvince({ code: area.code, name: area.name });
+export async function listAreas({ d, res }) {
+    res?.setHeader('Cache-Control', 'public, max-age=3600');
+    if (areasCache && areasCache.expiresAt > Date.now()) {
+        return areasCache.data;
+    }
+    const data = await d.all('SELECT id,name,zone,code FROM areas WHERE active=1 ORDER BY zone,name');
+    areasCache = { data, expiresAt: Date.now() + CATALOG_TTL_MS };
+    return data;
+}
+
+export async function listAreaWards({ d, p, res }) {
+    const aid = uuid(p.aid);
+    const cached = wardsCache.get(aid);
+    if (cached && cached.expiresAt > Date.now()) {
+        res?.setHeader('Cache-Control', 'public, max-age=3600');
+        return cached.data;
+    }
+    const area = need(await d.get('SELECT id,name,code FROM areas WHERE id=? AND active=1', aid));
+    const data = getWardsForProvince({ code: area.code, name: area.name });
+    wardsCache.set(aid, { data, expiresAt: Date.now() + CATALOG_TTL_MS });
+    res?.setHeader('Cache-Control', 'public, max-age=3600');
+    return data;
 }
 
 export const listPublicPosts = async ({ d, u, q }) => listPosts(d, u, q, 'public');
@@ -65,7 +92,7 @@ export async function getRelatedPosts({ d, u, p }) {
         post.area_id,
         post.category_id
     );
-    return Promise.all(rows.map((r) => postView(d, r, u)));
+    return postViews(d, rows, u);
 }
 
 export async function toggleSavePost({ d, u, p }) {
