@@ -1,4 +1,4 @@
-import { api, get, post, refresh, setUser, user } from '../../services/api.js';
+import { api, get, post, refresh, setUser, user, setApiCache } from '../../services/api.js';
 import { esc, names, date } from '../../components/ui.js';
 import { icon, initials, starIcon } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
@@ -173,14 +173,14 @@ function renderReportsTab(profile) {
     return formHtml + reportsHtml;
 }
 
-export async function publicProfile(uid) {
-    let p =
-        uid === 'me'
-            ? await get('/me/profile')
-            : await get(`/users/${encodeURIComponent(uid)}/profile`);
+export async function publicProfile(uid, { signal } = {}) {
+    const cacheKey =
+        uid === 'me' ? '/me/profile' : `/users/${encodeURIComponent(uid)}/profile`;
+    let p = await get(cacheKey, { signal });
     if (uid !== 'me' && user && !p.isOwn && user.id === p.id && (await refresh())) {
-        p = await get(`/users/${encodeURIComponent(uid)}/profile`);
+        p = await get(cacheKey, { signal });
     }
+    setApiCache(cacheKey, { data: p });
     const isOwn = uid === 'me' || Boolean(p.isOwn || (user && user.id === p.id));
     const repDisplay =
         p.stats.reputationAverage !== null ? `${Number(p.stats.reputationAverage).toFixed(1)} / 5` : 'Chưa có';

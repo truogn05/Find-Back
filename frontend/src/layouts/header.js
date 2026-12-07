@@ -3,9 +3,11 @@ import { $ } from '../utils/dom.js';
 import { link, esc } from '../components/ui.js';
 import { icon, initials } from '../components/icons.js';
 import { toast } from '../components/toast.js';
-import { t } from '../utils/preferences.js';
+import { t, getLocale } from '../utils/preferences.js';
 
 let listenersBound = false;
+let lastHeaderKey = null;
+let lastBellFetchAt = 0;
 
 function bindHeaderEvents() {
     if (listenersBound) return;
@@ -36,7 +38,7 @@ function bindHeaderEvents() {
                 await post('/notifications/read-all');
                 toast('Đã đánh dấu đọc tất cả.');
                 if (bellDrop) bellDrop.hidden = true;
-                header();
+                header(null, { forceBell: true });
             } catch (err) {
                 toast(err.message);
             }
@@ -65,7 +67,7 @@ function navPill(path, icoName, label) {
     return `<a href="${path}" data-nav class="nav-pill${active}">${icon(icoName, 'ico-xs')}<span>${esc(label)}</span></a>`;
 }
 
-function bellDropdownMarkup() {
+function bellDropdownMarkup(u) {
     return `<div class="nav-bell-wrap" id="header-bell-wrap">
         <button type="button" id="header-bell-btn" class="nav-bell-btn" aria-label="${esc(t('nav_notifications'))}" title="${esc(t('nav_notifications'))}">
             ${icon('bell', 'ico-md')}
@@ -74,7 +76,7 @@ function bellDropdownMarkup() {
         <div class="nav-bell-dropdown" id="header-bell-dropdown" hidden>
             <div class="nav-bell-head">
                 <span>${esc(t('nav_notif_new'))}</span>
-                ${user ? `<button type="button" id="header-read-all" class="linkbtn" style="font-size:12px">${esc(t('nav_read_all'))}</button>` : ''}
+                ${u ? `<button type="button" id="header-read-all" class="linkbtn" style="font-size:12px">${esc(t('nav_read_all'))}</button>` : ''}
             </div>
             <div class="nav-bell-list" id="header-bell-list">
                 <a href="/posts" data-nav class="nav-bell-item">
@@ -141,8 +143,10 @@ function userDropdownMarkup(u) {
     </div>`;
 }
 
-async function hydrateBellNotifications() {
+async function hydrateBellNotifications(force = false) {
     if (!user) return;
+    if (!force && Date.now() - lastBellFetchAt < 60000) return;
+    lastBellFetchAt = Date.now();
     try {
         const res = await get('/notifications?limit=4');
         const listEl = $('#header-bell-list');
@@ -178,28 +182,50 @@ async function hydrateBellNotifications() {
     } catch {}
 }
 
-export function header() {
+export function header(overrideUser = null, { forceBell = false } = {}) {
     bindHeaderEvents();
-    $('#header').innerHTML =
+    const u = overrideUser || user;
+    const key = [
+        u?.id || '',
+        u?.displayName || '',
+        u?.username || '',
+        u?.avatarDataUrl || '',
+        u?.role || '',
+        getLocale(),
+    ].join('|');
+    const host = $('#header');
+    if (lastHeaderKey === key && host?.firstElementChild) {
+        host.querySelectorAll('.navlinks a[data-nav]').forEach((a) => {
+            a.classList.toggle('is-active', a.getAttribute('href') === location.pathname);
+        });
+        const bellDrop = $('#header-bell-dropdown');
+        const userDrop = $('#header-user-dropdown');
+        if (bellDrop) bellDrop.hidden = true;
+        if (userDrop) userDrop.hidden = true;
+        if (user) hydrateBellNotifications(forceBell);
+        return;
+    }
+    lastHeaderKey = key;
+    host.innerHTML =
         `<div class="shell nav">` +
         `<div class="header-left">` +
         `<a href="/" data-nav class="brand"><span class="logo" aria-hidden="true"><img src="/logo.svg" alt="" class="brand-logo-img"></span>FindBack</a>` +
         `<nav class="navlinks">` +
         `${navPill('/posts', 'compass', t('nav_explore'))}` +
         `${navPill('/map', 'mapPin', t('nav_map'))}` +
-        `${user ? navPill('/messenger', 'messageSquare', t('nav_messages')) : ''}` +
-        `${user ? navPill('/me/posts', 'fileText', t('nav_my_posts')) : ''}` +
-        `${user ? navPill('/profile', 'user', t('menu_profile')) : ''}` +
+        `${u ? navPill('/messenger', 'messageSquare', t('nav_messages')) : ''}` +
+        `${u ? navPill('/me/posts', 'fileText', t('nav_my_posts')) : ''}` +
+        `${u ? navPill('/profile', 'user', t('menu_profile')) : ''}` +
         `</nav>` +
         `</div>` +
         `<div class="navend">` +
-        `${user ? bellDropdownMarkup() : ''}` +
+        `${u ? bellDropdownMarkup(u) : ''}` +
         `${
-            user
+            u
                 ? `<a href="/new" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('nav_post'))}</span></a>` +
-                  userDropdownMarkup(user)
+                  userDropdownMarkup(u)
                 : `${link('/login', t('nav_login'), 'nav-login-link')}<a href="/new?type=LOST" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('nav_post_lost'))}</span></a>`
         }` +
         `</div></div>`;
-    hydrateBellNotifications();
+    if (user) hydrateBellNotifications(forceBell);
 }

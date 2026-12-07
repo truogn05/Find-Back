@@ -1,4 +1,4 @@
-import { get, post, api, user, token, setSession } from '../services/api.js';
+import { get, post, api, user, token, setSession, prefetchApi } from '../services/api.js';
 import { $, app } from '../utils/dom.js';
 import { empty, esc, btn, link, fm } from '../components/ui.js';
 import { toast } from '../components/toast.js';
@@ -7,8 +7,9 @@ import { viewState } from '../stores/view-state.js';
 import { header } from '../layouts/header.js';
 import { isV2, publicV2, mountV2, mountPicker } from '../features/index.js';
 import { googleButton, antiBot } from '../features/auth/identity.js';
-import { home, mountHome } from '../pages/home.js';
-import { listPosts, mountExplore } from '../features/posts/list.js';
+import { home, homeShell, mountHome } from '../pages/home.js';
+import { listPosts, exploreShell, mountExplore } from '../features/posts/list.js';
+import { catalogs } from '../features/posts/catalogs.js';
 import { auth, onboarding } from '../features/auth/login-page.js';
 import { detail, mountDetail } from '../features/posts/detail.js';
 import { publicProfile, mountPublicProfile } from '../features/users/public-profile.js';
@@ -31,6 +32,57 @@ document.addEventListener('click', (e) => {
         nav(a.getAttribute('href'));
     }
 });
+
+function prefetchForHref(href) {
+    if (!href) return;
+    const clean = href.split('#')[0];
+    if (clean === '/posts') {
+        catalogs().catch(() => {});
+        prefetchApi('/posts?limit=50');
+    } else if (clean === '/') {
+        catalogs().catch(() => {});
+        prefetchApi('/posts?limit=24');
+    } else if (clean === '/me/posts' && user) {
+        catalogs().catch(() => {});
+        prefetchApi('/me/posts?');
+    } else if (clean === '/profile' && user) {
+        prefetchApi('/me/profile');
+    } else {
+        const m = clean.match(/^\/posts\/([^/?#]+)$/);
+        if (m) prefetchApi('/posts/' + m[1]);
+    }
+}
+
+document.addEventListener(
+    'pointerenter',
+    (e) => {
+        const a = e.target?.closest?.('a[data-nav]');
+        if (a) prefetchForHref(a.getAttribute('href'));
+    },
+    { capture: true }
+);
+document.addEventListener('focusin', (e) => {
+    const a = e.target?.closest?.('a[data-nav]');
+    if (a) prefetchForHref(a.getAttribute('href'));
+});
+
+function shellForPath(p) {
+    if (p === '/') return homeShell();
+    if (p === '/posts') return exploreShell('public');
+    if (p === '/me/posts' && user) return exploreShell('own');
+    if (p === '/admin/posts' && user?.role === 'ADMIN') return exploreShell('admin');
+    if (/^\/posts\/[^/]+$/.test(p) && p !== '/posts/new') {
+        return '<div class="skel-detail"><div class="fb-skel skel-media"></div><div class="skel-body"><div class="fb-skel skel-line skel-line--lg"></div><div class="fb-skel skel-line"></div><div class="fb-skel skel-line skel-line--short"></div></div></div>';
+    }
+    if (p === '/profile' || /^\/users\/[^/]+$/.test(p)) {
+        const cards =
+            '<div class="skel-card"><div class="fb-skel skel-media"></div><div class="skel-body"><div class="fb-skel skel-line"></div><div class="fb-skel skel-line skel-line--short"></div></div></div>'.repeat(
+                3
+            );
+        return `<div class="skel-profile"><div class="fb-skel skel-media"></div><div class="skel-grid">${cards}</div></div>`;
+    }
+    return '<div class="loading">Đang tải dữ liệu…</div>';
+}
 function requireUser(admin = false) {
     if (!user) {
         nav('/login?next=' + encodeURIComponent(location.pathname + location.search), true);
@@ -63,6 +115,10 @@ export async function render() {
         }
     }
     const e = ++viewState.epoch;
+    viewState.controller?.abort();
+    const controller = new AbortController();
+    viewState.controller = controller;
+    const { signal } = controller;
     viewState.cleanup?.();
     viewState.cleanup = null;
     clearInterval(viewState.timer);
@@ -72,7 +128,7 @@ export async function render() {
     document.body.classList.toggle('is-map-page', p === '/map');
     app.classList.toggle('is-home', p === '/');
     app.classList.toggle('is-messenger', p === '/messenger' || p.startsWith('/messenger/'));
-    app.innerHTML = '<div class="loading">Đang tải dữ liệu…</div>';
+    app.innerHTML = shellForPath(p);
     try {
         let out,
             m,
@@ -94,8 +150,8 @@ export async function render() {
             viewState.cleanup = typeof cleanup === 'function' ? cleanup : null;
             return;
         }
-        if (p === '/') out = await home();
-        else if (p === '/posts') out = await listPosts();
+        if (p === '/') out = await home({ signal });
+        else if (p === '/posts') out = await listPosts('public', { signal });
         else if (p === '/login' || p === '/register') out = auth(p === '/register');
         else if (p === '/onboarding') {
             if (!requireUser()) return;
@@ -108,20 +164,20 @@ export async function render() {
             out = await postForm(m[1]);
         } else if ((m = p.match(/^\/posts\/([^/]+)$/))) {
             detailPid = m[1];
-            out = await detail(detailPid);
+            out = await detail(detailPid, { signal });
         } else if (p === '/profile') {
             if (!requireUser()) return;
             profileUid = 'me';
-            out = await publicProfile('me');
+            out = await publicProfile('me', { signal });
         } else if ((m = p.match(/^\/users\/([^/]+)$/))) {
             profileUid = m[1];
-            out = await publicProfile(profileUid);
+            out = await publicProfile(profileUid, { signal });
         } else if (p === '/image-search') {
             if (!requireUser()) return;
             out = await search();
         } else if (p === '/me/posts') {
             if (!requireUser()) return;
-            out = await listPosts('own');
+            out = await listPosts('own', { signal });
         } else if ((m = p.match(/^\/me\/posts\/([^/]+)\/matches$/))) {
             if (!requireUser()) return;
             out = await matches(m[1]);
@@ -134,7 +190,7 @@ export async function render() {
         } else if (p.startsWith('/admin')) {
             if (!requireUser(true)) return;
             if (p === '/admin') out = await adminHome();
-            else if (p === '/admin/posts') out = await listPosts('admin');
+            else if (p === '/admin/posts') out = await listPosts('admin', { signal });
             else if ((m = p.match(/^\/admin\/(reports|disputes)\/([^/]+)$/)))
                 out = await caseDetail(m[1], m[2]);
             else if ((m = p.match(/^\/admin\/(reports|disputes|users|audit)$/)))
@@ -142,7 +198,7 @@ export async function render() {
         }
         if (e !== viewState.epoch) return;
         app.innerHTML = out || empty('Không tìm thấy trang.');
-        await hydrate();
+        hydrate({ signal }).catch(() => {});
         if (p === '/') {
             viewState.cleanup = mountHome(app);
         } else if (p === '/posts') {
@@ -440,7 +496,7 @@ export async function render() {
                 } catch {}
             }, 10000);
     } catch (err) {
-        if (e === viewState.epoch)
-            app.innerHTML = `<div class="notice error">${esc(err.message)}</div>${btn('Thử lại', 'reload')} ${link('/', 'Trang chủ', 'secondary')}`;
+        if (err?.name === 'AbortError' || e !== viewState.epoch) return;
+        app.innerHTML = `<div class="notice error">${esc(err.message)}</div>${btn('Thử lại', 'reload')} ${link('/', 'Trang chủ', 'secondary')}`;
     }
 }

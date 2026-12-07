@@ -2,8 +2,8 @@ import { head, esc, enums, opts, link, pager } from '../../components/ui.js';
 import { cards } from '../../components/post-card.js';
 import { icon, categoryIcon } from '../../components/icons.js';
 import { renderListingCard, shortProvince } from '../../components/listing-card.js';
-import { api } from '../../services/api.js';
-import { catalogs } from './catalogs.js';
+import { api, peekApiCache, setApiCache } from '../../services/api.js';
+import { catalogs, peekCatalogs } from './catalogs.js';
 import { adminNav } from '../admin/navigation.js';
 
 const CATEGORY_ORDER = [
@@ -26,82 +26,23 @@ function sortCategories(cats) {
     });
 }
 
-export async function listPosts(mode = 'public') {
-    const q = new URLSearchParams(location.search);
-    const [rawCats, areas] = await catalogs();
-    const cats = sortCategories(rawCats);
-    const path = mode === 'own' ? '/me/posts' : mode === 'admin' ? '/admin/posts' : '/posts';
+function skeletonCards(count = 6) {
+    return Array.from(
+        { length: count },
+        () =>
+            '<div class="skel-card"><div class="fb-skel skel-media"></div><div class="skel-body"><div class="fb-skel skel-line"></div><div class="fb-skel skel-line skel-line--short"></div><div class="fb-skel skel-line skel-line--sm"></div></div></div>'
+    ).join('');
+}
 
-    if (mode !== 'public') {
-        const r = await api(path + '?' + q);
-        const pageTitle = mode === 'own' ? 'Tin của tôi' : 'Kiểm duyệt tin đăng';
-        return `<div class="explore-head">
-            <div>
-                <h1>${pageTitle}</h1>
-                <p>Hiển thị <strong>${r.meta.total} tin phù hợp</strong></p>
-            </div>
-        </div>
-        ${mode === 'admin' ? adminNav() : ''}
-        <div class="explore-layout">
-            <aside class="explore-sidebar">
-                <form class="explore-filter-form" data-form="filter">
-                    <div class="explore-sidebar-head">
-                        <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>Bộ lọc tin đăng</span></h2>
-                        <a href="${path}" data-nav class="explore-reset-btn">Xóa lọc</a>
-                    </div>
-                    <div class="explore-filter-group explore-filter-group--first">
-                        <span class="explore-filter-label">Từ khóa</span>
-                        <div class="explore-search-input-wrap">
-                            ${icon('search', 'ico-sm')}
-                            <input name="q" value="${esc(q.get('q'))}" placeholder="Tai nghe, sách, ví…">
-                        </div>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Loại tin</span>
-                        <select name="type" aria-label="Loại tin">${enums(['LOST', 'FOUND'], q.get('type'), 'Tất cả')}</select>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Danh mục</span>
-                        <select name="categoryId" aria-label="Danh mục">${opts(cats, q.get('categoryId'), 'Tất cả')}</select>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Khu vực</span>
-                        <select name="areaId" aria-label="Khu vực">${opts(areas, q.get('areaId'), 'Tất cả')}</select>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Trạng thái</span>
-                        <select name="status" aria-label="Trạng thái">${enums(['PENDING', 'OPEN', 'REJECTED', 'RESERVED', 'RESOLVED', 'CLOSED', 'HIDDEN'], q.get('status'), 'Tất cả')}</select>
-                    </div>
-                    <div class="explore-filter-group">
-                        <span class="explore-filter-label">Khoảng thời gian</span>
-                        <div class="explore-date-stack">
-                            <label>Từ ngày<input type="date" name="from" value="${esc(q.get('from'))}"></label>
-                            <label>Đến ngày<input type="date" name="to" value="${esc(q.get('to'))}"></label>
-                        </div>
-                    </div>
-                    <button class="primary explore-apply-btn">Lọc tin</button>
-                </form>
-            </aside>
-            <div class="explore-main">
-                ${cards(r.data)}
-                ${pager(r.meta)}
-            </div>
-        </div>`;
-    }
-
-    const r = await api('/posts?limit=50');
-    const allPosts = r.data || [];
+function renderExploreMarkup({ allPosts, cats, areas, q, isSkeleton = false }) {
     const initQ = q.get('q') || '';
     const initType = q.get('type') || '';
     const initCat = q.get('categoryId') || '';
     const initArea = q.get('areaId') || '';
-
-    exploreState = { allPosts, cats, areas };
-
     return `<div class="explore-head">
         <div>
             <h1>Khám phá đồ thất lạc</h1>
-            <p>Hiển thị <strong id="explore-total">${allPosts.length} tin phù hợp</strong> trên toàn quốc</p>
+            <p>Hiển thị <strong id="explore-total">${isSkeleton ? 'Đang cập nhật…' : `${allPosts.length} tin phù hợp`}</strong> trên toàn quốc</p>
         </div>
         <div class="explore-sort">
             <span>Sắp xếp:</span>
@@ -170,10 +111,113 @@ export async function listPosts(mode = 'public') {
 
         <section>
             <div class="explore-grid" id="explore-grid">
-                ${allPosts.map(renderListingCard).join('')}
+                ${isSkeleton ? skeletonCards(8) : allPosts.map(renderListingCard).join('')}
             </div>
         </section>
     </div>`;
+}
+
+function renderNonPublicExplore({ mode, path, q, cats, areas, r, isSkeleton = false }) {
+    const pageTitle = mode === 'own' ? 'Tin của tôi' : 'Kiểm duyệt tin đăng';
+    return `<div class="explore-head">
+            <div>
+                <h1>${pageTitle}</h1>
+                <p>${isSkeleton ? 'Đang tải danh sách tin…' : `Hiển thị <strong>${r.meta.total} tin phù hợp</strong>`}</p>
+            </div>
+        </div>
+        ${mode === 'admin' ? adminNav() : ''}
+        <div class="explore-layout">
+            <aside class="explore-sidebar">
+                <form class="explore-filter-form" data-form="filter">
+                    <div class="explore-sidebar-head">
+                        <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>Bộ lọc tin đăng</span></h2>
+                        <a href="${path}" data-nav class="explore-reset-btn">Xóa lọc</a>
+                    </div>
+                    <div class="explore-filter-group explore-filter-group--first">
+                        <span class="explore-filter-label">Từ khóa</span>
+                        <div class="explore-search-input-wrap">
+                            ${icon('search', 'ico-sm')}
+                            <input name="q" value="${esc(q.get('q'))}" placeholder="Tai nghe, sách, ví…">
+                        </div>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Loại tin</span>
+                        <select name="type" aria-label="Loại tin">${enums(['LOST', 'FOUND'], q.get('type'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Danh mục</span>
+                        <select name="categoryId" aria-label="Danh mục">${opts(cats, q.get('categoryId'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Khu vực</span>
+                        <select name="areaId" aria-label="Khu vực">${opts(areas, q.get('areaId'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Trạng thái</span>
+                        <select name="status" aria-label="Trạng thái">${enums(['PENDING', 'OPEN', 'REJECTED', 'RESERVED', 'RESOLVED', 'CLOSED', 'HIDDEN'], q.get('status'), 'Tất cả')}</select>
+                    </div>
+                    <div class="explore-filter-group">
+                        <span class="explore-filter-label">Khoảng thời gian</span>
+                        <div class="explore-date-stack">
+                            <label>Từ ngày<input type="date" name="from" value="${esc(q.get('from'))}"></label>
+                            <label>Đến ngày<input type="date" name="to" value="${esc(q.get('to'))}"></label>
+                        </div>
+                    </div>
+                    <button class="primary explore-apply-btn">Lọc tin</button>
+                </form>
+            </aside>
+            <div class="explore-main">
+                ${isSkeleton ? `<div class="grid">${skeletonCards(6)}</div>` : `${cards(r.data)}${pager(r.meta)}`}
+            </div>
+        </div>`;
+}
+
+export function exploreShell(mode = 'public') {
+    const q = new URLSearchParams(location.search);
+    const cachedCat = peekCatalogs();
+    const cats = cachedCat ? sortCategories(cachedCat[0]) : [];
+    const areas = cachedCat ? cachedCat[1] : [];
+    const path = mode === 'own' ? '/me/posts' : mode === 'admin' ? '/admin/posts' : '/posts';
+    if (mode !== 'public') {
+        const cached = peekApiCache(path + '?' + q)?.data || null;
+        return renderNonPublicExplore({
+            mode,
+            path,
+            q,
+            cats,
+            areas,
+            r: cached,
+            isSkeleton: !cached,
+        });
+    }
+    const cachedPosts = peekApiCache('/posts?limit=50')?.data?.data || null;
+    return renderExploreMarkup({
+        allPosts: cachedPosts || [],
+        cats,
+        areas,
+        q,
+        isSkeleton: !cachedPosts,
+    });
+}
+
+export async function listPosts(mode = 'public', { signal } = {}) {
+    const q = new URLSearchParams(location.search);
+    const path = mode === 'own' ? '/me/posts' : mode === 'admin' ? '/admin/posts' : '/posts';
+    const apiPath = mode === 'public' ? '/posts?limit=50' : path + '?' + q;
+    const [[rawCats, areas], r] = await Promise.all([
+        catalogs({ signal }),
+        api(apiPath, 'GET', undefined, false, true, undefined, signal),
+    ]);
+    setApiCache(apiPath, r);
+    const cats = sortCategories(rawCats);
+
+    if (mode !== 'public') {
+        return renderNonPublicExplore({ mode, path, q, cats, areas, r });
+    }
+
+    const allPosts = r.data || [];
+    exploreState = { allPosts, cats, areas };
+    return renderExploreMarkup({ allPosts, cats, areas, q });
 }
 
 export function mountExplore(root) {

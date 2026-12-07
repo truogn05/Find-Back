@@ -1,6 +1,6 @@
 import { esc } from '../components/ui.js';
-import { get } from '../services/api.js';
-import { catalogs } from '../features/posts/catalogs.js';
+import { api, peekApiCache, setApiCache } from '../services/api.js';
+import { catalogs, peekCatalogs } from '../features/posts/catalogs.js';
 import { icon, categoryIcon, categoryIconName } from '../components/icons.js';
 import { renderListingCard, shortProvince } from '../components/listing-card.js';
 
@@ -60,11 +60,15 @@ function renderHeroPins() {
 
 let homeBootstrap = null;
 
-export async function home() {
-    const [[rawCats, areas], posts] = await Promise.all([catalogs(), get('/posts?limit=24')]);
-    const cats = sortCategories(rawCats);
-    homeBootstrap = { cats, areas, posts };
+function homeSkeletonCards(count = 6) {
+    return Array.from(
+        { length: count },
+        () =>
+            '<div class="skel-card"><div class="fb-skel skel-media"></div><div class="skel-body"><div class="fb-skel skel-line"></div><div class="fb-skel skel-line skel-line--short"></div><div class="fb-skel skel-line skel-line--sm"></div></div></div>'
+    ).join('');
+}
 
+function renderHomeMarkup({ cats, areas, posts, isSkeleton = false }) {
     return `<div class="home-page">
         <section class="home-hero">
             <div class="home-container home-hero-inner">
@@ -188,7 +192,7 @@ export async function home() {
                         <div class="home-listings-title-row">
                             <h2>Tin mới nhất</h2>
                             <p class="home-listings-subtitle">Đồ thất lạc &amp; nhặt được vừa cập nhật</p>
-                            <span class="home-count-badge" id="home-count-badge">${posts.length} tin</span>
+                            <span class="home-count-badge" id="home-count-badge">${isSkeleton ? '…' : `${posts.length} tin`}</span>
                         </div>
                         <div class="home-quick-filters" id="home-quick-filters">
                             <button type="button" class="home-qfilter-btn is-active" data-home-qfilter="ALL">Tất cả</button>
@@ -205,7 +209,7 @@ export async function home() {
                 </div>
 
                 <div class="home-listings-grid" id="home-listings-grid">
-                    ${posts.map(renderListingCard).join('')}
+                    ${isSkeleton ? homeSkeletonCards(6) : posts.map(renderListingCard).join('')}
                 </div>
 
                 <div class="home-empty-state" id="home-empty-state" hidden>
@@ -220,6 +224,31 @@ export async function home() {
             </div>
         </div>
     </div>`;
+}
+
+export function homeShell() {
+    const cachedCat = peekCatalogs();
+    const cats = cachedCat ? sortCategories(cachedCat[0]) : [];
+    const areas = cachedCat ? cachedCat[1] : [];
+    const cachedPosts = peekApiCache('/posts?limit=24')?.data?.data || null;
+    return renderHomeMarkup({
+        cats,
+        areas,
+        posts: cachedPosts || [],
+        isSkeleton: !cachedPosts,
+    });
+}
+
+export async function home({ signal } = {}) {
+    const [[rawCats, areas], r] = await Promise.all([
+        catalogs({ signal }),
+        api('/posts?limit=24', 'GET', undefined, false, true, undefined, signal),
+    ]);
+    setApiCache('/posts?limit=24', r);
+    const posts = r?.data || [];
+    const cats = sortCategories(rawCats);
+    homeBootstrap = { cats, areas, posts };
+    return renderHomeMarkup({ cats, areas, posts });
 }
 
 export function mountHome(root) {

@@ -1,4 +1,4 @@
-import { api, get, post, user } from '../../services/api.js';
+import { api, get, post, user, setApiCache } from '../../services/api.js';
 import { link, btn, opts, esc, date, names } from '../../components/ui.js';
 import { icon, initials } from '../../components/icons.js';
 import { img } from '../../components/post-card.js';
@@ -38,22 +38,24 @@ function buildTags(p) {
     return tags;
 }
 
-export async function detail(pid) {
-    const p = await get('/posts/' + pid);
+export async function detail(pid, { signal } = {}) {
+    const [p, ownLost] = await Promise.all([
+        get('/posts/' + pid, { signal }),
+        user
+            ? get('/me/posts?type=LOST&status=OPEN&limit=50', { signal }).catch(() => [])
+            : Promise.resolve([]),
+    ]);
+    setApiCache('/posts/' + pid, { data: p });
     const own = user?.id === p.authorId;
     const adm = user?.role === 'ADMIN';
 
     let lostOptionsHtml = '';
     if (user && !own && p.type === 'FOUND' && p.status === 'OPEN') {
-        try {
-            const lost = (await get('/me/posts?type=LOST&status=OPEN&limit=50')).map((x) => ({
-                id: x.id,
-                name: x.title,
-            }));
-            lostOptionsHtml = opts(lost, '', 'Không liên kết');
-        } catch {
-            lostOptionsHtml = opts([], '', 'Không liên kết');
-        }
+        const lost = (Array.isArray(ownLost) ? ownLost : []).map((x) => ({
+            id: x.id,
+            name: x.title,
+        }));
+        lostOptionsHtml = opts(lost, '', 'Không liên kết');
     }
 
     let ownerAdminActions = '';

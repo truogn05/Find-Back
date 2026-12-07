@@ -7,20 +7,38 @@ export function img(p, i, { thumb = false } = {}) {
     const src = thumb ? i.thumbUrl || i.url : i.url;
     return `<img ${!['OPEN', 'RESERVED'].includes(p.status) ? `data-private="${esc(src)}"` : `src="${esc(src)}"`} alt="${esc(p.title)}" loading="lazy">`;
 }
-export async function hydrate() {
+export async function hydrate({ signal } = {}) {
     const e = viewState.epoch;
-    for (const el of document.querySelectorAll('[data-private]')) {
-        try {
-            const b = await api(el.dataset.private.slice(7), 'GET', undefined, true);
-            if (e === viewState.epoch) {
-                const u = URL.createObjectURL(b);
-                viewState.urls.push(u);
-                el.src = u;
+    const els = [...document.querySelectorAll('[data-private]')];
+    if (!els.length) return;
+    let idx = 0;
+    const worker = async () => {
+        while (idx < els.length) {
+            if (e !== viewState.epoch || signal?.aborted) return;
+            const el = els[idx++];
+            try {
+                const b = await api(
+                    el.dataset.private.slice(7),
+                    'GET',
+                    undefined,
+                    true,
+                    true,
+                    undefined,
+                    signal
+                );
+                if (e === viewState.epoch && !signal?.aborted) {
+                    const u = URL.createObjectURL(b);
+                    viewState.urls.push(u);
+                    el.src = u;
+                }
+            } catch (err) {
+                if (err?.name !== 'AbortError' && e === viewState.epoch) {
+                    el.alt = 'Không tải được ảnh';
+                }
             }
-        } catch {
-            el.alt = 'Không tải được ảnh';
         }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, els.length) }, worker));
 }
 function card(p, s) {
     const loc = [p.ward, p.areaName].filter(Boolean).join(', ');
