@@ -6,7 +6,7 @@ import { parse } from './core/body-parser.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { id, init, read, transaction, runWithDbMetrics } from './database/connection.mjs';
-import { dispatch, isReadOnly } from './core/router.mjs';
+import { dispatch, isReadOnly, writeLockKey } from './core/router.mjs';
 import { HttpError, fail } from './middlewares/security.mjs';
 import { sendToEmail } from './integrations/email/send-email.mjs';
 import { remove } from './integrations/storage/images.mjs';
@@ -56,7 +56,9 @@ export async function createApp({ sendRegistrationEmail = sendToEmail } = {}) {
                 const reqStart = performance.now();
                 const executeApi = async () => {
                     const { b, files } = await parse(req);
-                    const runDb = isReadOnly(req.method, path) ? read : transaction;
+                    const runDb = isReadOnly(req.method, path)
+                        ? read
+                        : (fn) => transaction(fn, { lockKey: writeLockKey(req.method, path) });
                     return runDb((d) =>
                         dispatch(
                             {
@@ -143,17 +145,32 @@ export async function createApp({ sendRegistrationEmail = sendToEmail } = {}) {
                 p = resolve(source, relative.slice(4));
                 if (!p.startsWith(source + sep)) fail(404, 'NOT_FOUND', 'Không tìm thấy.');
             } else if (!p.startsWith(web + sep)) fail(404, 'NOT_FOUND', 'Không tìm thấy.');
+            let st;
             try {
-                if (!(await stat(p)).isFile()) throw Error();
+                st = await stat(p);
+                if (!st.isFile()) throw Error();
             } catch {
                 if (extname(relative)) fail(404, 'NOT_FOUND', 'Không tìm thấy tệp.');
                 p = resolve(web, 'index.html');
+                st = await stat(p);
             }
             res.setHeader(
                 'Content-Security-Policy',
                 "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com; img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; connect-src 'self' https://cdn.jsdelivr.net https://accounts.google.com https://challenges.cloudflare.com https://*.supabase.co wss://*.supabase.co; frame-src https://accounts.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
             );
+            const etag = `W/"${st.size}-${Math.trunc(st.mtimeMs)}"`;
+            res.setHeader('ETag', etag);
+            res.setHeader(
+                'Cache-Control',
+                p.endsWith('index.html') || p.endsWith('sw.js')
+                    ? 'no-cache'
+                    : 'public, max-age=3600, must-revalidate'
+            );
             res.setHeader('Content-Type', types[extname(p)] || 'application/octet-stream');
+            if (req.headers['if-none-match'] === etag) {
+                res.statusCode = 304;
+                return res.end();
+            }
             res.end(req.method === 'HEAD' ? undefined : await readFile(p));
         } catch (e) {
             for (const key of newKeys) await remove(key).catch(() => {});

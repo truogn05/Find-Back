@@ -140,25 +140,38 @@ export async function read(fn) {
     return fn(api(pool || null));
 }
 
-// All write operations are serialized locally. PostgreSQL also takes a shared application-wide transaction lock across instances.
-export function transaction(fn) {
-    const next = queue.then(async () => {
-        const c = pool ? await pool.connect() : null;
-        try {
-            if (c) {
+// SQLite writes serialize locally; PostgreSQL transactions run concurrently on the pool and only take an advisory lock when lockKey is provided.
+export function transaction(fn, { lockKey = null } = {}) {
+    if (pool) {
+        return (async () => {
+            const c = await pool.connect();
+            try {
                 await c.query('BEGIN');
-                await c.query('SELECT pg_advisory_xact_lock(70122026)');
-            } else db.exec('BEGIN IMMEDIATE');
-            const result = await fn(api(c));
-            if (c) await c.query('COMMIT');
-            else db.exec('COMMIT');
+                if (lockKey === 'global') {
+                    await c.query('SELECT pg_advisory_xact_lock(70122026)');
+                } else if (typeof lockKey === 'string' && lockKey) {
+                    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey]);
+                }
+                const result = await fn(api(c));
+                await c.query('COMMIT');
+                return result;
+            } catch (e) {
+                await c.query('ROLLBACK').catch(() => {});
+                throw e;
+            } finally {
+                c.release();
+            }
+        })();
+    }
+    const next = queue.then(async () => {
+        try {
+            db.exec('BEGIN IMMEDIATE');
+            const result = await fn(api(null));
+            db.exec('COMMIT');
             return result;
         } catch (e) {
-            if (c) await c.query('ROLLBACK');
-            else db.exec('ROLLBACK');
+            db.exec('ROLLBACK');
             throw e;
-        } finally {
-            c?.release();
         }
     });
     queue = next.catch(() => {});

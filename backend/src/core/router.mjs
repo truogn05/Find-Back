@@ -16,11 +16,23 @@ const route = (method, path, auth, fn) => {
 };
 for (const register of [accounts, posts, claims, notifications, admin, registerV2]) register(route);
 export function isReadOnly(method, path) {
-    if (method !== 'GET' && method !== 'HEAD') return false;
-    if (path === '/account/settings' || path === '/messenger/conversations') return false;
-    if (/^\/messenger\/conversations\/[^/]+\/messages$/.test(path)) return false;
-    if (/^\/admin\/(reports|disputes)\/[^/]+$/.test(path)) return false;
-    return true;
+    if (method === 'GET' || method === 'HEAD') return true;
+    if (method === 'POST' && /^\/posts\/[^/]+\/view$/.test(path)) return true;
+    return false;
+}
+export function writeLockKey(method, path) {
+    if (method === 'POST' && path === '/claims') return 'claims:create';
+    let m = path.match(/^\/(?:claims|handover)\/([^/]+)/);
+    if (m) return 'claim:' + m[1];
+    m = path.match(/^\/appointments\/([^/]+)/);
+    if (m) return 'appointment:' + m[1];
+    if (method !== 'GET') {
+        m = path.match(/^\/posts\/([^/]+)(?:\/close)?$/);
+        if (m) return 'post:' + m[1];
+        m = path.match(/^\/admin\/posts\/([^/]+)\/moderate$/);
+        if (m) return 'post:' + m[1];
+    }
+    return null;
 }
 export async function dispatch(ctx, path) {
     const r = routes.find((r) => r.method === ctx.req.method && r.re.test(path));
