@@ -5,7 +5,6 @@ import { promisify } from 'node:util';
 import { local, id } from '../../database/connection.mjs';
 import { fail } from '../../middlewares/security.mjs';
 const dir = resolve(local, 'images');
-await mkdir(dir, { recursive: true });
 
 const driver = process.env.STORAGE_DRIVER || 'local';
 const supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -62,7 +61,10 @@ export function storageInfo() {
 }
 
 export async function checkStorage() {
-    if (driver === 'local') return { ok: true, driver: 'local', location: dir };
+    if (driver === 'local') {
+        await mkdir(dir, { recursive: true });
+        return { ok: true, driver: 'local', location: dir };
+    }
     if (driver === 'supabase') {
         const res = await fetch(
             `${supabaseUrl}/storage/v1/bucket/${encodeURIComponent(supabaseBucket)}`,
@@ -114,6 +116,7 @@ export async function save(bytes) {
             throw Error(`Supabase upload failed (${res.status}): ${detail.slice(0, 120)}`);
         }
     } else {
+        await mkdir(dir, { recursive: true });
         await writeFile(resolve(dir, key), bytes);
     }
     return key;

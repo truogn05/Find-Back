@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash, createHmac } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { local, id, now } from '../database/connection.mjs';
 export class HttpError extends Error {
@@ -33,6 +33,7 @@ if (!secret) {
         secret = readFileSync(path, 'utf8');
     } catch {
         secret = randomBytes(48).toString('hex');
+        mkdirSync(local, { recursive: true });
         writeFileSync(path, secret, { mode: 0o600 });
     }
 }

@@ -1,10 +1,15 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
+const sampleJpeg = (r = 21, g = 77, b = 72) =>
+    sharp({ create: { width: 32, height: 32, channels: 3, background: { r, g, b } } })
+        .jpeg()
+        .toBuffer();
 let proc, dir;
 const origin = 'http://localhost:3200';
 const clients = {};
@@ -113,7 +118,7 @@ test('V2-01: map privacy, moderation, radius, owner-only changes', async () => {
     );
     foundForm.append(
         'images',
-        new Blob([await readFile('seed/images/post-20.jpg')], { type: 'image/jpeg' }),
+        new Blob([await sampleJpeg(21, 77, 72)], { type: 'image/jpeg' }),
         'post-20.jpg'
     );
     const createdFound = await req('/posts', 'POST', foundForm, 'binh', 201);
@@ -363,7 +368,7 @@ test('V2-05: watch alert and admin analytics, actual background job preparation'
     );
     form.append(
         'images',
-        new Blob([await readFile('seed/wallet.jpg')], { type: 'image/jpeg' }),
+        new Blob([await sampleJpeg(249, 115, 22)], { type: 'image/jpeg' }),
         'wallet.jpg'
     );
     const p = await req('/posts', 'POST', form, 'binh', 201);

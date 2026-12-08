@@ -1,11 +1,16 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import sharp from 'sharp';
+const sampleJpeg = (r = 21, g = 77, b = 72) =>
+    sharp({ create: { width: 32, height: 32, channels: 3, background: { r, g, b } } })
+        .jpeg()
+        .toBuffer();
 let proc, dir;
 const origin = 'http://localhost:3199';
 const clients = {};
@@ -203,7 +208,7 @@ test('T02/T03 pending visibility, filter, edits, uploads and moderation', async 
     lostForm.append('payload', JSON.stringify({ ...base, imageFeatures: [{ embedding: null }] }));
     lostForm.append(
         'images',
-        new Blob([await readFile('seed/images/post-13.jpg')], { type: 'image/jpeg' }),
+        new Blob([await sampleJpeg(21, 77, 72)], { type: 'image/jpeg' }),
         'post-13.jpg'
     );
     let p = await req('/posts', 'POST', lostForm, 'an', 201);
@@ -241,7 +246,7 @@ test('T02/T03 pending visibility, filter, edits, uploads and moderation', async 
     );
     form.append(
         'images',
-        new Blob([await readFile('seed/book.jpg')], { type: 'image/jpeg' }),
+        new Blob([await sampleJpeg(249, 115, 22)], { type: 'image/jpeg' }),
         'book.jpg'
     );
     p = await req('/posts', 'POST', form, 'binh', 201);
@@ -358,7 +363,7 @@ test('T09/T10/T17 report, dispute, audit, lock', async () => {
     );
     f.append(
         'images',
-        new Blob([await readFile('seed/images/post-04.jpg')], { type: 'image/jpeg' }),
+        new Blob([await sampleJpeg(34, 139, 120)], { type: 'image/jpeg' }),
         'post-04.jpg'
     );
     const createdChi = await req('/posts', 'POST', f, 'chi', 201);

@@ -1,9 +1,0 @@
-{
-    "file": "frontend/public/models/mobilenet_v3_small.tflite",
-    "bytes": 4117670,
-    "sha256": "bbbb4c51a55a53905af1daec995ca1aae355046f8839bb8c9f5ce9271394bc40",
-    "modelVersion": "mobilenet-v3-small-f32-v1",
-    "runtime": "0.10.21",
-    "realInference": "NOT_RUN",
-    "license": "Verify upstream before redistribution"
-}

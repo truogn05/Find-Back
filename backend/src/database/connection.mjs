@@ -10,7 +10,6 @@ import { VN_PROVINCES } from './vn-admin.mjs';
 export const id = randomUUID,
     now = () => new Date().toISOString();
 export const local = resolve(process.env.DATA_DIR || '.local');
-mkdirSync(local, { recursive: true });
 
 let db,
     pool,
@@ -73,6 +72,7 @@ export async function init() {
         await pool.query(schema);
         await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1')]).catch(() => {});
     } else {
+        mkdirSync(local, { recursive: true });
         db = new DatabaseSync(resolve(local, 'findback.sqlite'));
         db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
         db.exec(schema);
