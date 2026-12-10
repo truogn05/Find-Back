@@ -33,7 +33,7 @@ function buildTags(p) {
         { label: p.categoryName, neutral: false },
         p.ward ? { label: p.ward, neutral: false } : null,
         p.areaName ? { label: p.areaName, neutral: true } : null,
-        p.hasReward ? { label: 'Có hậu tạ', neutral: false } : null,
+        p.type === 'LOST' && p.hasReward ? { label: 'Có hậu tạ', neutral: false } : null,
     ].filter(Boolean);
     return tags;
 }
@@ -98,7 +98,8 @@ export async function detail(pid, { signal } = {}) {
     const authorAvatarHtml = p.authorAvatar
         ? `<img src="${esc(p.authorAvatar)}" alt="${esc(p.authorName)}">`
         : `<span>${esc(initials(p.authorName || 'FB'))}</span>`;
-    const phoneDisplay = formatPhoneDisplay(p.authorPhone);
+    const effectivePhone = p.hideContact ? '' : p.contactPhone || p.authorPhone || '';
+    const phoneDisplay = formatPhoneDisplay(effectivePhone);
     const hasImages = Array.isArray(p.images) && p.images.length > 0;
     const isPrivateGallery = !['OPEN', 'RESERVED'].includes(p.status);
     const firstImgHtml = hasImages
@@ -225,13 +226,17 @@ export async function detail(pid, { signal } = {}) {
                                 <span class="fb-spec-val">${esc(areaText)}</span>
                             </div>
                         </div>
-                        <div class="fb-spec-box${p.hasReward ? ' is-reward' : ''}">
-                            <span class="fb-spec-ico">${icon('gift', 'ico-sm', '1.8')}</span>
-                            <div>
-                                <span class="fb-spec-label">Hậu tạ</span>
-                                <span class="fb-spec-val">${p.hasReward ? 'Có hậu tạ khi nhận lại' : 'Không ghi nhận hậu tạ'}</span>
-                            </div>
-                        </div>
+                        ${
+                            p.type === 'LOST'
+                                ? `<div class="fb-spec-box${p.hasReward ? ' is-reward' : ''}">
+                                       <span class="fb-spec-ico">${icon('gift', 'ico-sm', '1.8')}</span>
+                                       <div>
+                                           <span class="fb-spec-label">Hậu tạ</span>
+                                           <span class="fb-spec-val">${p.hasReward ? 'Có hậu tạ khi nhận lại' : 'Không ghi nhận hậu tạ'}</span>
+                                       </div>
+                                   </div>`
+                                : ''
+                        }
                     </div>
 
                     <div class="fb-desc-block">
@@ -328,12 +333,22 @@ export async function detail(pid, { signal } = {}) {
                         }
                         ${
                             phoneDisplay
-                                ? `<button type="button" id="detail-phone-btn" class="fb-phone-btn" data-phone="${esc(p.authorPhone)}">
+                                ? `<button type="button" id="detail-phone-btn" class="fb-phone-btn" data-phone="${esc(effectivePhone)}">
                                        ${icon('phone', 'ico-sm', '1.8')}
                                        <span>${esc(phoneDisplay)}</span>
                                        <span class="fb-phone-hint">Bấm để sao chép</span>
                                    </button>`
                                 : ''
+                        }
+                        ${
+                            !p.hideContact && (p.contactName || p.contactNote)
+                                ? `<div class="fb-detail-contact-box">
+                                       ${p.contactName ? `<div><strong>Người liên hệ:</strong> ${esc(p.contactName)}</div>` : ''}
+                                       ${p.contactNote ? `<div><strong>Liên hệ khác:</strong> ${esc(p.contactNote)}</div>` : ''}
+                                   </div>`
+                                : p.hideContact
+                                  ? `<div class="fb-detail-contact-hidden">Thông tin liên hệ được ẩn — vui lòng nhắn tin trực tiếp qua FindBack.</div>`
+                                  : ''
                         }
                     </div>
 

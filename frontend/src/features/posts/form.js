@@ -1,4 +1,4 @@
-import { get } from '../../services/api.js';
+import { get, user } from '../../services/api.js';
 import { enums, opts, esc, link } from '../../components/ui.js';
 import { icon } from '../../components/icons.js';
 import { img } from '../../components/post-card.js';
@@ -44,6 +44,10 @@ export async function postForm(pid) {
     const dt = new Date((p ? Date.parse(p.eventAt) : Date.now()) + 7 * 3600000)
         .toISOString()
         .slice(0, 16);
+    const initContactName = p ? p.contactName || '' : user?.displayName || '';
+    const initContactPhone = p ? p.contactPhone || '' : user?.phone || '';
+    const initContactNote = p ? p.contactNote || '' : user?.email || '';
+    const initHideContact = Boolean(p?.hideContact);
 
     return `<div class="publish-head">
         <h1>${p ? 'Chỉnh sửa tin' : 'Đăng tin mới'}</h1>
@@ -74,7 +78,7 @@ export async function postForm(pid) {
 
             <div class="publish-grid-2">
                 <label>Thời điểm (giờ Việt Nam)<input name="eventAt" type="datetime-local" required value="${dt}"></label>
-                <label class="publish-reward-check"><input type="checkbox" name="hasReward" ${p?.hasReward ? 'checked' : ''} style="width:auto"> ${icon('gift', 'ico-sm')}<span>Có hậu tạ cho người tìm thấy</span></label>
+                <label class="publish-reward-check" id="publish-reward-wrap"${defaultType === 'FOUND' ? ' hidden' : ''}><input type="checkbox" name="hasReward" ${defaultType === 'LOST' && p?.hasReward ? 'checked' : ''} style="width:auto"> ${icon('gift', 'ico-sm')}<span>Có hậu tạ cho người tìm thấy</span></label>
             </div>
 
             <details style="font-size:13px;color:#475569">
@@ -83,8 +87,7 @@ export async function postForm(pid) {
             </details>
 
             <div class="publish-footer">
-                ${p ? '' : '<button type="button" class="secondary" id="save-draft">Lưu bản nháp</button><button type="button" class="secondary" id="load-draft">Khôi phục</button>'}
-                ${link(p ? '/posts/' + p.id : '/', 'Hủy', 'secondary')}
+                <button type="button" class="secondary" id="post-cancel-btn">Hủy</button>
                 <button class="cta-orange" style="padding:0 22px">${p ? 'Cập nhật tin' : 'Đăng tin ngay'}</button>
             </div>
         </div>
@@ -102,6 +105,17 @@ export async function postForm(pid) {
                 <div class="preview" id="previews" style="margin-top:12px"></div>
                 <label style="flex-direction:row;align-items:center;gap:8px;margin-top:12px;font-size:13px"><input type="checkbox" name="useAI" checked> <span>Trích xuất đặc trưng bằng AI</span></label>
                 <p id="ai-progress" style="font-size:12px;margin:6px 0 0">Tin nhặt được cần ít nhất 1 ảnh.</p>
+            </div>
+
+            <div class="publish-aside-card">
+                <h3 class="publish-contact-head">${icon('phone', 'ico-sm')}<span>Thông tin liên hệ</span></h3>
+                <p class="publish-contact-sub">Tự điền sẵn từ hồ sơ cá nhân. Bạn có thể chỉnh sửa riêng cho tin này hoặc ẩn đi.</p>
+                <div class="publish-contact-fields${initHideContact ? ' is-hidden-contact' : ''}" id="publish-contact-fields">
+                    <label>Tên liên hệ<input name="contactName" maxlength="80" value="${esc(initContactName)}" placeholder="Họ tên hoặc biệt danh"></label>
+                    <label>Số điện thoại<input name="contactPhone" type="tel" maxlength="30" value="${esc(initContactPhone)}" placeholder="VD: 0912 345 678"></label>
+                    <label>Email / Zalo / Liên hệ khác<input name="contactNote" maxlength="160" value="${esc(initContactNote)}" placeholder="VD: email@domain.com hoặc Zalo"></label>
+                </div>
+                <label class="publish-contact-hide"><input type="checkbox" name="hideContact" id="post-hide-contact" ${initHideContact ? 'checked' : ''}><span>Ẩn thông tin liên hệ trên bài đăng (chỉ nhắn qua FindBack)</span></label>
             </div>
         </aside>
     </form>`;
@@ -218,9 +232,41 @@ export function mountPostForm(root) {
         { signal }
     );
 
+    const typeSelect = root.querySelector('select[name="type"]');
+    const rewardWrap = root.querySelector('#publish-reward-wrap');
+    const rewardInput = root.querySelector('input[name="hasReward"]');
+    if (typeSelect && rewardWrap) {
+        const syncRewardVisibility = () => {
+            const isFound = typeSelect.value === 'FOUND';
+            rewardWrap.hidden = isFound;
+            if (isFound && rewardInput) rewardInput.checked = false;
+        };
+        syncRewardVisibility();
+        typeSelect.addEventListener('change', syncRewardVisibility, { signal });
+    }
+
+    const hideContactCheck = root.querySelector('#post-hide-contact');
+    const contactFields = root.querySelector('#publish-contact-fields');
+    if (hideContactCheck && contactFields) {
+        const syncContactFields = () => {
+            contactFields.classList.toggle('is-hidden-contact', hideContactCheck.checked);
+        };
+        syncContactFields();
+        hideContactCheck.addEventListener('change', syncContactFields, { signal });
+    }
+
+    root.__reloadWards = (areaId, wardVal) => {
+        hiddenInput.value = wardVal || '';
+        searchInput.value = wardVal || '';
+        return loadWards(areaId, true);
+    };
+
     if (areaSelect.value) {
         loadWards(areaSelect.value, true);
     }
 
-    return () => ac.abort();
+    return () => {
+        delete root.__reloadWards;
+        ac.abort();
+    };
 }

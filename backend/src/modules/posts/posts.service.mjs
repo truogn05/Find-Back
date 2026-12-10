@@ -25,6 +25,8 @@ async function active(d, pid) {
     );
 }
 function formatPostView(p, u, imgs, location, extra = {}) {
+    const hideContact = Boolean(p.hide_contact);
+    const canSeeContact = !hideContact || u?.id === p.author_id || u?.role === 'ADMIN';
     return {
         location: location || null,
         id: p.id,
@@ -41,7 +43,11 @@ function formatPostView(p, u, imgs, location, extra = {}) {
         zone: p.zone || null,
         ward: p.ward || null,
         locationDetail: p.location_detail || null,
-        hasReward: Boolean(p.has_reward),
+        hasReward: p.type === 'LOST' ? Boolean(p.has_reward) : false,
+        hideContact,
+        contactName: canSeeContact ? p.contact_name || null : null,
+        contactPhone: canSeeContact ? p.contact_phone || null : null,
+        contactNote: canSeeContact ? p.contact_note || null : null,
         viewCount: Number(p.view_count || 0),
         eventAt: p.event_at,
         createdAt: p.created_at,
@@ -92,7 +98,7 @@ async function postView(d, p, u, { detailed = false } = {}) {
         ]);
         extra = {
             authorUsername: p.author_username || unameRow?.username || null,
-            authorPhone: p.author_phone || null,
+            authorPhone: p.hide_contact ? null : p.author_phone || null,
             authorAvatar: p.author_avatar || '',
             authorCreatedAt: p.author_created_at || null,
             authorVerified: Boolean(p.author_verified || p.author_phone_verified),

@@ -1,7 +1,7 @@
 import { text, uuid, fail } from '../../middlewares/security.mjs';
 import { isValidWardForProvince } from '../../database/vn-admin.mjs';
 
-async function fields(d, b) {
+async function fields(d, b, postType = b.type) {
     const title = text(b.title, 5, 120, 'Tiêu đề'),
         description = text(b.description, 10, 2000, 'Mô tả'),
         category = uuid(b.categoryId),
@@ -30,7 +30,29 @@ async function fields(d, b) {
     }
 
     const hasReward =
-        b.hasReward === true || b.hasReward === 1 || b.hasReward === '1' || b.hasReward === 'true'
+        postType === 'FOUND'
+            ? 0
+            : b.hasReward === true || b.hasReward === 1 || b.hasReward === '1' || b.hasReward === 'true'
+              ? 1
+              : 0;
+
+    let contactName = null;
+    if (b.contactName != null && String(b.contactName).trim() !== '') {
+        contactName = text(String(b.contactName), 1, 80, 'Tên liên hệ');
+    }
+    let contactPhone = null;
+    if (b.contactPhone != null && String(b.contactPhone).trim() !== '') {
+        contactPhone = text(String(b.contactPhone), 4, 30, 'Số điện thoại liên hệ');
+    }
+    let contactNote = null;
+    if (b.contactNote != null && String(b.contactNote).trim() !== '') {
+        contactNote = text(String(b.contactNote), 2, 160, 'Thông tin liên hệ khác');
+    }
+    const hideContact =
+        b.hideContact === true ||
+        b.hideContact === 1 ||
+        b.hideContact === '1' ||
+        b.hideContact === 'true'
             ? 1
             : 0;
 
@@ -43,6 +65,10 @@ async function fields(d, b) {
         ward,
         locationDetail,
         hasReward,
+        contactName,
+        contactPhone,
+        contactNote,
+        hideContact,
     ];
 }
 

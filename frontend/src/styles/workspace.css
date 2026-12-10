@@ -3191,3 +3191,144 @@ dialog.password-modal::backdrop {
 :root[data-theme='dark'] .optional-tag {
     color: #94a3b8;
 }
+
+.publish-contact-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.publish-contact-head svg {
+    color: #0d5c4d;
+}
+
+.publish-contact-sub {
+    margin: 0 0 12px;
+    font-size: 12.5px;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+.publish-contact-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: opacity 0.15s ease;
+}
+
+.publish-contact-fields.is-hidden-contact {
+    opacity: 0.45;
+}
+
+.publish-contact-hide {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #334155;
+    cursor: pointer;
+}
+
+.publish-contact-hide input {
+    width: auto;
+    margin-top: 2px;
+}
+
+.fb-choice-dialog {
+    border: 1px solid #e5ece9;
+    border-radius: 18px;
+    padding: 0;
+    max-width: 440px;
+    width: calc(100% - 32px);
+    box-shadow: 0 20px 44px rgba(15, 41, 36, 0.2);
+}
+
+.fb-choice-dialog::backdrop {
+    background: rgba(15, 41, 36, 0.45);
+    backdrop-filter: blur(2px);
+}
+
+.fb-choice-box {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.fb-choice-box h2 {
+    margin: 0;
+    font-size: 17px;
+    color: #0f2924;
+}
+
+.fb-choice-box p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #475569;
+}
+
+.fb-choice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.fb-detail-contact-box {
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8faf9;
+    border: 1px solid #e5ece9;
+    font-size: 13px;
+    color: #334155;
+    display: grid;
+    gap: 4px;
+}
+
+.fb-detail-contact-hidden {
+    margin-top: 4px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+:root[data-theme='dark'] .publish-contact-sub,
+:root[data-theme='dark'] .fb-detail-contact-hidden {
+    color: #94a3b8;
+}
+
+:root[data-theme='dark'] .publish-contact-hide {
+    border-top-color: #203833;
+    color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .fb-choice-dialog {
+    background: #12201d;
+    border-color: #29423c;
+}
+
+:root[data-theme='dark'] .fb-choice-box h2 {
+    color: #e2ebe8;
+}
+
+:root[data-theme='dark'] .fb-choice-box p,
+:root[data-theme='dark'] .fb-detail-contact-box {
+    color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .fb-detail-contact-box,
+:root[data-theme='dark'] .fb-detail-contact-hidden {
+    background: #0e1917;
+    border-color: #29423c;
+}

@@ -153,10 +153,10 @@ export async function createPost(ctx) {
     const type = choice(b.type, ['LOST', 'FOUND']);
     if (files.length > 3 || (type === 'FOUND' && !files.length))
         fail(422, 'INVALID_FIELD', 'Tin nhặt được cần 1–3 ảnh, tin mất đồ tối đa 3 ảnh.');
-    const vals = await fields(d, b),
+    const vals = await fields(d, b, type),
         pid = id();
     await d.run(
-        'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,ward,location_detail,has_reward,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,ward,location_detail,has_reward,contact_name,contact_phone,contact_note,hide_contact,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         pid,
         u.id,
         type,
@@ -177,7 +177,7 @@ export async function updatePost(ctx) {
     version(old, b);
     if (!['OPEN', 'PENDING', 'REJECTED'].includes(old.status) || (await active(d, old.id)))
         conflict();
-    const vals = await fields(d, b);
+    const vals = await fields(d, b, old.type);
     const imgs = await d.all(
         'SELECT * FROM post_images WHERE post_id=? ORDER BY sort_order',
         old.id
@@ -207,7 +207,7 @@ export async function updatePost(ctx) {
         await d.run('UPDATE post_images SET sort_order=? WHERE id=?', i, retained[i].id);
     await addImages(d, old.id, files, b.imageFeatures || [], retained.length, ctx);
     await d.run(
-        "UPDATE posts SET title=?,description=?,category_id=?,area_id=?,event_at=?,ward=?,location_detail=?,has_reward=?,status='PENDING',moderation_reason=NULL,version=version+1,updated_at=? WHERE id=?",
+        "UPDATE posts SET title=?,description=?,category_id=?,area_id=?,event_at=?,ward=?,location_detail=?,has_reward=?,contact_name=?,contact_phone=?,contact_note=?,hide_contact=?,status='PENDING',moderation_reason=NULL,version=version+1,updated_at=? WHERE id=?",
         ...vals,
         now(),
         old.id

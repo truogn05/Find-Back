@@ -2,6 +2,7 @@ import { get, post, api, user, token, setSession, prefetchApi } from '../service
 import { $, app } from '../utils/dom.js';
 import { empty, esc, btn, link, fm } from '../components/ui.js';
 import { toast } from '../components/toast.js';
+import { choose } from '../components/dialog.js';
 import { hydrate } from '../components/post-card.js';
 import { viewState } from '../stores/view-state.js';
 import { header } from '../layouts/header.js';
@@ -19,7 +20,12 @@ import { chat, claimDetail } from '../features/claims/pages.js';
 import { notifications } from '../features/notifications/page.js';
 import { adminHome, adminList, caseDetail } from '../features/admin/pages.js';
 
-export function nav(p, replace = false) {
+export async function nav(p, replace = false, { skipGuard = false } = {}) {
+    if (!skipGuard && typeof viewState.beforeLeave === 'function') {
+        const ok = await viewState.beforeLeave(p);
+        if (!ok) return;
+        viewState.beforeLeave = null;
+    }
     history[replace ? 'replaceState' : 'pushState']({}, '', p);
     scrollTo(0, 0);
     render();
@@ -119,6 +125,7 @@ export async function render() {
     const controller = new AbortController();
     viewState.controller = controller;
     const { signal } = controller;
+    viewState.beforeLeave = null;
     viewState.cleanup?.();
     viewState.cleanup = null;
     clearInterval(viewState.timer);
@@ -437,40 +444,191 @@ export async function render() {
                 cleanupPicker?.();
                 return;
             }
+            const f = app.querySelector('[data-form=post]');
+            const cancelBtn = $('#post-cancel-btn');
+            let removeUnload = null;
+
             viewState.cleanup = () => {
+                removeUnload?.();
+                viewState.beforeLeave = null;
                 cleanupForm?.();
                 cleanupPicker?.();
             };
-            if (p === '/new') {
-                const f = app.querySelector('[data-form=post]'),
-                    key = 'findback-draft:' + user.id;
-                $('#save-draft').onclick = () => {
+
+            if (p !== '/new') {
+                if (cancelBtn && f?.dataset.id) {
+                    cancelBtn.onclick = () => nav('/posts/' + f.dataset.id);
+                }
+            } else if (f) {
+                const key = 'findback-draft:' + user.id;
+                const initSnapshot = {
+                    contactName: f.elements.contactName?.value || '',
+                    contactPhone: f.elements.contactPhone?.value || '',
+                    contactNote: f.elements.contactNote?.value || '',
+                };
+
+                const readDraft = () => {
+                    try {
+                        const raw = localStorage.getItem(key);
+                        if (!raw) return null;
+                        const parsed = JSON.parse(raw);
+                        return parsed && typeof parsed === 'object' ? parsed : null;
+                    } catch {
+                        return null;
+                    }
+                };
+                const writeDraft = (data) => {
+                    try {
+                        localStorage.setItem(key, JSON.stringify(data));
+                    } catch {}
+                };
+                const clearDraft = () => {
+                    try {
+                        localStorage.removeItem(key);
+                    } catch {}
+                };
+
+                const collectDraft = () => {
                     const b = fm(f);
                     delete b.images;
                     delete b.keep;
-                    localStorage.setItem(key, JSON.stringify(b));
-                    toast('Đã lưu bản nháp văn bản trên thiết bị; ảnh không được lưu.');
+                    b.hasReward = b.type === 'LOST' && Boolean(f.elements.hasReward?.checked);
+                    b.hideContact = Boolean(f.elements.hideContact?.checked);
+                    return b;
                 };
-                $('#load-draft').onclick = () => {
-                    try {
-                        const b = JSON.parse(localStorage.getItem(key) || '{}');
-                        for (const k of [
-                            'type',
-                            'categoryId',
-                            'title',
-                            'description',
-                            'areaId',
-                            'eventAt',
-                            'lat',
-                            'lng',
-                            'precision',
-                        ])
-                            if (b[k] != null && f.elements[k]) f.elements[k].value = b[k];
-                        toast('Đã khôi phục văn bản; kiểm tra lại vị trí và ảnh.');
-                    } catch {
-                        toast('Không đọc được bản nháp.');
+
+                const isDirty = () => {
+                    const hasFiles = Boolean(f.elements.images?.files?.length);
+                    if (hasFiles) return true;
+                    const fields = [
+                        'title',
+                        'description',
+                        'categoryId',
+                        'areaId',
+                        'ward',
+                        'locationDetail',
+                        'lat',
+                        'lng',
+                    ];
+                    if (fields.some((k) => String(f.elements[k]?.value || '').trim() !== '')) {
+                        return true;
+                    }
+                    if (f.elements.type?.value === 'LOST' && f.elements.hasReward?.checked) {
+                        return true;
+                    }
+                    if (f.elements.hideContact?.checked) return true;
+                    if ((f.elements.contactName?.value || '') !== initSnapshot.contactName) return true;
+                    if ((f.elements.contactPhone?.value || '') !== initSnapshot.contactPhone) return true;
+                    if ((f.elements.contactNote?.value || '') !== initSnapshot.contactNote) return true;
+                    return false;
+                };
+
+                const applyDraft = (b) => {
+                    for (const k of [
+                        'type',
+                        'categoryId',
+                        'title',
+                        'description',
+                        'areaId',
+                        'locationDetail',
+                        'eventAt',
+                        'lat',
+                        'lng',
+                        'precision',
+                        'contactName',
+                        'contactPhone',
+                        'contactNote',
+                    ]) {
+                        if (b[k] != null && f.elements[k]) f.elements[k].value = b[k];
+                    }
+                    if (f.elements.hasReward) {
+                        f.elements.hasReward.checked = b.type === 'LOST' && Boolean(b.hasReward);
+                    }
+                    if (f.elements.hideContact) {
+                        f.elements.hideContact.checked = Boolean(b.hideContact);
+                    }
+                    f.elements.type?.dispatchEvent(new Event('change'));
+                    f.elements.hideContact?.dispatchEvent(new Event('change'));
+                    if (b.areaId) {
+                        app.__reloadWards?.(b.areaId, b.ward || '');
                     }
                 };
+
+                viewState.beforeLeave = async () => {
+                    if (!isDirty()) return true;
+                    const hasOld = Boolean(readDraft());
+                    const ans = await choose(
+                        'Lưu bài đang viết làm bản nháp?',
+                        hasOld
+                            ? 'Tài khoản đang có sẵn một bản nháp khác. Lưu bài này sẽ ghi đè bản nháp cũ. (Ảnh đã chọn sẽ không được lưu.)'
+                            : 'Bạn đang điền dở bài đăng. Bạn có muốn lưu làm bản nháp để tiếp tục sau không? (Ảnh đã chọn sẽ không được lưu.)',
+                        [
+                            {
+                                value: 'save',
+                                label: hasOld ? 'Ghi đè bản nháp & rời đi' : 'Lưu bản nháp & rời đi',
+                                cls: 'primary',
+                            },
+                            { value: 'discard', label: 'Không lưu, rời đi', cls: 'danger' },
+                            { value: 'stay', label: 'Ở lại tiếp tục viết', cls: 'secondary' },
+                        ]
+                    );
+                    if (ans === 'save') {
+                        writeDraft(collectDraft());
+                        toast('Đã lưu bản nháp.');
+                        return true;
+                    }
+                    return ans === 'discard';
+                };
+
+                if (cancelBtn) {
+                    cancelBtn.onclick = async () => {
+                        if (history.length > 1) {
+                            const ok = await viewState.beforeLeave?.();
+                            if (!ok) return;
+                            viewState.beforeLeave = null;
+                            history.back();
+                        } else {
+                            nav('/');
+                        }
+                    };
+                }
+
+                const onBeforeUnload = (ev) => {
+                    if (!isDirty()) return;
+                    ev.preventDefault();
+                    ev.returnValue = '';
+                };
+                addEventListener('beforeunload', onBeforeUnload);
+                removeUnload = () => removeEventListener('beforeunload', onBeforeUnload);
+
+                const existingDraft = readDraft();
+                if (existingDraft) {
+                    Promise.resolve().then(async () => {
+                        if (e !== viewState.epoch) return;
+                        const choice = await choose(
+                            'Tiếp tục bản nháp trước đó?',
+                            'Tài khoản của bạn đang có một bài đăng chưa hoàn tất. Bạn muốn xử lý bản nháp này như thế nào?',
+                            [
+                                { value: 'apply', label: 'Tiếp tục bài nháp', cls: 'primary' },
+                                { value: 'delete', label: 'Xóa bản nháp', cls: 'danger' },
+                                {
+                                    value: 'keep',
+                                    label: 'Giữ nháp, tạo bài mới',
+                                    cls: 'secondary',
+                                },
+                            ]
+                        );
+                        if (e !== viewState.epoch) return;
+                        if (choice === 'apply') {
+                            applyDraft(existingDraft);
+                            clearDraft();
+                            toast('Đã khôi phục bản nháp; kiểm tra lại vị trí và ảnh.');
+                        } else if (choice === 'delete') {
+                            clearDraft();
+                            toast('Đã xóa bản nháp cũ.');
+                        }
+                    });
+                }
             }
         }
         if (p.startsWith('/claims/')) {

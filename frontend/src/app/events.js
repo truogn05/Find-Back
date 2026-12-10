@@ -154,7 +154,11 @@ app.addEventListener('submit', async (e) => {
                         areaId: b.areaId,
                         ward: b.ward || null,
                         locationDetail: b.locationDetail || null,
-                        hasReward: !!b.hasReward,
+                        hasReward: b.type === 'LOST' && !!b.hasReward,
+                        contactName: b.contactName || null,
+                        contactPhone: b.contactPhone || null,
+                        contactNote: b.contactNote || null,
+                        hideContact: !!b.hideContact,
                         eventAt: b.eventAt + ':00+07:00',
                         keepImageIds: new FormData(f).getAll('keep'),
                         imageFeatures: features,
@@ -169,7 +173,8 @@ app.addEventListener('submit', async (e) => {
                         ? 'Đã đăng; một số ảnh chưa có đặc trưng AI.'
                         : 'Đã gửi tin để kiểm duyệt.'
                 );
-                nav('/posts/' + r.data.id);
+                viewState.beforeLeave = null;
+                nav('/posts/' + r.data.id, false, { skipGuard: true });
             } else {
                 $('#ai-progress').textContent = 'Đang trích xuất đặc trưng…';
                 const v = await embed(files[0]);

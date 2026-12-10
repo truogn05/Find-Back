@@ -310,6 +310,16 @@ export async function runMigrations({ db, pool }) {
                 );
             },
         },
+        {
+            version: '010_post_contact_fields',
+            name: 'Add per-post contact fields and hide_contact flag on posts',
+            async up() {
+                await addColumnIfMissing('posts', 'contact_name', 'TEXT');
+                await addColumnIfMissing('posts', 'contact_phone', 'TEXT');
+                await addColumnIfMissing('posts', 'contact_note', 'TEXT');
+                await addColumnIfMissing('posts', 'hide_contact', 'INTEGER NOT NULL DEFAULT 0');
+            },
+        },
     ];
 
     for (const m of migrations) {
