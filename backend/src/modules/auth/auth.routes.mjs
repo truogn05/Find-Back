@@ -2,6 +2,7 @@ import { resendRegistration, verifyRegistration } from './registration.service.m
 import {
     health,
     sendRegisterOtp,
+    verifyRegisterOtp,
     registerUser,
     login,
     refreshSession,
@@ -12,6 +13,7 @@ import { registerUsers } from '../users/users.routes.mjs';
 export function register(route) {
     route('GET', '/health', 'public', health);
     route('POST', '/auth/register-otp', 'public', sendRegisterOtp);
+    route('POST', '/auth/register-otp/verify', 'public', verifyRegisterOtp);
     route('POST', '/auth/register', 'public', registerUser);
     route('POST', '/auth/register/resend', 'public', resendRegistration);
     route('POST', '/auth/register/verify', 'public', verifyRegistration);

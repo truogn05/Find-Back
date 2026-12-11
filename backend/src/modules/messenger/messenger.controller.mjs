@@ -2,6 +2,8 @@ import { id, now } from '../../database/connection.mjs';
 import { fail, uuid, text, choice, rate } from '../../middlewares/security.mjs';
 import { save, sanitize, load } from '../../integrations/storage/images.mjs';
 import { requireRow, conflict, other, notice, postFor, limit } from '../common/access.mjs';
+import { statePost } from '../posts/posts.service.mjs';
+import { stateClaim, cancelOthers } from '../claims/claims.service.mjs';
 
 async function member(d, cid, uid) {
     return requireRow(
@@ -24,9 +26,26 @@ async function blocked(d, a, b) {
     ));
 }
 
+async function findConversationClaim(d, postId, uid, peerId) {
+    if (!postId) return null;
+    return d.get(
+        `SELECT * FROM claims
+         WHERE (found_post_id=? OR lost_post_id=?)
+           AND ((finder_id=? AND claimant_id=?) OR (finder_id=? AND claimant_id=?))
+         ORDER BY CASE status WHEN 'ACCEPTED' THEN 0 WHEN 'COMPLETED' THEN 1 WHEN 'SUBMITTED' THEN 2 ELSE 3 END, created_at DESC
+         LIMIT 1`,
+        postId,
+        postId,
+        uid,
+        peerId,
+        peerId,
+        uid
+    );
+}
+
 async function view(d, c, uid) {
     const peerId = other(c, uid);
-    const [person, own, remote, last, post, presence, isBlocked] = await Promise.all([
+    const [person, own, remote, last, post, presence, isBlocked, claim] = await Promise.all([
         d.get('SELECT id,display_name,username,avatar_key,status FROM users WHERE id=?', peerId),
         d.get(
             'SELECT * FROM conversation_members WHERE conversation_id=? AND user_id=?',
@@ -42,11 +61,12 @@ async function view(d, c, uid) {
             'SELECT * FROM chat_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT 1',
             c.id
         ),
-        d.get('SELECT id,title,status FROM posts WHERE id=?', c.post_id),
+        d.get('SELECT id,title,status,type,author_id FROM posts WHERE id=?', c.post_id),
         d.get('SELECT seen_at FROM presence WHERE user_id=?', peerId),
         blocked(d, uid, peerId),
+        findConversationClaim(d, c.post_id, uid, peerId),
     ]);
-    const [unRow, unreadRow] = await Promise.all([
+    const [unRow, unreadRow, myReview] = await Promise.all([
         person && !person.username
             ? d.get('SELECT username FROM user_usernames WHERE user_id=?', peerId)
             : null,
@@ -56,6 +76,13 @@ async function view(d, c, uid) {
             uid,
             own?.read_at || ''
         ),
+        claim && claim.status === 'COMPLETED'
+            ? d.get(
+                  'SELECT rating,is_default FROM reviews WHERE claim_id=? AND reviewer_id=?',
+                  claim.id,
+                  uid
+              )
+            : null,
     ]);
     const peer = person
         ? { ...person, username: person.username || unRow?.username || null }
@@ -67,12 +94,51 @@ async function view(d, c, uid) {
               status: 'LOCKED',
           };
     const unread = Number(unreadRow?.n || 0);
+
+    let handover = null;
+    if (post) {
+        const mySide = claim ? (claim.finder_id === uid ? 'finder' : 'claimant') : null;
+        const myConfirmed = Boolean(
+            claim && mySide && claim[mySide + '_confirmed_at']
+        );
+        const peerConfirmed = Boolean(
+            claim &&
+                mySide &&
+                claim[(mySide === 'finder' ? 'claimant' : 'finder') + '_confirmed_at']
+        );
+        const confirmedCount = (myConfirmed ? 1 : 0) + (peerConfirmed ? 1 : 0);
+        const completed = claim?.status === 'COMPLETED' || post.status === 'RESOLVED';
+        const activeClaimAllowed = !claim || ['SUBMITTED', 'ACCEPTED'].includes(claim.status);
+        handover = {
+            postId: post.id,
+            postTitle: post.title,
+            postType: post.type,
+            postStatus: post.status,
+            claimId: claim?.id || null,
+            claimStatus: claim?.status || null,
+            myConfirmed,
+            peerConfirmed,
+            confirmedCount,
+            completed,
+            canConfirm:
+                c.status === 'ACTIVE' &&
+                !isBlocked &&
+                ['OPEN', 'RESERVED'].includes(post.status) &&
+                !myConfirmed &&
+                activeClaimAllowed,
+            canReview:
+                Boolean(claim && claim.status === 'COMPLETED') &&
+                (!myReview || Number(myReview.is_default || 0) === 1),
+        };
+    }
+
     return {
         id: c.id,
         status: c.status,
         requestedBy: c.requested_by,
         peer,
         post,
+        handover,
         own,
         remote,
         unread,
@@ -219,6 +285,117 @@ export async function listConversations({ d, u, q }) {
 }
 
 export const getConversation = async ({ d, u, p }) => view(d, await member(d, p.cid, u.id), u.id);
+
+export async function confirmConversationHandover({ d, u, p }) {
+    const c = await member(d, p.cid, u.id);
+    const peerId = other(c, u.id);
+    if (c.status !== 'ACTIVE' || (await blocked(d, u.id, peerId))) {
+        conflict('Cuộc trò chuyện chưa sẵn sàng để xác nhận bàn giao.');
+    }
+    const post = requireRow(await d.get('SELECT * FROM posts WHERE id=?', c.post_id));
+    if (!['OPEN', 'RESERVED'].includes(post.status)) {
+        conflict('Tin đăng này không còn ở trạng thái mở để bàn giao.');
+    }
+
+    let claim = await d.get(
+        `SELECT * FROM claims
+         WHERE (found_post_id=? OR lost_post_id=?)
+           AND ((finder_id=? AND claimant_id=?) OR (finder_id=? AND claimant_id=?))
+           AND status IN ('SUBMITTED','ACCEPTED')
+         ORDER BY CASE status WHEN 'ACCEPTED' THEN 0 ELSE 1 END, created_at DESC
+         LIMIT 1`,
+        post.id,
+        post.id,
+        u.id,
+        peerId,
+        peerId,
+        u.id
+    );
+
+    if (!claim) {
+        const otherActive = await d.get(
+            "SELECT id FROM claims WHERE (found_post_id=? OR lost_post_id=?) AND status IN ('ACCEPTED','DISPUTED')",
+            post.id,
+            post.id
+        );
+        if (otherActive) {
+            conflict('Tin đăng này đang được bàn giao trong một yêu cầu khác.');
+        }
+        const finderId =
+            post.type === 'FOUND'
+                ? post.author_id
+                : peerId === post.author_id
+                  ? u.id
+                  : peerId;
+        const claimantId =
+            post.type === 'FOUND'
+                ? peerId === post.author_id
+                    ? u.id
+                    : peerId
+                : post.author_id;
+        const cid = id();
+        const stamp = now();
+        await d.run(
+            'INSERT INTO claims(id,found_post_id,lost_post_id,claimant_id,finder_id,evidence,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
+            cid,
+            post.id,
+            post.type === 'LOST' ? post.id : null,
+            claimantId,
+            finderId,
+            'Xác nhận bàn giao trực tiếp qua tin nhắn.',
+            'ACCEPTED',
+            stamp,
+            stamp
+        );
+        if (post.status === 'OPEN') {
+            await statePost(d, post.id, 'RESERVED');
+        }
+        claim = await d.get('SELECT * FROM claims WHERE id=?', cid);
+    } else if (claim.status === 'SUBMITTED') {
+        const otherActive = await d.get(
+            "SELECT id FROM claims WHERE id<>? AND (found_post_id=? OR lost_post_id=?) AND status IN ('ACCEPTED','DISPUTED')",
+            claim.id,
+            claim.found_post_id,
+            claim.lost_post_id || claim.found_post_id
+        );
+        if (otherActive) {
+            conflict('Tin đăng này đang được bàn giao trong một yêu cầu khác.');
+        }
+        for (const pid of [claim.found_post_id, claim.lost_post_id].filter(Boolean)) {
+            const linked = await d.get('SELECT id,status FROM posts WHERE id=?', pid);
+            if (linked && linked.status === 'OPEN') {
+                await statePost(d, pid, 'RESERVED');
+            }
+        }
+        await stateClaim(d, claim, 'ACCEPTED');
+        await cancelOthers(d, claim);
+        claim = await d.get('SELECT * FROM claims WHERE id=?', claim.id);
+    }
+
+    const side = claim.finder_id === u.id ? 'finder' : 'claimant';
+    if (!claim[side + '_confirmed_at']) {
+        const stamp = now();
+        await d.run(
+            `UPDATE claims SET ${side}_confirmed_at=?,updated_at=? WHERE id=?`,
+            stamp,
+            stamp,
+            claim.id
+        );
+        await notice(d, peerId, `confirm:${claim.id}:${side}`, 'CONFIRMED', {
+            claimId: claim.id,
+        });
+        const fresh = await d.get('SELECT * FROM claims WHERE id=?', claim.id);
+        if (fresh.finder_confirmed_at && fresh.claimant_confirmed_at) {
+            await stateClaim(d, fresh, 'COMPLETED');
+            const postIds = [...new Set([fresh.found_post_id, fresh.lost_post_id].filter(Boolean))];
+            for (const pid of postIds) {
+                await statePost(d, pid, 'RESOLVED');
+            }
+        }
+    }
+
+    return view(d, c, u.id);
+}
 
 export async function decideConversation({ d, u, b, p }) {
     const c = await member(d, p.cid, u.id);

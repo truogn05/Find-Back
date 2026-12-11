@@ -210,6 +210,20 @@ function postFiltersSql(q, mode, u) {
         conds.push('p.category_id=?');
         params.push(categoryId);
     }
+    const categoryIdsRaw = q.get('categoryIds');
+    if (categoryIdsRaw) {
+        const ids = categoryIdsRaw
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean);
+        if (ids.length) {
+            conds.push(`p.category_id IN (${ids.map(() => '?').join(',')})`);
+            params.push(...ids);
+        }
+    }
+    if (q.get('hasReward') === '1' || q.get('reward') === '1') {
+        conds.push('p.has_reward=1');
+    }
     const areaId = q.get('areaId');
     if (areaId) {
         conds.push('p.area_id=?');
@@ -241,18 +255,21 @@ async function listPosts(d, u, q, mode) {
     const { conds, params } = postFiltersSql(q, mode, u);
     const keyword = (q.get('q') || '').trim().toLocaleLowerCase('vi');
     const locationQuery = (q.get('location') || '').trim().toLocaleLowerCase('vi');
+    const sortByReward = q.get('sort') === 'reward';
+    const orderBy = sortByReward
+        ? ' ORDER BY p.has_reward DESC, p.created_at DESC, p.id ASC'
+        : ' ORDER BY p.created_at DESC, p.id ASC';
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 24)));
+    const pageNum = Math.max(1, Math.floor(Number(q.get('page')) || 1));
     const isPg = dbInfo().isPg;
 
     if ((keyword || locationQuery) && !isPg) {
         const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
-        const rows = await d.all(
-            selectPost + where + ' ORDER BY p.created_at DESC,p.id ASC',
-            ...params
-        );
+        const rows = await d.all(selectPost + where + orderBy, ...params);
         const filtered = rows.filter((p) => {
             if (
                 keyword &&
-                !`${p.title} ${p.description} ${p.category_name || ''}`
+                !`${p.title} ${p.description} ${p.category_name || ''} ${p.area_name || ''} ${p.ward || ''} ${p.location_detail || ''}`
                     .toLocaleLowerCase('vi')
                     .includes(keyword)
             )
@@ -266,17 +283,43 @@ async function listPosts(d, u, q, mode) {
                 return false;
             return true;
         });
-        const out = page(filtered, q);
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const safePage = Math.min(pageNum, totalPages);
+        let out;
+        if (q.get('cursor')) {
+            out = page(filtered, q);
+            out.meta = {
+                ...out.meta,
+                page: 1,
+                limit,
+                total,
+                totalPages,
+            };
+        } else {
+            const start = (safePage - 1) * limit;
+            const slice = filtered.slice(start, start + limit);
+            out = {
+                data: slice,
+                meta: {
+                    page: safePage,
+                    limit,
+                    total,
+                    totalPages,
+                    nextCursor: start + limit < total ? slice.at(-1)?.id || null : null,
+                },
+            };
+        }
         out.data = await postViews(d, out.data, u);
         return { __page: out };
     }
 
     if (keyword && isPg) {
         conds.push(
-            '(LOWER(p.title) LIKE ? OR LOWER(p.description) LIKE ? OR LOWER(c.name) LIKE ?)'
+            "(LOWER(p.title) LIKE ? OR LOWER(p.description) LIKE ? OR LOWER(c.name) LIKE ? OR LOWER(a.name) LIKE ? OR LOWER(COALESCE(p.ward, '')) LIKE ? OR LOWER(COALESCE(p.location_detail, '')) LIKE ?)"
         );
         const pat = `%${keyword}%`;
-        params.push(pat, pat, pat);
+        params.push(pat, pat, pat, pat, pat, pat);
     }
     if (locationQuery && isPg) {
         conds.push(
@@ -290,7 +333,6 @@ async function listPosts(d, u, q, mode) {
     const countQuery =
         'SELECT COUNT(*) AS n FROM posts p JOIN categories c ON c.id=p.category_id JOIN areas a ON a.id=p.area_id' +
         baseWhere;
-    const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 12)));
     const pageConds = [...conds];
     const pageParams = [...params];
     const cursorId = q.get('cursor');
@@ -308,31 +350,51 @@ async function listPosts(d, u, q, mode) {
         }
         const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
         rows = await d.all(
-            selectPost + pageWhere + ' ORDER BY p.created_at DESC,p.id ASC LIMIT ?',
+            selectPost + pageWhere + orderBy + ' LIMIT ?',
             ...pageParams,
             limit + 1
         );
-    } else {
-        const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
-        [totalRow, rows] = await Promise.all([
-            d.get(countQuery, ...params),
-            d.all(
-                selectPost + pageWhere + ' ORDER BY p.created_at DESC,p.id ASC LIMIT ?',
-                ...pageParams,
-                limit + 1
-            ),
-        ]);
+        const total = Number(totalRow.n);
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const hasMore = rows.length > limit;
+        const slice = hasMore ? rows.slice(0, limit) : rows;
+        const data = await postViews(d, slice, u);
+        return {
+            __page: {
+                data,
+                meta: {
+                    page: 1,
+                    limit,
+                    total,
+                    totalPages,
+                    nextCursor: hasMore ? slice.at(-1)?.id || null : null,
+                },
+            },
+        };
     }
+
+    totalRow = await d.get(countQuery, ...params);
     const total = Number(totalRow.n);
-    const hasMore = rows.length > limit;
-    const slice = hasMore ? rows.slice(0, limit) : rows;
-    const data = await postViews(d, slice, u);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(pageNum, totalPages);
+    const offset = (safePage - 1) * limit;
+    const pageWhere = pageConds.length ? ' WHERE ' + pageConds.join(' AND ') : '';
+    rows = await d.all(
+        selectPost + pageWhere + orderBy + ' LIMIT ? OFFSET ?',
+        ...pageParams,
+        limit,
+        offset
+    );
+    const data = await postViews(d, rows, u);
     return {
         __page: {
             data,
             meta: {
-                nextCursor: hasMore ? slice.at(-1)?.id || null : null,
+                page: safePage,
+                limit,
                 total,
+                totalPages,
+                nextCursor: offset + rows.length < total ? rows.at(-1)?.id || null : null,
             },
         },
     };

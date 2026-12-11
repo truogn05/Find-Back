@@ -42,6 +42,37 @@ export function registrationDigest(challenge, code) {
         .update('signup:' + challenge + ':' + code)
         .digest('hex');
 }
+export function signRegistrationToken(email, ttlMs = 1200000) {
+    const payload = enc({
+        purpose: 'REGISTER_COMPLETE',
+        email: String(email || '').toLowerCase(),
+        exp: Date.now() + ttlMs,
+        jti: randomBytes(12).toString('hex'),
+    });
+    return payload + '.' + sign(payload);
+}
+export function verifyRegistrationToken(token) {
+    try {
+        const parts = String(token || '').split('.');
+        if (parts.length !== 2) return null;
+        const [payload, sig] = parts;
+        const expected = sign(payload);
+        if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) {
+            return null;
+        }
+        const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+        if (
+            parsed?.purpose !== 'REGISTER_COMPLETE' ||
+            typeof parsed.email !== 'string' ||
+            Number(parsed.exp) <= Date.now()
+        ) {
+            return null;
+        }
+        return parsed;
+    } catch {
+        return null;
+    }
+}
 const enc = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
 const sign = (v) => createHmac('sha256', secret).update(v).digest('base64url');
 export function jwt(u, sid) {

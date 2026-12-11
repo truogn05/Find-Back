@@ -2,6 +2,7 @@ import {
     createConversation,
     listConversations,
     getConversation,
+    confirmConversationHandover,
     decideConversation,
     updateConversationSettings,
     setTyping,
@@ -20,6 +21,12 @@ export function registerMessenger(route) {
     route('POST', '/messenger/conversations', 'user', createConversation);
     route('GET', '/messenger/conversations', 'user', listConversations);
     route('GET', '/messenger/conversations/:cid', 'user', getConversation);
+    route(
+        'POST',
+        '/messenger/conversations/:cid/handover/confirm',
+        'user',
+        confirmConversationHandover
+    );
     route('POST', '/messenger/conversations/:cid/decision', 'user', decideConversation);
     route('PATCH', '/messenger/conversations/:cid/settings', 'user', updateConversationSettings);
     route('POST', '/messenger/conversations/:cid/typing', 'user', setTyping);
