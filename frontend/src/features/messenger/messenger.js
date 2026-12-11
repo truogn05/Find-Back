@@ -10,9 +10,22 @@ function formatShortTime(iso) {
     return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
 }
 
+function formatFullDateTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    return d.toLocaleString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    });
+}
+
 // Messenger owns its own lifecycle, separate from the claim page.
 export async function messenger(root, ctx, cid) {
-    const { get, post, api, esc, user, toast, nav } = ctx;
+    const { get, post, api, esc, user, toast } = ctx;
     let disposed = false,
         active = cid || '',
         inboxTab = 'all',
@@ -21,6 +34,8 @@ export async function messenger(root, ctx, cid) {
         lastTyping = 0,
         replyId = null,
         reportTargetMid = null,
+        cachedList = [],
+        activeConv = null,
         controller = new AbortController(),
         blobCache = new Map(),
         running = false;
@@ -66,7 +81,7 @@ export async function messenger(root, ctx, cid) {
                     <input name="image" type="file" accept="image/jpeg,image/png,image/webp" hidden>
                 </label>
                 <div style="flex:1;min-width:0;display:grid;gap:4px">
-                    <div id="reply-preview" style="font-size:11px;color:#0d5c4d;font-weight:600" hidden></div>
+                    <div id="reply-preview" class="fb-reply-preview" hidden></div>
                     <input name="body" id="msg-body-input" type="text" placeholder="Nhập tin nhắn trao đổi..." maxlength="2000" autocomplete="off">
                 </div>
                 <button type="submit" class="primary" style="height:40px;border-radius:12px;padding:0 16px;font-size:13px">
@@ -220,44 +235,108 @@ export async function messenger(root, ctx, cid) {
         renderMediaGallery(rows);
     }
 
+    function closeMoreMenus() {
+        root.querySelectorAll('.fb-msg-more-wrap.is-open').forEach((wrap) => {
+            wrap.classList.remove('is-open');
+            const m = wrap.querySelector('.fb-msg-more-menu');
+            if (m) m.hidden = true;
+            const b = wrap.querySelector('[data-msg-more]');
+            b?.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    function renderThreadHead(c) {
+        const peerName = c.peer?.display_name || 'Người dùng FindBack';
+        const statusBadge = c.blocked
+            ? '<span class="badge hidden">Đã chặn</span>'
+            : c.status === 'REQUESTED'
+              ? '<span class="badge pending">Chờ chấp nhận</span>'
+              : '<span class="badge open">Đang trao đổi</span>';
+
+        const headHtml = `
+            <div class="fb-msg-peer">
+                <a href="/users/${esc(c.peer?.id || '')}" data-nav class="fb-msg-peer-link">
+                    <div class="fb-avatar-box" style="width:40px;height:40px;border-radius:11px;font-size:14px">
+                        ${avatarHtml(c.peer)}
+                        <span class="fb-online-dot${c.online ? ' is-online' : ''}"></span>
+                    </div>
+                    <div style="min-width:0">
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <strong style="font-size:14.5px;color:#0f2924">${esc(peerName)}</strong>
+                            ${statusBadge}
+                        </div>
+                        <div style="font-size:11.5px;color:#64748b">${c.online ? 'Đang hoạt động' : 'Ngoại tuyến'}</div>
+                    </div>
+                </a>
+            </div>
+            <div class="fb-msg-head-actions">
+                <button type="button" id="toggle-thread-search" class="fb-icon-btn" title="Tìm trong tin nhắn">
+                    ${icon('search', 'ico-sm', '1.8')}
+                </button>
+                <a href="/users/${esc(c.peer?.id || '')}" data-nav class="fb-util-btn" style="height:36px">
+                    ${icon('user', 'ico-xs', '1.8')}
+                    <span>Trang cá nhân</span>
+                </a>
+                <button type="button" id="toggle-right-panel" class="fb-icon-btn${showRightContext ? ' is-active' : ''}" title="Thông tin hội thoại">
+                    ${icon('panelRight', 'ico-sm', '1.8')}
+                </button>
+            </div>`;
+
+        if ($('#thread-head').dataset.sig !== headHtml) {
+            $('#thread-head').innerHTML = headHtml;
+            $('#thread-head').dataset.sig = headHtml;
+        }
+    }
+
     async function update() {
         if (disposed || running) return;
         running = true;
         try {
-            const list = await get('/messenger/conversations?tab=' + encodeURIComponent(inboxTab));
+            const targetActive = active;
+            const listReq = get('/messenger/conversations?tab=' + encodeURIComponent(inboxTab));
+            const threadReq = targetActive
+                ? Promise.all([
+                      get('/messenger/conversations/' + targetActive),
+                      get('/messenger/conversations/' + targetActive + '/messages'),
+                  ])
+                : Promise.resolve([null, null]);
+
+            const [list, [c, rows]] = await Promise.all([listReq, threadReq]);
             if (disposed) return;
+            cachedList = Array.isArray(list) ? list : [];
 
             const term = ($('#inbox-search')?.value || '').trim().toLowerCase();
-            const filtered = list.filter((c) =>
-                (c.peer?.display_name || '').toLowerCase().includes(term)
+            const filtered = cachedList.filter((item) =>
+                (item.peer?.display_name || '').toLowerCase().includes(term)
             );
 
             $('#inbox-list').innerHTML =
                 filtered
-                    .map((c) => {
-                        const isSel = active === c.id;
-                        const lastText = c.last?.body
-                            ? c.last.body
-                            : c.status === 'REQUESTED'
+                    .map((item) => {
+                        const isSel = active === item.id;
+                        const lastText = item.last?.body
+                            ? item.last.body
+                            : item.status === 'REQUESTED'
                               ? 'Chờ chấp nhận'
                               : 'Chưa có tin nhắn';
-                        return `<a class="fb-msg-item${isSel ? ' is-active' : ''}" href="/messenger/${esc(c.id)}" data-nav>
+                        const peerName = item.peer?.display_name || 'Người dùng FindBack';
+                        return `<a class="fb-msg-item${isSel ? ' is-active' : ''}" href="/messenger/${esc(item.id)}" data-open-conv="${esc(item.id)}">
                             <div class="fb-msg-item-avatar">
-                                ${avatarHtml(c.peer)}
-                                <span class="fb-online-dot${c.online ? ' is-online' : ''}"></span>
+                                ${avatarHtml(item.peer)}
+                                <span class="fb-online-dot${item.online ? ' is-online' : ''}"></span>
                             </div>
                             <div class="fb-msg-item-body">
                                 <div class="fb-msg-item-top">
                                     <span class="fb-msg-item-name">
-                                        <span>${esc(c.peer.display_name)}</span>
-                                        ${c.own.pinned ? icon('pin', 'ico-2xs', '2') : ''}
-                                        ${c.own.muted ? icon('bellOff', 'ico-2xs', '2') : ''}
+                                        <span>${esc(peerName)}</span>
+                                        ${item.own.pinned ? icon('pin', 'ico-2xs', '2') : ''}
+                                        ${item.own.muted ? icon('bellOff', 'ico-2xs', '2') : ''}
                                     </span>
-                                    <span class="fb-msg-item-time">${esc(formatShortTime(c.last?.created_at))}</span>
+                                    <span class="fb-msg-item-time">${esc(formatShortTime(item.last?.created_at))}</span>
                                 </div>
                                 <div class="fb-msg-item-bottom">
                                     <p class="fb-msg-item-last">${esc(lastText)}</p>
-                                    ${c.unread ? `<span class="fb-msg-unread">${c.unread}</span>` : ''}
+                                    ${item.unread ? `<span class="fb-msg-unread">${item.unread}</span>` : ''}
                                 </div>
                             </div>
                         </a>`;
@@ -266,20 +345,18 @@ export async function messenger(root, ctx, cid) {
                 '<div style="padding:28px 14px;text-align:center;font-size:12.5px;color:#94a3b8">Không có cuộc trò chuyện nào trong mục này.</div>';
 
             if (!active) {
+                activeConv = null;
                 $('#thread-head').innerHTML =
                     '<div><strong style="font-size:15px">Chọn cuộc trò chuyện</strong><div style="font-size:12px;color:#64748b">Hoặc mở một tin đăng để liên hệ với người đăng.</div></div>';
+                $('#thread-head').dataset.sig = '';
                 $('#pending-banner').hidden = true;
                 $('#thread-compose').hidden = true;
                 $('#thread-quick-chips').hidden = true;
                 renderRightPanel(null, []);
                 return;
             }
-
-            const [c, rows] = await Promise.all([
-                get('/messenger/conversations/' + active),
-                get('/messenger/conversations/' + active + '/messages'),
-            ]);
-            if (disposed) return;
+            if (targetActive !== active || !c || !rows) return;
+            activeConv = c;
 
             // Check prefilled message from post detail
             const prefillKey = 'fb_prefill_chat:' + active;
@@ -289,45 +366,7 @@ export async function messenger(root, ctx, cid) {
                 sessionStorage.removeItem(prefillKey);
             }
 
-            const statusBadge = c.blocked
-                ? '<span class="badge hidden">Đã chặn</span>'
-                : c.status === 'REQUESTED'
-                  ? '<span class="badge pending">Chờ chấp nhận</span>'
-                  : '<span class="badge open">Đang trao đổi</span>';
-
-            const headHtml = `
-                <div class="fb-msg-peer">
-                    <a href="/users/${esc(c.peer.id)}" data-nav class="fb-msg-peer-link">
-                        <div class="fb-avatar-box" style="width:40px;height:40px;border-radius:11px;font-size:14px">
-                            ${avatarHtml(c.peer)}
-                            <span class="fb-online-dot${c.online ? ' is-online' : ''}"></span>
-                        </div>
-                        <div style="min-width:0">
-                            <div style="display:flex;align-items:center;gap:8px">
-                                <strong style="font-size:14.5px;color:#0f2924">${esc(c.peer.display_name)}</strong>
-                                ${statusBadge}
-                            </div>
-                            <div style="font-size:11.5px;color:#64748b">${c.online ? 'Đang hoạt động' : 'Ngoại tuyến'}</div>
-                        </div>
-                    </a>
-                </div>
-                <div class="fb-msg-head-actions">
-                    <button type="button" id="toggle-thread-search" class="fb-icon-btn" title="Tìm trong tin nhắn">
-                        ${icon('search', 'ico-sm', '1.8')}
-                    </button>
-                    <a href="/users/${esc(c.peer.id)}" data-nav class="fb-util-btn" style="height:36px">
-                        ${icon('user', 'ico-xs', '1.8')}
-                        <span>Trang cá nhân</span>
-                    </a>
-                    <button type="button" id="toggle-right-panel" class="fb-icon-btn${showRightContext ? ' is-active' : ''}" title="Thông tin hội thoại">
-                        ${icon('panelRight', 'ico-sm', '1.8')}
-                    </button>
-                </div>`;
-
-            if ($('#thread-head').dataset.sig !== headHtml) {
-                $('#thread-head').innerHTML = headHtml;
-                $('#thread-head').dataset.sig = headHtml;
-            }
+            renderThreadHead(c);
 
             const banner = $('#pending-banner');
             if (c.status === 'REQUESTED' && !c.blocked) {
@@ -352,7 +391,7 @@ export async function messenger(root, ctx, cid) {
             $('#thread-quick-chips').hidden = !canChat;
             $('#thread-typing').textContent =
                 c.remote?.typing_until && Date.parse(c.remote.typing_until) > Date.now()
-                    ? `${c.peer.display_name} đang nhập…`
+                    ? `${c.peer?.display_name || 'Người dùng'} đang nhập…`
                     : '';
 
             const sig = JSON.stringify([
@@ -368,35 +407,49 @@ export async function messenger(root, ctx, cid) {
                 const box = $('#thread-messages');
                 box.innerHTML =
                     rows
-                        .map((m) => {
+                        .map((m, idx) => {
                             const mine = m.sender_id === user.id;
-                            const receipt = mine
+                            const isLatestMine = mine && idx === rows.length - 1 && !m.removed_at;
+                            const receiptText = isLatestMine
                                 ? c.remote?.read_at >= m.created_at
-                                    ? ' · Đã xem'
+                                    ? 'Đã xem'
                                     : c.remote?.delivered_at >= m.created_at
-                                      ? ' · Đã nhận'
-                                      : ' · Đã gửi'
+                                      ? 'Đã nhận'
+                                      : 'Đã gửi'
                                 : '';
+                            const fullTime = formatFullDateTime(m.created_at);
                             const replyText = m.reply_id
                                 ? rows.find((r) => r.id === m.reply_id)?.body?.slice(0, 80) ||
                                   'Tin trước đó'
                                 : '';
+                            const msgPreview = m.body
+                                ? m.body.slice(0, 70)
+                                : m.image
+                                  ? 'Hình ảnh đính kèm'
+                                  : 'Tin nhắn';
+                            const moreMenu = m.removed_at
+                                ? ''
+                                : `<div class="fb-msg-more-wrap">
+                                       <button type="button" class="fb-msg-more-btn" data-msg-more="${esc(m.id)}" aria-label="Tùy chọn tin nhắn" aria-expanded="false">
+                                           ${icon('moreVertical', 'ico-xs', '2')}
+                                       </button>
+                                       <div class="fb-msg-more-menu" hidden role="menu">
+                                           <button type="button" role="menuitem" data-message="${esc(m.id)}" data-msg-body="${esc(msgPreview)}" data-chat-action="reply">Trả lời</button>
+                                           <button type="button" role="menuitem" class="${mine ? 'is-danger' : ''}" data-message="${esc(m.id)}" data-chat-action="${mine ? 'recall' : 'report'}">${mine ? 'Thu hồi' : 'Báo cáo'}</button>
+                                       </div>
+                                   </div>`;
                             return `<div class="fb-bubble-row${mine ? ' is-mine' : ''}">
-                                <div class="fb-bubble">
-                                    ${replyText ? `<div style="font-size:11px;opacity:0.78;border-left:2px solid currentColor;padding-left:6px;margin-bottom:4px">Trả lời: ${esc(replyText)}</div>` : ''}
-                                    ${m.image ? `<img class="fb-bubble-img" data-chat-image="${esc(m.image)}" alt="Ảnh đính kèm">` : ''}
-                                    ${m.body ? `<div>${esc(m.body)}</div>` : ''}
-                                    <div class="fb-bubble-meta">
-                                        <span>${esc(formatShortTime(m.created_at))}${receipt}</span>
-                                        ${
-                                            m.removed_at
-                                                ? ''
-                                                : `<span class="v2-message-actions">
-                                                       <button type="button" data-message="${esc(m.id)}" data-chat-action="reply">Trả lời</button>
-                                                       <button type="button" data-message="${esc(m.id)}" data-chat-action="${mine ? 'recall' : 'report'}">${mine ? 'Thu hồi' : 'Báo cáo'}</button>
-                                                   </span>`
-                                        }
+                                <div class="fb-bubble-col">
+                                    <div class="fb-bubble-line">
+                                        ${moreMenu}
+                                        <div class="fb-bubble" tabindex="0">
+                                            ${fullTime ? `<span class="fb-bubble-tooltip" role="tooltip">${esc(fullTime)}</span>` : ''}
+                                            ${replyText ? `<div class="fb-bubble-reply">Trả lời: ${esc(replyText)}</div>` : ''}
+                                            ${m.image ? `<img class="fb-bubble-img" data-chat-image="${esc(m.image)}" alt="Ảnh đính kèm">` : ''}
+                                            ${m.body ? `<div>${esc(m.body)}</div>` : ''}
+                                        </div>
                                     </div>
+                                    ${receiptText ? `<div class="fb-bubble-meta"><span>${esc(receiptText)}</span></div>` : ''}
                                 </div>
                             </div>`;
                         })
@@ -431,6 +484,61 @@ export async function messenger(root, ctx, cid) {
     root.addEventListener(
         'click',
         safe(async (e) => {
+            const convLink = e.target.closest('[data-open-conv]');
+            if (convLink && !e.ctrlKey && !e.metaKey && e.button === 0) {
+                e.preventDefault();
+                closeMoreMenus();
+                const nextCid = convLink.dataset.openConv;
+                if (!nextCid || nextCid === active) return;
+                active = nextCid;
+                history.pushState({}, '', '/messenger/' + nextCid);
+                root.querySelectorAll('.fb-msg-item').forEach((item) => {
+                    item.classList.toggle('is-active', item.dataset.openConv === nextCid);
+                });
+                replyId = null;
+                const preview = $('#reply-preview');
+                if (preview) {
+                    preview.hidden = true;
+                    preview.innerHTML = '';
+                }
+                signature = '';
+                const quickConv = cachedList.find((x) => x.id === nextCid);
+                if (quickConv) renderThreadHead(quickConv);
+                const msgBox = $('#thread-messages');
+                if (msgBox) {
+                    msgBox.innerHTML =
+                        '<div style="margin:auto;text-align:center;color:#94a3b8;font-size:13px">Đang tải tin nhắn…</div>';
+                }
+                running = false;
+                await update();
+                return;
+            }
+            const moreBtn = e.target.closest('[data-msg-more]');
+            if (moreBtn) {
+                e.stopPropagation();
+                const wrap = moreBtn.closest('.fb-msg-more-wrap');
+                const menu = wrap?.querySelector('.fb-msg-more-menu');
+                const willOpen = !wrap?.classList.contains('is-open');
+                closeMoreMenus();
+                if (wrap && menu && willOpen) {
+                    wrap.classList.add('is-open');
+                    menu.hidden = false;
+                    moreBtn.setAttribute('aria-expanded', 'true');
+                }
+                return;
+            }
+            if (e.target.closest('#cancel-reply-btn')) {
+                replyId = null;
+                const preview = $('#reply-preview');
+                if (preview) {
+                    preview.hidden = true;
+                    preview.innerHTML = '';
+                }
+                return;
+            }
+            if (!e.target.closest('.fb-msg-more-wrap')) {
+                closeMoreMenus();
+            }
             const tabBtn = e.target.closest('[data-itab]');
             if (tabBtn) {
                 inboxTab = tabBtn.dataset.itab;
@@ -509,8 +617,31 @@ export async function messenger(root, ctx, cid) {
             const el = e.target.closest('[data-chat-action]');
             if (!el || !active) return;
             const a = el.dataset.chatAction;
+            if (a === 'reply') {
+                closeMoreMenus();
+                replyId = el.dataset.message;
+                const preview = $('#reply-preview');
+                const targetText = el.dataset.msgBody || 'Tin nhắn';
+                preview.innerHTML = `<span>Đang trả lời: ${esc(targetText)}</span><button type="button" id="cancel-reply-btn" aria-label="Hủy trả lời">${icon('x', 'ico-2xs', '2.2')}</button>`;
+                preview.hidden = false;
+                $('#msg-body-input')?.focus();
+                return;
+            }
+            if (a === 'report') {
+                closeMoreMenus();
+                reportTargetMid = el.dataset.message;
+                $('#msg-report-dialog')?.showModal();
+                return;
+            }
+            if (a === 'recall') {
+                closeMoreMenus();
+                await post('/messenger/messages/' + el.dataset.message + '/recall');
+                toast('Đã thu hồi tin nhắn.');
+                signature = '';
+                await update();
+                return;
+            }
             const base = '/messenger/conversations/' + active;
-            const conv = await get(base);
             if (a === 'accept' || a === 'decline') {
                 await post(base + '/decision', {
                     status: a === 'accept' ? 'ACTIVE' : 'DECLINED',
@@ -523,30 +654,16 @@ export async function messenger(root, ctx, cid) {
                     );
                 }
             } else if (['pin', 'archive', 'mute'].includes(a)) {
+                const conv = activeConv || (await get(base));
                 const key = { pin: 'pinned', archive: 'archived', mute: 'muted' }[a];
                 await api(base + '/settings', 'PATCH', { [key]: !conv.own[key] });
                 toast('Đã cập nhật cuộc trò chuyện.');
             } else if (a === 'block' || a === 'unblock') {
+                const conv = activeConv || (await get(base));
                 await api('/messenger/blocks/' + conv.peer.id, 'PUT', {
                     blocked: a === 'block',
                 });
                 toast(a === 'block' ? 'Đã chặn người dùng' : 'Đã bỏ chặn người dùng');
-            } else if (a === 'reply') {
-                replyId = el.dataset.message;
-                const preview = $('#reply-preview');
-                const targetText =
-                    el.closest('.fb-bubble')?.querySelector('div')?.textContent || 'Tin nhắn';
-                preview.textContent = 'Đang trả lời: ' + targetText.slice(0, 70);
-                preview.hidden = false;
-                $('#msg-body-input')?.focus();
-                return;
-            } else if (a === 'recall') {
-                await post('/messenger/messages/' + el.dataset.message + '/recall');
-                toast('Đã thu hồi tin nhắn.');
-            } else if (a === 'report') {
-                reportTargetMid = el.dataset.message;
-                $('#msg-report-dialog')?.showModal();
-                return;
             }
             signature = '';
             await update();
@@ -640,6 +757,11 @@ export async function messenger(root, ctx, cid) {
         })
     );
 
+    const onDocKeydown = (ev) => {
+        if (ev.key === 'Escape') closeMoreMenus();
+    };
+    document.addEventListener('keydown', onDocKeydown);
+
     await update();
     const timer = setInterval(() => {
         if (!document.hidden) update().catch(() => {});
@@ -666,6 +788,7 @@ export async function messenger(root, ctx, cid) {
 
     return () => {
         disposed = true;
+        document.removeEventListener('keydown', onDocKeydown);
         controller.abort();
         clearInterval(timer);
         for (const url of blobCache.values()) URL.revokeObjectURL(url);

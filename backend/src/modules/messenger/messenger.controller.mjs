@@ -25,41 +25,48 @@ async function blocked(d, a, b) {
 }
 
 async function view(d, c, uid) {
-    const peer = other(c, uid),
-        person = await d.get(
-            'SELECT id,display_name,username,avatar_key,status FROM users WHERE id=?',
-            peer
-        );
-    if (person && !person.username) {
-        const un = await d.get('SELECT username FROM user_usernames WHERE user_id=?', peer);
-        person.username = un?.username || null;
-    }
-    const own = await d.get(
-        'SELECT * FROM conversation_members WHERE conversation_id=? AND user_id=?',
-        c.id,
-        uid
-    );
-    const remote = await d.get(
-        'SELECT read_at,delivered_at,typing_until FROM conversation_members WHERE conversation_id=? AND user_id=?',
-        c.id,
-        peer
-    );
-    const last = await d.get(
-        'SELECT * FROM chat_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT 1',
-        c.id
-    );
-    const unread = Number(
-        (
-            await d.get(
-                'SELECT COUNT(*) AS n FROM chat_messages WHERE conversation_id=? AND sender_id<>? AND created_at>?',
-                c.id,
-                uid,
-                own.read_at || ''
-            )
-        ).n
-    );
-    const post = await d.get('SELECT id,title,status FROM posts WHERE id=?', c.post_id);
-    const presence = await d.get('SELECT seen_at FROM presence WHERE user_id=?', peer);
+    const peerId = other(c, uid);
+    const [person, own, remote, last, post, presence, isBlocked] = await Promise.all([
+        d.get('SELECT id,display_name,username,avatar_key,status FROM users WHERE id=?', peerId),
+        d.get(
+            'SELECT * FROM conversation_members WHERE conversation_id=? AND user_id=?',
+            c.id,
+            uid
+        ),
+        d.get(
+            'SELECT read_at,delivered_at,typing_until FROM conversation_members WHERE conversation_id=? AND user_id=?',
+            c.id,
+            peerId
+        ),
+        d.get(
+            'SELECT * FROM chat_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT 1',
+            c.id
+        ),
+        d.get('SELECT id,title,status FROM posts WHERE id=?', c.post_id),
+        d.get('SELECT seen_at FROM presence WHERE user_id=?', peerId),
+        blocked(d, uid, peerId),
+    ]);
+    const [unRow, unreadRow] = await Promise.all([
+        person && !person.username
+            ? d.get('SELECT username FROM user_usernames WHERE user_id=?', peerId)
+            : null,
+        d.get(
+            'SELECT COUNT(*) AS n FROM chat_messages WHERE conversation_id=? AND sender_id<>? AND created_at>?',
+            c.id,
+            uid,
+            own?.read_at || ''
+        ),
+    ]);
+    const peer = person
+        ? { ...person, username: person.username || unRow?.username || null }
+        : {
+              id: peerId,
+              display_name: 'Người dùng FindBack',
+              username: null,
+              avatar_key: null,
+              status: 'LOCKED',
+          };
+    const unread = Number(unreadRow?.n || 0);
     return {
         id: c.id,
         status: c.status,
@@ -77,7 +84,7 @@ async function view(d, c, uid) {
               }
             : null,
         online: !!presence && Date.now() - Date.parse(presence.seen_at) < 35000,
-        blocked: await blocked(d, uid, peer),
+        blocked: isBlocked,
     };
 }
 
@@ -178,20 +185,22 @@ export async function createConversation({ d, u, b }) {
 }
 
 export async function listConversations({ d, u, q }) {
-    await d.run(
-        'INSERT INTO presence(user_id,seen_at) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET seen_at=excluded.seen_at',
-        u.id,
-        now()
-    );
-    const rows = await d.all(
-        'SELECT * FROM conversations WHERE user_a=? OR user_b=? ORDER BY created_at DESC LIMIT 300',
-        u.id,
-        u.id
-    );
+    const [, rows] = await Promise.all([
+        d.run(
+            'INSERT INTO presence(user_id,seen_at) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET seen_at=excluded.seen_at',
+            u.id,
+            now()
+        ),
+        d.all(
+            'SELECT * FROM conversations WHERE user_a=? OR user_b=? ORDER BY created_at DESC LIMIT 300',
+            u.id,
+            u.id
+        ),
+    ]);
+    const views = await Promise.all(rows.map((c) => view(d, c, u.id)));
     const tab = q.get('tab');
     const out = [];
-    for (const c of rows) {
-        const x = await view(d, c, u.id);
+    for (const x of views) {
         if (tab === 'archived') {
             if (x.own.archived) out.push(x);
         } else if (tab === 'pending') {

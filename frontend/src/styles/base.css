@@ -1268,3 +1268,10 @@ dialog::backdrop {
         transition: none;
     }
 }
+
+.nav-bell-empty {
+    padding: 18px 14px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+}

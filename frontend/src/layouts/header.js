@@ -71,7 +71,7 @@ function bellDropdownMarkup(u) {
     return `<div class="nav-bell-wrap" id="header-bell-wrap">
         <button type="button" id="header-bell-btn" class="nav-bell-btn" aria-label="${esc(t('nav_notifications'))}" title="${esc(t('nav_notifications'))}">
             ${icon('bell', 'ico-md')}
-            <span class="nav-bell-dot" id="header-bell-dot" aria-hidden="true"></span>
+            <span class="nav-bell-dot" id="header-bell-dot" aria-hidden="true" hidden></span>
         </button>
         <div class="nav-bell-dropdown" id="header-bell-dropdown" hidden>
             <div class="nav-bell-head">
@@ -79,20 +79,7 @@ function bellDropdownMarkup(u) {
                 ${u ? `<button type="button" id="header-read-all" class="linkbtn" style="font-size:12px">${esc(t('nav_read_all'))}</button>` : ''}
             </div>
             <div class="nav-bell-list" id="header-bell-list">
-                <a href="/posts" data-nav class="nav-bell-item">
-                    <span class="nav-bell-item-dot"></span>
-                    <div>
-                        <p>AI tìm thấy tin nhặt được khớp 94% với "Hộp AirPods"</p>
-                        <small>12 phút trước</small>
-                    </div>
-                </a>
-                <a href="/watches" data-nav class="nav-bell-item">
-                    <span class="nav-bell-item-dot is-read"></span>
-                    <div>
-                        <p>Tin mới tại Cầu Giấy khớp từ khóa theo dõi của bạn</p>
-                        <small>1 giờ trước</small>
-                    </div>
-                </a>
+                <div class="nav-bell-empty">Đang tải thông báo…</div>
             </div>
             <div class="nav-bell-foot">
                 <a href="/notifications" data-nav style="font-size:12.5px;font-weight:700">${esc(t('nav_view_all_notif'))}</a>
@@ -151,14 +138,28 @@ async function hydrateBellNotifications(force = false) {
         const res = await get('/notifications?limit=4');
         const listEl = $('#header-bell-list');
         const dotEl = $('#header-bell-dot');
-        if (!listEl || !Array.isArray(res) || !res.length) return;
+        if (!listEl || !Array.isArray(res)) return;
+        if (!res.length) {
+            if (dotEl) dotEl.hidden = true;
+            listEl.innerHTML = '<div class="nav-bell-empty">Chưa có thông báo mới.</div>';
+            return;
+        }
         const unread = res.some((n) => !n.read_at);
         if (dotEl) dotEl.hidden = !unread;
         const labels = {
+            CLAIM_SUBMITTED: 'Có yêu cầu nhận đồ mới cho tin của bạn',
             CLAIM_ACCEPTED: 'Yêu cầu nhận đồ đã được chấp nhận',
+            CLAIM_REJECTED: 'Yêu cầu nhận đồ đã bị từ chối',
+            CLAIM_COMPLETED: 'Bàn giao đồ đã hoàn tất',
+            CLAIM_CANCELLED: 'Yêu cầu nhận đồ đã bị hủy',
+            CLAIM_DISPUTED: 'Có tranh chấp mới cần xử lý',
+            DISPUTE_RESOLVED: 'Tranh chấp đã được phân xử',
             CHAT_MESSAGE: 'Bạn có tin nhắn mới trong hộp thư',
+            CHAT_REQUEST: 'Bạn có lời mời trò chuyện mới',
             MATCH: 'Có tin đối ứng mới phù hợp',
+            WATCH_MATCH: 'Có tin mới khớp từ khóa theo dõi',
             MODERATED: 'Tin đăng của bạn đã được kiểm duyệt',
+            NEW_LOGIN: 'Phát hiện đăng nhập mới vào tài khoản',
         };
         listEl.innerHTML = res
             .slice(0, 3)
