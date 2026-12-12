@@ -1,4 +1,4 @@
-import { head, esc, enums, opts, link, pager } from '../../components/ui.js';
+import { head, esc, enums, opts, link, numberedPager } from '../../components/ui.js';
 import { cards } from '../../components/post-card.js';
 import { icon, categoryIcon } from '../../components/icons.js';
 import { renderListingCard, shortProvince } from '../../components/listing-card.js';
@@ -34,21 +34,56 @@ function skeletonCards(count = 6) {
     ).join('');
 }
 
-function renderExploreMarkup({ allPosts, cats, areas, q, isSkeleton = false }) {
+const EXPLORE_PAGE_SIZE = 24;
+
+function buildPublicApiParams(q) {
+    const p = new URLSearchParams();
+    p.set('limit', String(EXPLORE_PAGE_SIZE));
+    const pageNum = Math.max(1, Math.floor(Number(q.get('page')) || 1));
+    p.set('page', String(pageNum));
+    if (q.get('q')) p.set('q', q.get('q'));
+    if (q.get('location')) p.set('location', q.get('location'));
+    if (q.get('type')) p.set('type', q.get('type'));
+    if (q.get('categoryIds')) p.set('categoryIds', q.get('categoryIds'));
+    else if (q.get('categoryId')) p.set('categoryId', q.get('categoryId'));
+    if (q.get('areaId')) p.set('areaId', q.get('areaId'));
+    if (q.get('hasReward') === '1') p.set('hasReward', '1');
+    if (q.get('sort') === 'reward') p.set('sort', 'reward');
+    return p;
+}
+
+function buildNonPublicApiParams(q) {
+    const p = new URLSearchParams(q);
+    p.set('limit', String(EXPLORE_PAGE_SIZE));
+    if (!p.get('page')) p.set('page', '1');
+    return p;
+}
+
+function renderExploreMarkup({ posts, meta, cats, areas, q, isSkeleton = false }) {
     const initQ = q.get('q') || '';
     const initType = q.get('type') || '';
-    const initCat = q.get('categoryId') || '';
+    const initCats = new Set(
+        (q.get('categoryIds') || q.get('categoryId') || '')
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean)
+    );
     const initArea = q.get('areaId') || '';
+    const initReward = q.get('hasReward') === '1';
+    const initSort = q.get('sort') === 'reward' ? 'reward' : 'newest';
+    const total = Number(meta?.total ?? posts.length ?? 0);
+    const curPage = Number(meta?.page || 1);
+    const totalPages = Number(meta?.totalPages || 1);
     return `<div class="explore-head">
         <div>
             <h1>Khám phá đồ thất lạc</h1>
-            <p>Hiển thị <strong id="explore-total">${isSkeleton ? 'Đang cập nhật…' : `${allPosts.length} tin phù hợp`}</strong> trên toàn quốc</p>
+            <p>Hiển thị <strong id="explore-total">${isSkeleton ? 'Đang cập nhật…' : `${total} tin phù hợp`}</strong> trên toàn quốc</p>
         </div>
         <div class="explore-sort">
             <span>Sắp xếp:</span>
             <select id="explore-sort" aria-label="Sắp xếp kết quả">
-                <option value="newest">Mới nhất</option>
-                <option value="reward">Ưu tiên có hậu tạ</option>
+                <option value="newest"${initSort === 'newest' ? ' selected' : ''}>Mới nhất</option>
+                <option value="reward"${initSort === 'reward' ? ' selected' : ''}>Ưu tiên có hậu tạ</option>
             </select>
         </div>
     </div>
@@ -82,7 +117,7 @@ function renderExploreMarkup({ allPosts, cats, areas, q, isSkeleton = false }) {
                     ${cats
                         .map(
                             (c) => `<label class="explore-option-item">
-                                <input type="checkbox" class="explore-cat" value="${esc(c.id)}" ${initCat === c.id ? 'checked' : ''}>
+                                <input type="checkbox" class="explore-cat" value="${esc(c.id)}" ${initCats.has(c.id) ? 'checked' : ''}>
                                 <span class="explore-cat-text">${categoryIcon(c.name, 'ico-xs')}<span>${esc(c.name)}</span></span>
                             </label>`
                         )
@@ -105,13 +140,16 @@ function renderExploreMarkup({ allPosts, cats, areas, q, isSkeleton = false }) {
 
             <label class="explore-reward-row">
                 <span>Chỉ tin có hậu tạ</span>
-                <input type="checkbox" id="explore-reward">
+                <input type="checkbox" id="explore-reward" ${initReward ? 'checked' : ''}>
             </label>
         </aside>
 
         <section>
             <div class="explore-grid" id="explore-grid">
-                ${isSkeleton ? skeletonCards(8) : allPosts.map(renderListingCard).join('')}
+                ${isSkeleton ? skeletonCards(8) : posts.length ? posts.map(renderListingCard).join('') : '<div class="explore-empty">Không tìm thấy tin nào khớp bộ lọc.</div>'}
+            </div>
+            <div id="explore-pagination">
+                ${isSkeleton ? '' : numberedPager({ page: curPage, totalPages, attr: 'data-page' })}
             </div>
         </section>
     </div>`;
@@ -119,6 +157,8 @@ function renderExploreMarkup({ allPosts, cats, areas, q, isSkeleton = false }) {
 
 function renderNonPublicExplore({ mode, path, q, cats, areas, r, isSkeleton = false }) {
     const pageTitle = mode === 'own' ? 'Tin của tôi' : 'Kiểm duyệt tin đăng';
+    const curPage = Number(r?.meta?.page || q.get('page') || 1);
+    const totalPages = Number(r?.meta?.totalPages || 1);
     return `<div class="explore-head">
             <div>
                 <h1>${pageTitle}</h1>
@@ -167,7 +207,7 @@ function renderNonPublicExplore({ mode, path, q, cats, areas, r, isSkeleton = fa
                 </form>
             </aside>
             <div class="explore-main">
-                ${isSkeleton ? `<div class="grid">${skeletonCards(6)}</div>` : `${cards(r.data)}${pager(r.meta)}`}
+                ${isSkeleton ? `<div class="grid">${skeletonCards(6)}</div>` : `${cards(r.data)}${numberedPager({ page: curPage, totalPages, attr: 'data-nav-page' })}`}
             </div>
         </div>`;
 }
@@ -179,7 +219,8 @@ export function exploreShell(mode = 'public') {
     const areas = cachedCat ? cachedCat[1] : [];
     const path = mode === 'own' ? '/me/posts' : mode === 'admin' ? '/admin/posts' : '/posts';
     if (mode !== 'public') {
-        const cached = peekApiCache(path + '?' + q)?.data || null;
+        const apiPath = path + '?' + buildNonPublicApiParams(q);
+        const cached = peekApiCache(apiPath)?.data || null;
         return renderNonPublicExplore({
             mode,
             path,
@@ -190,20 +231,25 @@ export function exploreShell(mode = 'public') {
             isSkeleton: !cached,
         });
     }
-    const cachedPosts = peekApiCache('/posts?limit=50')?.data?.data || null;
+    const apiPath = '/posts?' + buildPublicApiParams(q);
+    const cachedRes = peekApiCache(apiPath)?.data || null;
     return renderExploreMarkup({
-        allPosts: cachedPosts || [],
+        posts: cachedRes?.data || [],
+        meta: cachedRes?.meta || null,
         cats,
         areas,
         q,
-        isSkeleton: !cachedPosts,
+        isSkeleton: !cachedRes,
     });
 }
 
 export async function listPosts(mode = 'public', { signal } = {}) {
     const q = new URLSearchParams(location.search);
     const path = mode === 'own' ? '/me/posts' : mode === 'admin' ? '/admin/posts' : '/posts';
-    const apiPath = mode === 'public' ? '/posts?limit=50' : path + '?' + q;
+    const apiPath =
+        mode === 'public'
+            ? '/posts?' + buildPublicApiParams(q)
+            : path + '?' + buildNonPublicApiParams(q);
     const [[rawCats, areas], r] = await Promise.all([
         catalogs({ signal }),
         api(apiPath, 'GET', undefined, false, true, undefined, signal),
@@ -215,14 +261,14 @@ export async function listPosts(mode = 'public', { signal } = {}) {
         return renderNonPublicExplore({ mode, path, q, cats, areas, r });
     }
 
-    const allPosts = r.data || [];
-    exploreState = { allPosts, cats, areas };
-    return renderExploreMarkup({ allPosts, cats, areas, q });
+    const posts = r.data || [];
+    const meta = r.meta || { page: 1, totalPages: 1, total: posts.length };
+    exploreState = { posts, meta, cats, areas };
+    return renderExploreMarkup({ posts, meta, cats, areas, q });
 }
 
 export function mountExplore(root) {
     if (!exploreState) return () => {};
-    const { allPosts } = exploreState;
     const ac = new AbortController();
     const { signal } = ac;
 
@@ -232,40 +278,79 @@ export function mountExplore(root) {
     const sortSelect = root.querySelector('#explore-sort');
     const grid = root.querySelector('#explore-grid');
     const totalEl = root.querySelector('#explore-total');
+    const paginationEl = root.querySelector('#explore-pagination');
     if (!grid) return () => {};
 
     let timer = null;
+    let fetchCtrl = null;
+    let currentPage = Number(exploreState.meta?.page || 1);
 
-    function applyFilters() {
-        const kw = (qInput?.value || '').trim().toLocaleLowerCase('vi');
+    function collectParams(targetPage = 1) {
+        const kw = (qInput?.value || '').trim();
         const type = root.querySelector('input[name="explore-type"]:checked')?.value || '';
         const catIds = [...root.querySelectorAll('.explore-cat:checked')].map((el) => el.value);
         const areaId = areaSelect?.value || '';
         const onlyReward = Boolean(rewardCheck?.checked);
         const sort = sortSelect?.value || 'newest';
 
-        let list = allPosts.filter((p) => {
-            if (type && p.type !== type) return false;
-            if (catIds.length && !catIds.includes(p.categoryId)) return false;
-            if (areaId && p.areaId !== areaId) return false;
-            if (onlyReward && !p.hasReward) return false;
-            if (kw) {
-                const hay =
-                    `${p.title} ${p.description} ${p.areaName || ''} ${p.ward || ''} ${p.locationDetail || ''}`.toLocaleLowerCase(
-                        'vi'
-                    );
-                if (!hay.includes(kw)) return false;
-            }
-            return true;
-        });
+        const urlParams = new URLSearchParams();
+        if (kw) urlParams.set('q', kw);
+        if (type) urlParams.set('type', type);
+        if (catIds.length === 1) urlParams.set('categoryId', catIds[0]);
+        else if (catIds.length > 1) urlParams.set('categoryIds', catIds.join(','));
+        if (areaId) urlParams.set('areaId', areaId);
+        if (onlyReward) urlParams.set('hasReward', '1');
+        if (sort === 'reward') urlParams.set('sort', 'reward');
+        if (targetPage > 1) urlParams.set('page', String(targetPage));
 
-        if (sort === 'reward') {
-            list = [...list].sort((a, b) => Number(b.hasReward) - Number(a.hasReward));
+        const apiParams = buildPublicApiParams(urlParams);
+        apiParams.set('page', String(targetPage));
+        return { urlParams, apiParams };
+    }
+
+    async function loadPage(targetPage = 1, scrollTop = false) {
+        currentPage = Math.max(1, targetPage);
+        const { urlParams, apiParams } = collectParams(currentPage);
+        const nextUrl = '/posts' + (urlParams.toString() ? '?' + urlParams.toString() : '');
+        history.replaceState({}, '', nextUrl);
+
+        fetchCtrl?.abort();
+        fetchCtrl = new AbortController();
+        const combinedSignal = AbortSignal.any
+            ? AbortSignal.any([signal, fetchCtrl.signal])
+            : fetchCtrl.signal;
+
+        grid.innerHTML = skeletonCards(8);
+        try {
+            const apiPath = '/posts?' + apiParams.toString();
+            const r = await api(apiPath, 'GET', undefined, false, true, undefined, combinedSignal);
+            setApiCache(apiPath, r);
+            const list = r?.data || [];
+            const meta = r?.meta || { page: currentPage, totalPages: 1, total: list.length };
+            currentPage = Number(meta.page || currentPage);
+            exploreState = { ...exploreState, posts: list, meta };
+
+            if (totalEl) totalEl.textContent = `${Number(meta.total || 0)} tin phù hợp`;
+            grid.innerHTML = list.length
+                ? list.map(renderListingCard).join('')
+                : '<div class="explore-empty">Không tìm thấy tin nào khớp bộ lọc.</div>';
+            if (paginationEl) {
+                paginationEl.innerHTML = numberedPager({
+                    page: currentPage,
+                    totalPages: Number(meta.totalPages || 1),
+                    attr: 'data-page',
+                });
+            }
+            if (scrollTop) {
+                root.querySelector('.explore-head')?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                });
+            }
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+            grid.innerHTML = '<div class="explore-empty">Không thể tải danh sách tin đăng.</div>';
         }
-        if (totalEl) totalEl.textContent = `${list.length} tin phù hợp`;
-        grid.innerHTML = list.length
-            ? list.map(renderListingCard).join('')
-            : '<div class="explore-empty">Không tìm thấy tin nào khớp bộ lọc.</div>';
     }
 
     root.addEventListener(
@@ -273,7 +358,7 @@ export function mountExplore(root) {
         (ev) => {
             if (ev.target === qInput) {
                 clearTimeout(timer);
-                timer = setTimeout(applyFilters, 180);
+                timer = setTimeout(() => loadPage(1), 240);
             }
         },
         { signal }
@@ -287,7 +372,7 @@ export function mountExplore(root) {
                     'input[name="explore-type"], .explore-cat, #explore-area, #explore-reward, #explore-sort'
                 )
             ) {
-                applyFilters();
+                loadPage(1);
             }
         },
         { signal }
@@ -306,16 +391,23 @@ export function mountExplore(root) {
                 if (areaSelect) areaSelect.value = '';
                 if (rewardCheck) rewardCheck.checked = false;
                 if (sortSelect) sortSelect.value = 'newest';
-                applyFilters();
+                loadPage(1);
+                return;
+            }
+            const pageBtn = ev.target.closest('#explore-pagination [data-page]');
+            if (pageBtn && !pageBtn.disabled) {
+                const nextPage = Number(pageBtn.dataset.page);
+                if (Number.isFinite(nextPage) && nextPage >= 1 && nextPage !== currentPage) {
+                    loadPage(nextPage, true);
+                }
             }
         },
         { signal }
     );
 
-    applyFilters();
-
     return () => {
         clearTimeout(timer);
+        fetchCtrl?.abort();
         ac.abort();
     };
 }

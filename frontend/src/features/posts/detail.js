@@ -639,7 +639,17 @@ export function mountDetail(root, pid) {
         loadLeaflet()
             .then((L) => {
                 if (disposed || !mapBox.isConnected) return;
-                mapInstance = L.map(mapBox, { scrollWheelZoom: false }).setView([lat, lng], 16);
+                mapInstance = L.map(mapBox, {
+                    zoomControl: false,
+                    dragging: false,
+                    scrollWheelZoom: false,
+                    doubleClickZoom: false,
+                    boxZoom: false,
+                    keyboard: false,
+                    touchZoom: false,
+                    tap: false,
+                }).setView([lat, lng], 16);
+                mapBox.style.cursor = 'default';
                 attachTiles(L, mapInstance);
                 L.circle([lat, lng], {
                     radius,
@@ -648,6 +658,7 @@ export function mountDetail(root, pid) {
                     dashArray: '6 6',
                     fillColor: '#ef4444',
                     fillOpacity: 0.14,
+                    interactive: false,
                 }).addTo(mapInstance);
                 L.circleMarker([lat, lng], {
                     radius: 8,
@@ -655,9 +666,8 @@ export function mountDetail(root, pid) {
                     weight: 3,
                     fillColor: '#ef4444',
                     fillOpacity: 1,
-                })
-                    .addTo(mapInstance)
-                    .bindPopup('<strong>Khu vực gần đúng</strong>');
+                    interactive: false,
+                }).addTo(mapInstance);
                 setTimeout(() => mapInstance?.invalidateSize(), 120);
             })
             .catch(() => {});

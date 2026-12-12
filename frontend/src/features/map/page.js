@@ -8,6 +8,9 @@ import {
 } from './leaflet-runtime.js';
 import { icon, categoryIcon } from '../../components/icons.js';
 import { shortProvince } from '../../components/listing-card.js';
+import { numberedPager } from '../../components/ui.js';
+
+const MAP_PAGE_SIZE = 24;
 
 function formatMapDate(iso) {
     if (!iso) return '';
@@ -118,6 +121,7 @@ export async function mapPage(root, ctx) {
                     </div>
 
                     <div id="map-posts-list" class="map-posts-list"></div>
+                    <div id="map-posts-pagination" class="map-posts-pagination" hidden></div>
                 </div>
             </aside>
 
@@ -177,6 +181,7 @@ export async function mapPage(root, ctx) {
         selectedId = null,
         sidebarCollapsed = false,
         mobileShowingMap = false,
+        currentPage = 1,
         cachedRows = [];
 
     const markersByPostId = new Map();
@@ -195,6 +200,7 @@ export async function mapPage(root, ctx) {
     const fromInput = root.querySelector('#map-from');
     const toInput = root.querySelector('#map-to');
     const postsListEl = root.querySelector('#map-posts-list');
+    const paginationEl = root.querySelector('#map-posts-pagination');
     const previewEl = root.querySelector('#map-active-preview');
     const resultBadge = root.querySelector('#map-result-badge');
     const statLostEl = root.querySelector('#map-stat-lost');
@@ -306,6 +312,11 @@ export async function mapPage(root, ctx) {
 
     const renderList = (items) => {
         if (!items.length) {
+            currentPage = 1;
+            if (paginationEl) {
+                paginationEl.innerHTML = '';
+                paginationEl.hidden = true;
+            }
             postsListEl.innerHTML = `
                 <div class="map-posts-empty">
                     <strong>Không tìm thấy tin nào phù hợp</strong>
@@ -314,7 +325,11 @@ export async function mapPage(root, ctx) {
                 </div>`;
             return;
         }
-        postsListEl.innerHTML = items
+        const totalPages = Math.max(1, Math.ceil(items.length / MAP_PAGE_SIZE));
+        currentPage = Math.min(Math.max(1, currentPage), totalPages);
+        const start = (currentPage - 1) * MAP_PAGE_SIZE;
+        const pageItems = items.slice(start, start + MAP_PAGE_SIZE);
+        postsListEl.innerHTML = pageItems
             .map((p) => {
                 const isLost = p.type === 'LOST';
                 const isSelected = selectedId === p.id;
@@ -348,6 +363,16 @@ export async function mapPage(root, ctx) {
                 </article>`;
             })
             .join('');
+        if (paginationEl) {
+            const pagerHtml = numberedPager({
+                page: currentPage,
+                totalPages,
+                attr: 'data-map-page',
+                compact: true,
+            });
+            paginationEl.innerHTML = pagerHtml;
+            paginationEl.hidden = !pagerHtml;
+        }
     };
 
     const isPanelCoveringLeft = () => window.innerWidth >= 1024 && !sidebarCollapsed;
@@ -414,6 +439,16 @@ export async function mapPage(root, ctx) {
         const p = cachedRows.find((x) => x.id === id);
         if (!p || !map || !window.L) return;
         selectedId = id;
+
+        const shown = visibleRows();
+        const idx = shown.findIndex((x) => x.id === id);
+        if (idx >= 0) {
+            const targetPage = Math.floor(idx / MAP_PAGE_SIZE) + 1;
+            if (targetPage !== currentPage) {
+                currentPage = targetPage;
+                renderList(shown);
+            }
+        }
 
         root.querySelectorAll('.fb-marker-wrap').forEach((el) => {
             el.classList.toggle('is-selected', el.dataset.pinId === id);
@@ -502,6 +537,7 @@ export async function mapPage(root, ctx) {
         const rows = await get('/map/posts?' + q);
         if (disposed) return;
         cachedRows = Array.isArray(rows) ? rows : [];
+        currentPage = 1;
         if (selectedId && !cachedRows.some((r) => r.id === selectedId)) {
             closePreview();
         }
@@ -547,7 +583,10 @@ export async function mapPage(root, ctx) {
         resizeTimer = setTimeout(() => !disposed && map?.invalidateSize(), 250);
 
         map.on('moveend', () => {
-            if (searchInBounds) refreshView(false);
+            if (searchInBounds) {
+                currentPage = 1;
+                refreshView(false);
+            }
         });
 
         keywordInput.oninput = () => {
@@ -724,9 +763,22 @@ export async function mapPage(root, ctx) {
             toggleSidebarBtn.setAttribute('aria-label', label);
         };
 
+        if (paginationEl) {
+            paginationEl.onclick = (e) => {
+                const pageBtn = e.target.closest('[data-map-page]');
+                if (!pageBtn || pageBtn.disabled) return;
+                const nextPage = Math.max(1, Math.floor(Number(pageBtn.dataset.mapPage) || 1));
+                if (nextPage === currentPage) return;
+                currentPage = nextPage;
+                renderList(visibleRows());
+                postsListEl.scrollTop = 0;
+            };
+        }
+
         searchBoundsBtn.onclick = () => {
             searchInBounds = !searchInBounds;
             searchBoundsBtn.classList.toggle('is-active', searchInBounds);
+            currentPage = 1;
             refreshView(false);
             toast(
                 searchInBounds
@@ -767,7 +819,28 @@ export async function mapPage(root, ctx) {
 
         mobileToggleBtn.onclick = () => toggleMobileView();
 
-        await fetchPosts(false);
+        let appliedDefaultLocation = false;
+        if (!focusPostId && user) {
+            let profile = user;
+            if (!profile.provinceId && !profile.ward && !profile.address) {
+                profile = await get('/me').catch(() => user);
+                if (disposed) return () => {};
+            }
+            if (profile?.provinceId && areas.some((a) => a.id === profile.provinceId)) {
+                areaSelect.value = profile.provinceId;
+                const wards = await loadWardsForArea(profile.provinceId);
+                if (disposed) return () => {};
+                if (profile.ward && wards.some((w) => w.name === profile.ward)) {
+                    wardSelect.value = profile.ward;
+                }
+                appliedDefaultLocation = true;
+            } else if (profile?.address) {
+                appliedDefaultLocation = await matchAndFillAddress(profile.address);
+                if (disposed) return () => {};
+            }
+        }
+
+        await fetchPosts(appliedDefaultLocation);
         if (!disposed && focusPostId) {
             selectPost(focusPostId, true);
         }

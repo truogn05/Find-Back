@@ -10,7 +10,13 @@ import { viewState } from '../stores/view-state.js';
 import { embed } from '../features/matching/embedder.js';
 import { readLocation } from '../features/map/map.js';
 import { chat } from '../features/claims/pages.js';
-import { registration, setRegistration } from '../features/auth/registration-state.js';
+import {
+    registration,
+    setRegistration,
+    getPendingRegistration,
+    setPendingRegistration,
+    clearPendingRegistration,
+} from '../features/auth/registration-state.js';
 import { clearSettingsCache } from '../utils/preferences.js';
 
 app.addEventListener('click', (event) => {
@@ -70,16 +76,39 @@ app.addEventListener('submit', async (e) => {
             return;
         }
         if (a === 'register') {
+            const r = await post('/auth/register-otp/verify', {
+                email: b.email,
+                otpCode: b.otpCode,
+                ...(b.turnstileToken ? { turnstileToken: b.turnstileToken } : {}),
+            });
+            setPendingRegistration({
+                email: r.email,
+                registrationToken: r.registrationToken,
+            });
+            toast('Xác thực email thành công! Vui lòng hoàn tất thông tin tài khoản.');
+            nav('/register/complete');
+        }
+        if (a === 'register-complete') {
+            const pendingReg = getPendingRegistration();
+            if (!pendingReg?.email || !pendingReg?.registrationToken) {
+                nav('/register', true);
+                throw Error('Phiên xác thực email đã hết hạn. Vui lòng xác thực lại OTP.');
+            }
             if (!b.provinceId || !b.ward) {
                 throw Error('Vui lòng chọn Tỉnh / Thành phố và Phường / Xã hợp lệ.');
             }
             if (b.password !== b.confirmPassword) {
                 throw Error('Mật khẩu xác nhận không khớp.');
             }
-            const r = await post('/auth/register', b);
+            const r = await post('/auth/register', {
+                ...b,
+                email: pendingReg.email,
+                registrationToken: pendingReg.registrationToken,
+            });
+            clearPendingRegistration();
             setSession(r.accessToken, r.user);
-            toast('Đăng ký thành công! Vui lòng nhập thông tin tài khoản.');
-            nav('/onboarding');
+            toast('Đăng ký tài khoản thành công!');
+            nav('/');
         }
         if (a === 'login') {
             try {
@@ -335,6 +364,16 @@ async function act(el) {
     render();
 }
 document.addEventListener('click', async (e) => {
+    const navPageBtn = e.target.closest('[data-nav-page]');
+    if (navPageBtn && !navPageBtn.disabled) {
+        const nextPage = Math.max(1, Math.floor(Number(navPageBtn.dataset.navPage) || 1));
+        const q = new URLSearchParams(location.search);
+        if (nextPage > 1) q.set('page', String(nextPage));
+        else q.delete('page');
+        q.delete('cursor');
+        nav(location.pathname + (q.toString() ? '?' + q.toString() : ''));
+        return;
+    }
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
     el.disabled = true;

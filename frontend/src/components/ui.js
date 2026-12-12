@@ -1,3 +1,5 @@
+import { icon } from './icons.js';
+
 export const names = {
     LOST: 'Mất đồ',
     FOUND: 'Nhặt được',
@@ -60,3 +62,44 @@ export const pager = (m) =>
     m?.nextCursor
         ? `<div class="pagination">${btn('Trang tiếp theo', 'next', 'secondary', { cursor: m.nextCursor })}</div>`
         : '';
+
+export function numberedPager({
+    page = 1,
+    totalPages = 1,
+    attr = 'data-page',
+    ariaLabel = 'Phân trang',
+    compact = false,
+} = {}) {
+    const cur = Math.max(1, Math.floor(Number(page) || 1));
+    const total = Math.max(1, Math.floor(Number(totalPages) || 1));
+    if (total <= 1) return '';
+
+    const pages = [];
+    const addPage = (n) => {
+        if (!pages.includes(n)) pages.push(n);
+    };
+    addPage(1);
+    for (let n = Math.max(2, cur - 1); n <= Math.min(total - 1, cur + 1); n++) {
+        addPage(n);
+    }
+    if (total > 1) addPage(total);
+    pages.sort((a, b) => a - b);
+
+    const parts = [];
+    let prev = 0;
+    for (const n of pages) {
+        if (prev && n - prev > 1) {
+            parts.push('<span class="fb-page-ellipsis" aria-hidden="true">…</span>');
+        }
+        parts.push(
+            `<button type="button" class="fb-page-btn${n === cur ? ' is-active' : ''}" ${attr}="${n}"${n === cur ? ' aria-current="page"' : ''}>${n}</button>`
+        );
+        prev = n;
+    }
+
+    return `<nav class="fb-pagination${compact ? ' fb-pagination--compact' : ''}" aria-label="${esc(ariaLabel)}">
+        <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.max(1, cur - 1)}" ${cur <= 1 ? 'disabled' : ''} aria-label="Trang trước">${icon('chevronLeft', 'ico-xs', '2')}</button>
+        ${parts.join('')}
+        <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.min(total, cur + 1)}" ${cur >= total ? 'disabled' : ''} aria-label="Trang sau">${icon('chevronRight', 'ico-xs', '2')}</button>
+    </nav>`;
+}

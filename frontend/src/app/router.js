@@ -11,7 +11,8 @@ import { googleButton, antiBot } from '../features/auth/identity.js';
 import { home, homeShell, mountHome } from '../pages/home.js';
 import { listPosts, exploreShell, mountExplore } from '../features/posts/list.js';
 import { catalogs } from '../features/posts/catalogs.js';
-import { auth, onboarding } from '../features/auth/login-page.js';
+import { auth, onboarding, registerComplete } from '../features/auth/login-page.js';
+import { getPendingRegistration } from '../features/auth/registration-state.js';
 import { detail, mountDetail } from '../features/posts/detail.js';
 import { publicProfile, mountPublicProfile } from '../features/users/public-profile.js';
 import { postForm, mountPostForm } from '../features/posts/form.js';
@@ -44,13 +45,13 @@ function prefetchForHref(href) {
     const clean = href.split('#')[0];
     if (clean === '/posts') {
         catalogs().catch(() => {});
-        prefetchApi('/posts?limit=50');
+        prefetchApi('/posts?limit=24&page=1');
     } else if (clean === '/') {
         catalogs().catch(() => {});
         prefetchApi('/posts?limit=24');
     } else if (clean === '/me/posts' && user) {
         catalogs().catch(() => {});
-        prefetchApi('/me/posts?');
+        prefetchApi('/me/posts?limit=24&page=1');
     } else if (clean === '/profile' && user) {
         prefetchApi('/me/profile');
     } else {
@@ -160,7 +161,15 @@ export async function render() {
         if (p === '/') out = await home({ signal });
         else if (p === '/posts') out = await listPosts('public', { signal });
         else if (p === '/login' || p === '/register') out = auth(p === '/register');
-        else if (p === '/onboarding') {
+        else if (p === '/register/complete') {
+            const pendingReg = getPendingRegistration();
+            if (!pendingReg?.email || !pendingReg?.registrationToken) {
+                toast('Vui lòng xác thực email bằng mã OTP trước.');
+                nav('/register', true);
+                return;
+            }
+            out = registerComplete(pendingReg.email);
+        } else if (p === '/onboarding') {
             if (!requireUser()) return;
             out = onboarding(user);
         } else if (p === '/new') {
@@ -289,120 +298,6 @@ export async function render() {
             }
 
             const regAc = new AbortController();
-            if (p === '/register') {
-                const areaSelect = $('#reg-province-select');
-                const wardSearch = $('#reg-ward-search');
-                const wardValue = $('#reg-ward-value');
-                const wardList = $('#reg-ward-list');
-                let regWards = [];
-
-                const renderRegWards = (q = '') => {
-                    if (!wardList || !wardValue) return;
-                    const norm = q.trim().toLocaleLowerCase('vi');
-                    const matches = norm
-                        ? regWards.filter((w) => w.name.toLocaleLowerCase('vi').includes(norm))
-                        : regWards;
-                    const limited = matches.slice(0, 60);
-                    wardList.innerHTML = limited.length
-                        ? limited
-                              .map(
-                                  (w) =>
-                                      `<button type="button" class="ward-picker-option${w.name === wardValue.value ? ' is-selected' : ''}" data-ward-name="${esc(w.name)}">${esc(w.name)}</button>`
-                              )
-                              .join('')
-                        : '<div class="ward-picker-empty">Không tìm thấy Xã/Phường phù hợp.</div>';
-                    wardList.hidden = false;
-                };
-
-                get('/areas')
-                    .then((areas) => {
-                        if (e !== viewState.epoch || !areaSelect || !Array.isArray(areas)) return;
-                        const zones = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
-                        const byZone = new Map(zones.map((z) => [z, []]));
-                        for (const a of areas) {
-                            if (byZone.has(a.zone)) byZone.get(a.zone).push(a);
-                        }
-                        let html = '<option value="">-- Chọn Tỉnh / Thành phố --</option>';
-                        for (const z of zones) {
-                            const list = byZone.get(z);
-                            if (list.length) {
-                                html += `<optgroup label="${esc(z)}">${list
-                                    .map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`)
-                                    .join('')}</optgroup>`;
-                            }
-                        }
-                        areaSelect.innerHTML = html;
-                    })
-                    .catch(() => {});
-
-                areaSelect?.addEventListener(
-                    'change',
-                    async () => {
-                        if (!wardSearch || !wardValue || !wardList) return;
-                        wardValue.value = '';
-                        wardSearch.value = '';
-                        regWards = [];
-                        wardList.hidden = true;
-                        const areaId = areaSelect.value;
-                        if (!areaId) {
-                            wardSearch.disabled = true;
-                            wardSearch.placeholder = 'Chọn Tỉnh/Thành phố trước…';
-                            return;
-                        }
-                        wardSearch.disabled = true;
-                        wardSearch.placeholder = 'Đang tải danh sách Xã/Phường…';
-                        try {
-                            const rows = await get(`/areas/${areaId}/wards`);
-                            if (e !== viewState.epoch) return;
-                            regWards = Array.isArray(rows) ? rows : [];
-                            wardSearch.disabled = false;
-                            wardSearch.placeholder = `Gõ để tìm trong ${regWards.length} Xã/Phường…`;
-                        } catch {
-                            if (e === viewState.epoch) {
-                                wardSearch.placeholder = 'Không tải được danh sách Xã/Phường';
-                            }
-                        }
-                    },
-                    { signal: regAc.signal }
-                );
-                wardSearch?.addEventListener(
-                    'focus',
-                    () => {
-                        if (regWards.length) renderRegWards(wardSearch.value);
-                    },
-                    { signal: regAc.signal }
-                );
-                wardSearch?.addEventListener(
-                    'input',
-                    () => {
-                        if (!wardValue) return;
-                        const exact = regWards.find((w) => w.name === wardSearch.value.trim());
-                        wardValue.value = exact ? exact.name : '';
-                        if (regWards.length) renderRegWards(wardSearch.value);
-                    },
-                    { signal: regAc.signal }
-                );
-                wardList?.addEventListener(
-                    'mousedown',
-                    (ev) => {
-                        const btn = ev.target.closest('[data-ward-name]');
-                        if (!btn || !wardValue || !wardSearch) return;
-                        ev.preventDefault();
-                        wardValue.value = btn.dataset.wardName;
-                        wardSearch.value = btn.dataset.wardName;
-                        wardList.hidden = true;
-                    },
-                    { signal: regAc.signal }
-                );
-                document.addEventListener(
-                    'click',
-                    (ev) => {
-                        if (wardList && !ev.target.closest('.ward-picker')) wardList.hidden = true;
-                    },
-                    { signal: regAc.signal }
-                );
-            }
-
             viewState.cleanup = () => {
                 regAc.abort();
                 app.removeEventListener('click', onToggleClick);
@@ -435,6 +330,124 @@ export async function render() {
             } catch (err) {
                 toast(err.message);
             }
+        }
+        if (p === '/register/complete') {
+            const regAc = new AbortController();
+            const areaSelect = $('#reg-province-select');
+            const wardSearch = $('#reg-ward-search');
+            const wardValue = $('#reg-ward-value');
+            const wardList = $('#reg-ward-list');
+            let regWards = [];
+
+            const renderRegWards = (q = '') => {
+                if (!wardList || !wardValue) return;
+                const norm = q.trim().toLocaleLowerCase('vi');
+                const matches = norm
+                    ? regWards.filter((w) => w.name.toLocaleLowerCase('vi').includes(norm))
+                    : regWards;
+                const limited = matches.slice(0, 60);
+                wardList.innerHTML = limited.length
+                    ? limited
+                          .map(
+                              (w) =>
+                                  `<button type="button" class="ward-picker-option${w.name === wardValue.value ? ' is-selected' : ''}" data-ward-name="${esc(w.name)}">${esc(w.name)}</button>`
+                          )
+                          .join('')
+                    : '<div class="ward-picker-empty">Không tìm thấy Xã/Phường phù hợp.</div>';
+                wardList.hidden = false;
+            };
+
+            get('/areas')
+                .then((areas) => {
+                    if (e !== viewState.epoch || !areaSelect || !Array.isArray(areas)) return;
+                    const zones = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
+                    const byZone = new Map(zones.map((z) => [z, []]));
+                    for (const a of areas) {
+                        if (byZone.has(a.zone)) byZone.get(a.zone).push(a);
+                    }
+                    let html = '<option value="">-- Chọn Tỉnh / Thành phố --</option>';
+                    for (const z of zones) {
+                        const list = byZone.get(z);
+                        if (list.length) {
+                            html += `<optgroup label="${esc(z)}">${list
+                                .map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`)
+                                .join('')}</optgroup>`;
+                        }
+                    }
+                    areaSelect.innerHTML = html;
+                })
+                .catch(() => {});
+
+            areaSelect?.addEventListener(
+                'change',
+                async () => {
+                    if (!wardSearch || !wardValue || !wardList) return;
+                    wardValue.value = '';
+                    wardSearch.value = '';
+                    regWards = [];
+                    wardList.hidden = true;
+                    const areaId = areaSelect.value;
+                    if (!areaId) {
+                        wardSearch.disabled = true;
+                        wardSearch.placeholder = 'Chọn Tỉnh/Thành phố trước…';
+                        return;
+                    }
+                    wardSearch.disabled = true;
+                    wardSearch.placeholder = 'Đang tải danh sách Xã/Phường…';
+                    try {
+                        const rows = await get(`/areas/${areaId}/wards`);
+                        if (e !== viewState.epoch) return;
+                        regWards = Array.isArray(rows) ? rows : [];
+                        wardSearch.disabled = false;
+                        wardSearch.placeholder = `Gõ để tìm trong ${regWards.length} Xã/Phường…`;
+                    } catch {
+                        if (e === viewState.epoch) {
+                            wardSearch.placeholder = 'Không tải được danh sách Xã/Phường';
+                        }
+                    }
+                },
+                { signal: regAc.signal }
+            );
+            wardSearch?.addEventListener(
+                'focus',
+                () => {
+                    if (regWards.length) renderRegWards(wardSearch.value);
+                },
+                { signal: regAc.signal }
+            );
+            wardSearch?.addEventListener(
+                'input',
+                () => {
+                    if (!wardValue) return;
+                    const exact = regWards.find((w) => w.name === wardSearch.value.trim());
+                    wardValue.value = exact ? exact.name : '';
+                    if (regWards.length) renderRegWards(wardSearch.value);
+                },
+                { signal: regAc.signal }
+            );
+            wardList?.addEventListener(
+                'mousedown',
+                (ev) => {
+                    const btn = ev.target.closest('[data-ward-name]');
+                    if (!btn || !wardValue || !wardSearch) return;
+                    ev.preventDefault();
+                    wardValue.value = btn.dataset.wardName;
+                    wardSearch.value = btn.dataset.wardName;
+                    wardList.hidden = true;
+                },
+                { signal: regAc.signal }
+            );
+            document.addEventListener(
+                'click',
+                (ev) => {
+                    if (wardList && !ev.target.closest('.ward-picker')) wardList.hidden = true;
+                },
+                { signal: regAc.signal }
+            );
+
+            viewState.cleanup = () => {
+                regAc.abort();
+            };
         }
         if (p === '/new' || p.endsWith('/edit')) {
             const cleanupForm = mountPostForm(app);
