@@ -160,7 +160,7 @@ export async function createPost(ctx) {
         pid,
         u.id,
         type,
-        'PENDING',
+        'OPEN',
         ...vals,
         now(),
         now()
@@ -207,7 +207,7 @@ export async function updatePost(ctx) {
         await d.run('UPDATE post_images SET sort_order=? WHERE id=?', i, retained[i].id);
     await addImages(d, old.id, files, b.imageFeatures || [], retained.length, ctx);
     await d.run(
-        "UPDATE posts SET title=?,description=?,category_id=?,area_id=?,event_at=?,ward=?,location_detail=?,has_reward=?,contact_name=?,contact_phone=?,contact_note=?,hide_contact=?,status='PENDING',moderation_reason=NULL,version=version+1,updated_at=? WHERE id=?",
+        "UPDATE posts SET title=?,description=?,category_id=?,area_id=?,event_at=?,ward=?,location_detail=?,has_reward=?,contact_name=?,contact_phone=?,contact_note=?,hide_contact=?,status='OPEN',moderation_reason=NULL,version=version+1,updated_at=? WHERE id=?",
         ...vals,
         now(),
         old.id

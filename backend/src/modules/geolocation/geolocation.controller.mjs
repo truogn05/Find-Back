@@ -134,7 +134,7 @@ export async function updatePostLocation({ d, u, p, b }) {
     if (!Object.hasOwn(b, 'location')) fail(422, 'INVALID_LOCATION', 'Thiếu vị trí.');
     await setLocation(d, x.id, b.location);
     await d.run(
-        "UPDATE posts SET status='PENDING',version=version+1,moderation_reason=NULL WHERE id=?",
+        "UPDATE posts SET status='OPEN',version=version+1,moderation_reason=NULL WHERE id=?",
         x.id
     );
     return {

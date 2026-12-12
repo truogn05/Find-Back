@@ -5,7 +5,11 @@ import {
     resolveCase,
     listUserReports,
     resolveUserReport,
+    listAllReports,
     listUsers,
+    createAdminUser,
+    updateAdminUser,
+    deleteAdminUser,
     setUserStatus,
     getStats,
     listAudit,
@@ -13,6 +17,7 @@ import {
 
 export function register(route) {
     route('POST', '/reports', 'user', createReport);
+    route('GET', '/admin/all-reports', 'admin', listAllReports);
     route('GET', '/admin/user-reports', 'admin', listUserReports);
     route('POST', '/admin/user-reports/:rid/resolve', 'admin', resolveUserReport);
     for (const table of ['reports', 'disputes']) {
@@ -23,6 +28,9 @@ export function register(route) {
         );
     }
     route('GET', '/admin/users', 'admin', listUsers);
+    route('POST', '/admin/users', 'admin', createAdminUser);
+    route('PATCH', '/admin/users/:uid', 'admin', updateAdminUser);
+    route('DELETE', '/admin/users/:uid', 'admin', deleteAdminUser);
     route('PATCH', '/admin/users/:uid/status', 'admin', setUserStatus);
     route('GET', '/admin/stats', 'admin', getStats);
     route('GET', '/admin/audit', 'admin', listAudit);
