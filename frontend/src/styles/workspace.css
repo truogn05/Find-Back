@@ -1983,6 +1983,22 @@ body.is-map-page main > section {
     background: #f8faf9;
 }
 
+.map-posts-pagination {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    border-top: 1px solid #e5ece9;
+    background: #ffffff;
+}
+
+.map-posts-pagination[hidden] {
+    display: none;
+}
+
+:root[data-theme='dark'] .map-posts-pagination {
+    background: #12201d;
+    border-top-color: #1f332e;
+}
+
 .map-posts-empty {
     background: #ffffff;
     border: 1px dashed #cbd5e1;

@@ -1,5 +1,5 @@
 import { api, get, post, refresh, setUser, user, setApiCache } from '../../services/api.js';
-import { esc, names, date } from '../../components/ui.js';
+import { esc, names, date, numberedPager } from '../../components/ui.js';
 import { icon, initials, starIcon } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
 import { header } from '../../layouts/header.js';
@@ -43,12 +43,20 @@ async function compressAvatar(file) {
     }
 }
 
-function renderPostsTab(posts) {
+const PROFILE_POSTS_PAGE_SIZE = 10;
+let activeProfilePosts = [];
+let activeProfilePostsPage = 1;
+
+function renderPostsTab(posts, page = 1) {
     if (!posts.length) {
         return '<div class="fb-card" style="text-align:center;color:#94a3b8;font-size:13px">Người dùng này chưa có tin đăng nào.</div>';
     }
+    const totalPages = Math.max(1, Math.ceil(posts.length / PROFILE_POSTS_PAGE_SIZE));
+    const safePage = Math.min(Math.max(1, Math.floor(Number(page) || 1)), totalPages);
+    const start = (safePage - 1) * PROFILE_POSTS_PAGE_SIZE;
+    const slice = posts.slice(start, start + PROFILE_POSTS_PAGE_SIZE);
     return `<div class="fb-profile-list">
-        ${posts
+        ${slice
             .map((p) => {
                 const areaText = [p.ward, p.areaName].filter(Boolean).join(', ');
                 const thumb = p.imageUrl
@@ -68,7 +76,7 @@ function renderPostsTab(posts) {
                 </a>`;
             })
             .join('')}
-    </div>`;
+    </div>${numberedPager({ page: safePage, totalPages, attr: 'data-profile-page' })}`;
 }
 
 function renderHandoversTab(handovers, isOwn) {
@@ -186,6 +194,8 @@ export async function publicProfile(uid, { signal } = {}) {
         p.stats.reputationAverage !== null ? `${Number(p.stats.reputationAverage).toFixed(1)} / 5` : 'Chưa có';
     const handle = p.username ? `@${p.username}` : '@thanhvien';
     const userInitials = initials(p.displayName || p.username || 'FB');
+    activeProfilePosts = Array.isArray(p.posts) ? p.posts : [];
+    activeProfilePostsPage = 1;
 
     return `
     <div class="fb-profile-page" data-profile-id="${esc(p.id)}" data-is-own="${isOwn ? '1' : '0'}" data-current-avatar="${esc(p.avatarDataUrl || '')}" data-initials="${esc(userInitials)}">
@@ -296,7 +306,7 @@ export async function publicProfile(uid, { signal } = {}) {
                     <button type="button" class="fb-profile-tab" data-ptab="handovers">Lịch sử bàn giao (${p.handovers.length})</button>
                     <button type="button" class="fb-profile-tab" data-ptab="reports">Báo cáo (${p.reports.length})</button>
                 </div>
-                <div id="profile-tab-posts">${renderPostsTab(p.posts)}</div>
+                <div id="profile-tab-posts">${renderPostsTab(activeProfilePosts, activeProfilePostsPage)}</div>
                 <div id="profile-tab-handovers" hidden>${renderHandoversTab(p.handovers, isOwn)}</div>
                 <div id="profile-tab-reports" hidden>${renderReportsTab({ ...p, isOwn })}</div>
             </section>
@@ -440,6 +450,19 @@ export function mountPublicProfile(root, uid) {
     }
 
     pageEl.addEventListener('click', async (ev) => {
+        const profilePageBtn = ev.target.closest('[data-profile-page]');
+        if (profilePageBtn && !profilePageBtn.disabled) {
+            const nextPage = Math.max(1, Math.floor(Number(profilePageBtn.dataset.profilePage) || 1));
+            if (nextPage !== activeProfilePostsPage) {
+                activeProfilePostsPage = nextPage;
+                const postsPanel = pageEl.querySelector('#profile-tab-posts');
+                if (postsPanel) {
+                    postsPanel.innerHTML = renderPostsTab(activeProfilePosts, activeProfilePostsPage);
+                    postsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+            return;
+        }
         const tabBtn = ev.target.closest('[data-ptab]');
         if (tabBtn) {
             const target = tabBtn.dataset.ptab;

@@ -1275,3 +1275,99 @@ dialog::backdrop {
     font-size: 13px;
     color: var(--muted);
 }
+
+/* ==================== NUMBERED PAGINATION ==================== */
+.fb-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 22px 0 6px;
+}
+
+.fb-page-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid #d5e1dc;
+    background: #ffffff;
+    color: #172b2a;
+    font-size: 13px;
+    font-weight: 650;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.fb-page-btn:hover:not(:disabled):not(.is-active) {
+    background: #edf8f2;
+    border-color: #b7e2cc;
+    color: #0d5c4d;
+}
+
+.fb-page-btn.is-active {
+    background: #0d5c4d;
+    border-color: #0d5c4d;
+    color: #ffffff;
+}
+
+.fb-page-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+.fb-page-ellipsis {
+    min-width: 24px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+    user-select: none;
+}
+
+.fb-pagination--compact {
+    margin: 0;
+    gap: 4px;
+}
+
+.fb-pagination--compact .fb-page-btn {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.fb-pagination--compact .fb-page-ellipsis {
+    min-width: 18px;
+    height: 30px;
+    font-size: 12px;
+}
+
+:root[data-theme='dark'] .fb-page-btn {
+    background: #12201d;
+    border-color: #29423c;
+    color: #e2ebe8;
+}
+
+:root[data-theme='dark'] .fb-page-btn:hover:not(:disabled):not(.is-active) {
+    background: #192d29;
+    border-color: #3a5d55;
+    color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .fb-page-btn.is-active {
+    background: #0d5c4d;
+    border-color: #10b981;
+    color: #ffffff;
+}

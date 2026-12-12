@@ -1,4 +1,6 @@
 import { icon, initials } from '../../components/icons.js';
+import { openHandoverReviewModal } from '../../components/review-modal.js';
+import { choose } from '../../components/dialog.js';
 
 function formatShortTime(iso) {
     if (!iso) return '';
@@ -66,6 +68,7 @@ export async function messenger(root, ctx, cid) {
                 <button type="button" id="thread-search-close" class="linkbtn" style="font-size:12px">Đóng</button>
             </div>
             <div id="pending-banner" class="fb-pending-banner" hidden></div>
+            <div id="handover-banner" class="fb-handover-banner" hidden></div>
             <div id="thread-messages" class="fb-msg-messages">
                 <div style="margin:auto;text-align:center;color:#64748b;font-size:13px">Chọn một cuộc trò chuyện để bắt đầu trao đổi.</div>
             </div>
@@ -185,6 +188,34 @@ export async function messenger(root, ctx, cid) {
         }
     }
 
+    function handoverSummary(h) {
+        if (!h || !h.postId) return null;
+        let statusText = 'Chưa xác nhận bàn giao';
+        let statusCls = 'is-open';
+        if (h.completed) {
+            statusText = 'Đã hoàn tất bàn giao (2/2)';
+            statusCls = 'is-done';
+        } else if (h.myConfirmed) {
+            statusText = 'Đã xác nhận phía bạn (1/2) · Chờ đối phương';
+            statusCls = 'is-waiting';
+        } else if (h.peerConfirmed) {
+            statusText = 'Đối phương đã xác nhận (1/2) · Chờ bạn xác nhận';
+            statusCls = 'is-waiting';
+        }
+        const actionHtml = h.canConfirm
+            ? `<button type="button" class="primary" style="padding:7px 12px;font-size:12px" data-chat-action="confirm-handover">
+                   ${icon('checkCircle', 'ico-xs', '2')}
+                   <span>${h.peerConfirmed ? 'Xác nhận hoàn tất (1/2)' : 'Hoàn tất bàn giao'}</span>
+               </button>`
+            : h.completed && h.canReview
+              ? `<button type="button" class="secondary" style="padding:7px 12px;font-size:12px" data-chat-action="review-handover">
+                     ${icon('star', 'ico-xs', '2')}
+                     <span>Đánh giá bàn giao</span>
+                 </button>`
+              : '';
+        return { statusText, statusCls, actionHtml };
+    }
+
     function renderRightPanel(c, rows) {
         const el = $('#right-context');
         if (!el) return;
@@ -194,6 +225,18 @@ export async function messenger(root, ctx, cid) {
             return;
         }
         const handle = c.peer?.username ? `@${c.peer.username}` : '';
+        const hInfo = handoverSummary(c.handover);
+        const handoverCard = c.handover?.postId
+            ? `<div class="fb-msg-handover-card">
+                   <p class="fb-tag-heading" style="margin-bottom:6px">Tin đăng &amp; bàn giao</p>
+                   <a href="/posts/${esc(c.handover.postId)}" data-nav class="fb-msg-handover-title">${esc(c.handover.postTitle || 'Xem tin đăng')}</a>
+                   <div class="fb-msg-handover-status ${hInfo.statusCls}">
+                       ${icon(c.handover.completed ? 'checkCircle' : 'shieldCheck', 'ico-xs', '2')}
+                       <span>${esc(hInfo.statusText)}</span>
+                   </div>
+                   ${hInfo.actionHtml ? `<div class="fb-msg-handover-actions">${hInfo.actionHtml}</div>` : ''}
+               </div>`
+            : '';
         el.innerHTML = `
             <div class="fb-msg-right-profile">
                 <div class="fb-avatar-box" style="width:64px;height:64px;margin:0 auto;font-size:20px">
@@ -209,6 +252,8 @@ export async function messenger(root, ctx, cid) {
                     <span>Mở trang cá nhân</span>
                 </a>
             </div>
+
+            ${handoverCard}
 
             <div>
                 <p class="fb-tag-heading" style="margin-bottom:8px">File phương tiện</p>
@@ -350,6 +395,7 @@ export async function messenger(root, ctx, cid) {
                     '<div><strong style="font-size:15px">Chọn cuộc trò chuyện</strong><div style="font-size:12px;color:#64748b">Hoặc mở một tin đăng để liên hệ với người đăng.</div></div>';
                 $('#thread-head').dataset.sig = '';
                 $('#pending-banner').hidden = true;
+                $('#handover-banner').hidden = true;
                 $('#thread-compose').hidden = true;
                 $('#thread-quick-chips').hidden = true;
                 renderRightPanel(null, []);
@@ -386,6 +432,34 @@ export async function messenger(root, ctx, cid) {
                 banner.hidden = true;
             }
 
+            const handoverBanner = $('#handover-banner');
+            const hInfo = handoverSummary(c.handover);
+            if (
+                handoverBanner &&
+                hInfo &&
+                c.status === 'ACTIVE' &&
+                !c.blocked &&
+                (c.handover.canConfirm ||
+                    c.handover.myConfirmed ||
+                    c.handover.peerConfirmed ||
+                    c.handover.completed)
+            ) {
+                handoverBanner.hidden = false;
+                handoverBanner.className = `fb-handover-banner ${hInfo.statusCls}`;
+                handoverBanner.innerHTML = `
+                    <div class="fb-handover-banner-info">
+                        ${icon(c.handover.completed ? 'checkCircle' : 'shieldCheck', 'ico-sm', '2')}
+                        <div>
+                            <a href="/posts/${esc(c.handover.postId)}" data-nav class="fb-handover-post-link">${esc(c.handover.postTitle || 'Tin đăng')}</a>
+                            <div class="fb-handover-sub">${esc(hInfo.statusText)}</div>
+                        </div>
+                    </div>
+                    ${hInfo.actionHtml ? `<div class="fb-handover-banner-actions">${hInfo.actionHtml}</div>` : ''}`;
+            } else if (handoverBanner) {
+                handoverBanner.hidden = true;
+                handoverBanner.innerHTML = '';
+            }
+
             const canChat = ['ACTIVE', 'REQUESTED'].includes(c.status) && !c.blocked;
             $('#thread-compose').hidden = !canChat;
             $('#thread-quick-chips').hidden = !canChat;
@@ -401,6 +475,7 @@ export async function messenger(root, ctx, cid) {
                 c.remote?.delivered_at,
                 c.own,
                 c.blocked,
+                c.handover,
             ]);
             if (sig !== signature) {
                 signature = sig;
@@ -653,6 +728,49 @@ export async function messenger(root, ctx, cid) {
                         b.classList.toggle('is-active', b.dataset.itab === 'all')
                     );
                 }
+            } else if (a === 'confirm-handover') {
+                const confirmed = await choose(
+                    'Xác nhận hoàn tất bàn giao',
+                    'Chỉ xác nhận khi bạn và đối phương đã trực tiếp giao hoặc nhận lại món đồ.',
+                    [
+                        { label: 'Chưa, quay lại', value: false, cls: 'secondary' },
+                        { label: 'Xác nhận hoàn tất', value: true, cls: 'primary' },
+                    ]
+                );
+                if (!confirmed) return;
+                const updated = await post(base + '/handover/confirm', {});
+                signature = '';
+                await update();
+                if (updated?.handover?.completed) {
+                    toast('Hoàn tất bàn giao thành công!');
+                    if (updated.handover.claimId && updated.handover.canReview) {
+                        openHandoverReviewModal({
+                            claimId: updated.handover.claimId,
+                            peerName: updated.peer?.display_name || 'đối phương',
+                            autoSkipOnDismiss: true,
+                            onDone: () => {
+                                signature = '';
+                                update().catch(() => {});
+                            },
+                        });
+                    }
+                } else {
+                    toast('Đã xác nhận phía bạn (1/2), đang chờ đối phương xác nhận.');
+                }
+                return;
+            } else if (a === 'review-handover') {
+                const h = activeConv?.handover;
+                if (!h?.claimId) return;
+                openHandoverReviewModal({
+                    claimId: h.claimId,
+                    peerName: activeConv?.peer?.display_name || 'đối phương',
+                    autoSkipOnDismiss: false,
+                    onDone: () => {
+                        signature = '';
+                        update().catch(() => {});
+                    },
+                });
+                return;
             } else if (['pin', 'archive', 'mute'].includes(a)) {
                 const conv = activeConv || (await get(base));
                 const key = { pin: 'pinned', archive: 'archived', mute: 'muted' }[a];
