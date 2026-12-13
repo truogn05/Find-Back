@@ -77,9 +77,9 @@ header {
     z-index: 5;
 }
 .shell {
-    max-width: 1280px;
+    max-width: 1440px;
     margin: auto;
-    padding: 0 32px;
+    padding: 0 24px;
 }
 header .shell.nav {
     max-width: none;
@@ -201,9 +201,9 @@ header .shell.nav {
 main {
     flex: 1;
     width: 100%;
-    max-width: 1160px;
+    max-width: 1440px;
     margin: auto;
-    padding: 32px 24px 60px;
+    padding: 28px 24px 56px;
     min-height: 60vh;
 }
 h1,

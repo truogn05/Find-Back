@@ -1704,7 +1704,7 @@ main.is-messenger {
 
 /* ==================== PUBLIC & PERSONAL PROFILE ==================== */
 .fb-profile-page {
-    max-width: 1120px;
+    max-width: 1440px;
     margin: 0 auto;
     display: grid;
     gap: 22px;

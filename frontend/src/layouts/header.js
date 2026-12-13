@@ -8,6 +8,32 @@ import { t, getLocale } from '../utils/preferences.js';
 let listenersBound = false;
 let lastHeaderKey = null;
 let lastBellFetchAt = 0;
+let lastAdminBadgeAt = 0;
+
+function isAdminPathActive(href, currentPath) {
+    if (href === '/admin') return currentPath === '/admin';
+    if (href === '/admin/reports') {
+        return currentPath.startsWith('/admin/reports') || currentPath.startsWith('/admin/disputes');
+    }
+    return currentPath === href || currentPath.startsWith(href + '/');
+}
+
+async function hydrateAdminOpenBadge(force = false) {
+    if (!user || user.role !== 'ADMIN') return;
+    if (!force && Date.now() - lastAdminBadgeAt < 45000) return;
+    lastAdminBadgeAt = Date.now();
+    try {
+        const res = await get('/admin/all-reports?limit=1');
+        const openCount = Number(res?.meta?.openCount || 0);
+        const badge = $('#admin-open-reports-badge');
+        const dot = $('#admin-bell-dot');
+        if (badge) {
+            badge.textContent = String(openCount);
+            badge.hidden = openCount <= 0;
+        }
+        if (dot) dot.hidden = openCount <= 0;
+    } catch {}
+}
 
 function bindHeaderEvents() {
     if (listenersBound) return;
@@ -17,8 +43,25 @@ function bindHeaderEvents() {
         const bellToggle = ev.target.closest('#header-bell-btn');
         const userToggle = ev.target.closest('#header-user-btn');
         const readAllBtn = ev.target.closest('#header-read-all');
+        const exportCsvBtn = ev.target.closest('#admin-header-export-csv');
         const bellDrop = $('#header-bell-dropdown');
         const userDrop = $('#header-user-dropdown');
+
+        if (exportCsvBtn) {
+            ev.preventDefault();
+            if (userDrop) userDrop.hidden = true;
+            try {
+                const [data, { exportAnalyticsCsv }] = await Promise.all([
+                    get('/admin/insights?range=7d'),
+                    import('../features/admin/charts.js'),
+                ]);
+                exportAnalyticsCsv(data);
+                toast('Đã xuất báo cáo hệ thống (CSV)');
+            } catch (err) {
+                toast(err.message || 'Không thể xuất báo cáo CSV.');
+            }
+            return;
+        }
 
         if (bellToggle) {
             ev.stopPropagation();
@@ -183,9 +226,74 @@ async function hydrateBellNotifications(force = false) {
     } catch {}
 }
 
+function adminNavPill(path, icoName, label, badgeHtml = '') {
+    const active = isAdminPathActive(path, location.pathname) ? ' is-active' : '';
+    return `<a href="${path}" data-nav class="nav-pill${active}">${icon(icoName, 'ico-xs', '1.8')}<span>${esc(label)}</span>${badgeHtml}</a>`;
+}
+
+function adminHeaderMarkup(u) {
+    const emailText = u.email || (u.username ? `@${u.username}` : 'admin@findback');
+    const avatarHtml = u.avatarDataUrl
+        ? `<img src="${esc(u.avatarDataUrl)}" alt="Avatar">`
+        : `<span>${esc(initials(u.displayName || 'QV'))}</span>`;
+    const badgeHtml =
+        '<span id="admin-open-reports-badge" class="admin-nav-badge" hidden>0</span>';
+    return `<div class="shell nav admin-header-shell">
+        <div class="header-left">
+            <a href="/admin" data-nav class="brand"><span class="logo" aria-hidden="true"><img src="/logo.svg" alt="" class="brand-logo-img"></span>FindBack</a>
+            <nav class="navlinks admin-navlinks" id="admin-nav">
+                ${adminNavPill('/admin', 'grid', 'Tổng quan')}
+                ${adminNavPill('/admin/insights', 'chart', 'Phân tích')}
+                ${adminNavPill('/admin/users', 'user', 'Tài khoản')}
+                ${adminNavPill('/admin/reports', 'flag', 'Báo cáo & Tranh chấp', badgeHtml)}
+                ${adminNavPill('/admin/audit', 'fileText', 'Nhật ký')}
+            </nav>
+        </div>
+        <div class="navend">
+            <a href="/admin/reports" data-nav class="nav-bell-btn" title="Báo cáo & Tranh chấp cần xử lý" aria-label="Báo cáo & Tranh chấp cần xử lý" hidden style="display:none">
+                ${icon('bell', 'ico-md')}
+                <span class="nav-bell-dot" id="admin-bell-dot" aria-hidden="true" hidden></span>
+            </a>
+            <div class="nav-user-wrap" id="header-user-wrap">
+                <button type="button" id="header-user-btn" class="nav-user-btn" aria-haspopup="menu">
+                    <span class="nav-user-avatar admin-user-avatar">${avatarHtml}</span>
+                    <span class="nav-user-meta">
+                        <strong>${esc(u.displayName || 'Quản trị viên')}</strong>
+                        <small>${esc(emailText)}</small>
+                    </span>
+                    ${icon('chevronDown', 'ico-xs')}
+                </button>
+                <div class="nav-user-dropdown" id="header-user-dropdown" hidden role="menu">
+                    <div class="nav-user-summary">
+                        <div class="nav-user-summary-avatar admin-user-avatar">${avatarHtml}</div>
+                        <div class="nav-user-summary-info">
+                            <strong>Super Administrator</strong>
+                            <small>Toàn quyền quản trị hệ thống</small>
+                        </div>
+                    </div>
+                    <a href="/admin/audit" data-nav class="nav-dropdown-item">${icon('fileText', 'ico-sm')}<span>Xem nhật ký thao tác</span></a>
+                    <button type="button" id="admin-header-export-csv" class="nav-dropdown-item">${icon('download', 'ico-sm')}<span>Xuất báo cáo hệ thống (CSV)</span></button>
+                    <div class="nav-dropdown-divider"></div>
+                    <button type="button" class="nav-dropdown-item is-danger" data-act="logout">
+                        ${icon('logOut', 'ico-sm')}<span>Đăng xuất</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="admin-mobile-subnav" id="admin-mobile-nav">
+        ${adminNavPill('/admin', 'grid', 'Tổng quan')}
+        ${adminNavPill('/admin/insights', 'chart', 'Phân tích')}
+        ${adminNavPill('/admin/users', 'user', 'Tài khoản')}
+        ${adminNavPill('/admin/reports', 'flag', 'Báo cáo')}
+        ${adminNavPill('/admin/audit', 'fileText', 'Nhật ký')}
+    </div>`;
+}
+
 export function header(overrideUser = null, { forceBell = false } = {}) {
     bindHeaderEvents();
     const u = overrideUser || user;
+    const isAdmin = u?.role === 'ADMIN';
     const key = [
         u?.id || '',
         u?.displayName || '',
@@ -196,6 +304,20 @@ export function header(overrideUser = null, { forceBell = false } = {}) {
     ].join('|');
     const host = $('#header');
     if (lastHeaderKey === key && host?.firstElementChild) {
+        if (isAdmin) {
+            host.querySelectorAll('#admin-nav a[data-nav], #admin-mobile-nav a[data-nav]').forEach(
+                (a) => {
+                    a.classList.toggle(
+                        'is-active',
+                        isAdminPathActive(a.getAttribute('href'), location.pathname)
+                    );
+                }
+            );
+            const userDrop = $('#header-user-dropdown');
+            if (userDrop) userDrop.hidden = true;
+            hydrateAdminOpenBadge(forceBell);
+            return;
+        }
         host.querySelectorAll('.navlinks a[data-nav]').forEach((a) => {
             a.classList.toggle('is-active', a.getAttribute('href') === location.pathname);
         });
@@ -207,6 +329,11 @@ export function header(overrideUser = null, { forceBell = false } = {}) {
         return;
     }
     lastHeaderKey = key;
+    if (isAdmin) {
+        host.innerHTML = adminHeaderMarkup(u);
+        hydrateAdminOpenBadge(forceBell);
+        return;
+    }
     host.innerHTML =
         `<div class="shell nav">` +
         `<div class="header-left">` +

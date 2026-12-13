@@ -121,6 +121,14 @@ export async function render() {
             return;
         }
     }
+    if (p === '/' && user?.role === 'ADMIN') {
+        nav('/admin', true);
+        return;
+    }
+    if (p === '/admin/posts' && user?.role === 'ADMIN') {
+        nav('/admin', true);
+        return;
+    }
     const e = ++viewState.epoch;
     viewState.controller?.abort();
     const controller = new AbortController();
@@ -143,7 +151,7 @@ export async function render() {
             detailPid = null,
             profileUid = null;
         if (isV2(p)) {
-            if (!publicV2(p) && !requireUser(p === '/admin/insights')) return;
+            if (!publicV2(p) && !requireUser(p.startsWith('/admin'))) return;
             const root = document.createElement('section');
             app.replaceChildren(root);
             const cleanup = await mountV2(
@@ -320,7 +328,8 @@ export async function render() {
                                 mfaCode: $('#app [name=mfaCode]')?.value || '',
                             });
                             setSession(r.accessToken, r.user);
-                            nav(r.needsProfileSetup ? '/onboarding' : '/');
+                            const fallback = r.user?.role === 'ADMIN' ? '/admin' : '/';
+                            nav(r.needsProfileSetup ? '/onboarding' : fallback);
                         } catch (err) {
                             toast(err.message);
                         }

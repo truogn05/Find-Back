@@ -120,7 +120,8 @@ app.addEventListener('submit', async (e) => {
                 });
                 setSession(r.accessToken, r.user);
                 const next = new URLSearchParams(location.search).get('next');
-                nav(next && /^\/(?![\/\\])/.test(next) ? next : '/');
+                const fallback = r.user?.role === 'ADMIN' ? '/admin' : '/';
+                nav(next && /^\/(?![\/\\])/.test(next) ? next : fallback);
             } catch (err) {
                 if (err.code === 'MFA_REQUIRED') {
                     const box = $('#mfa-fallback-box');
@@ -200,7 +201,7 @@ app.addEventListener('submit', async (e) => {
                 toast(
                     features.some((x) => !x.embedding) && b.useAI
                         ? 'Đã đăng; một số ảnh chưa có đặc trưng AI.'
-                        : 'Đã gửi tin để kiểm duyệt.'
+                        : 'Đã đăng tin thành công.'
                 );
                 viewState.beforeLeave = null;
                 nav('/posts/' + r.data.id, false, { skipGuard: true });
