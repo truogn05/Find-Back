@@ -235,16 +235,6 @@ export async function render() {
         if (p === '/login' || p === '/register') {
             let otpTimer = null;
             let turnstileCleanup = null;
-            const onToggleClick = (ev) => {
-                const toggleBtn = ev.target.closest('[data-toggle-pw]');
-                if (!toggleBtn) return;
-                const targetInput = document.getElementById(toggleBtn.dataset.togglePw);
-                if (!targetInput) return;
-                const show = targetInput.type === 'password';
-                targetInput.type = show ? 'text' : 'password';
-                toggleBtn.setAttribute('aria-pressed', String(show));
-            };
-            app.addEventListener('click', onToggleClick);
 
             const otpBtn = $('#send-register-otp');
             if (otpBtn) {
@@ -308,7 +298,6 @@ export async function render() {
             const regAc = new AbortController();
             viewState.cleanup = () => {
                 regAc.abort();
-                app.removeEventListener('click', onToggleClick);
                 clearInterval(otpTimer);
                 turnstileCleanup?.();
             };

@@ -1,5 +1,6 @@
 import { $, app } from '../utils/dom.js';
 import { fm } from '../components/ui.js';
+import { icon } from '../components/icons.js';
 import { get, post, api, user, setSession, setUser } from '../services/api.js';
 import { toast } from '../components/toast.js';
 import { ask } from '../components/dialog.js';
@@ -21,12 +22,14 @@ import { clearSettingsCache } from '../utils/preferences.js';
 
 app.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-toggle-pw]');
-    if (toggle && location.pathname !== '/login' && location.pathname !== '/register') {
+    if (toggle) {
         const input = document.getElementById(toggle.dataset.togglePw);
         if (!input) return;
         const visible = input.type === 'password';
         input.type = visible ? 'text' : 'password';
         toggle.setAttribute('aria-pressed', String(visible));
+        toggle.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+        toggle.innerHTML = icon(visible ? 'eye' : 'eyeOff', 'ico-sm', '1.9');
         return;
     }
     const button = event.target.closest('[data-password-toggle]');
@@ -76,9 +79,19 @@ app.addEventListener('submit', async (e) => {
             return;
         }
         if (a === 'register') {
+            const email = String(b.email || '').trim();
+            const otpCode = String(b.otpCode || '').trim();
+            if (!email || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                f.querySelector('[name=email]')?.focus();
+                throw Error('Vui lòng nhập địa chỉ email hợp lệ.');
+            }
+            if (!/^\d{6}$/.test(otpCode)) {
+                f.querySelector('[name=otpCode]')?.focus();
+                throw Error('Vui lòng nhập đúng mã xác nhận OTP gồm 6 chữ số.');
+            }
             const r = await post('/auth/register-otp/verify', {
-                email: b.email,
-                otpCode: b.otpCode,
+                email,
+                otpCode,
                 ...(b.turnstileToken ? { turnstileToken: b.turnstileToken } : {}),
             });
             setPendingRegistration({
@@ -94,11 +107,38 @@ app.addEventListener('submit', async (e) => {
                 nav('/register', true);
                 throw Error('Phiên xác thực email đã hết hạn. Vui lòng xác thực lại OTP.');
             }
-            if (!b.provinceId || !b.ward) {
-                throw Error('Vui lòng chọn Tỉnh / Thành phố và Phường / Xã hợp lệ.');
+            const password = String(b.password || '');
+            const confirmPassword = String(b.confirmPassword || '');
+            const displayName = String(b.displayName || '').trim();
+            const username = String(b.username || '').trim();
+            const birthDate = String(b.birthDate || '').trim();
+            if (password.length < 8) {
+                f.querySelector('[name=password]')?.focus();
+                throw Error('Mật khẩu cần tối thiểu 8 ký tự.');
             }
-            if (b.password !== b.confirmPassword) {
+            if (password !== confirmPassword) {
+                f.querySelector('[name=confirmPassword]')?.focus();
                 throw Error('Mật khẩu xác nhận không khớp.');
+            }
+            if (displayName.length < 2 || displayName.length > 80) {
+                f.querySelector('[name=displayName]')?.focus();
+                throw Error('Tên hiển thị cần từ 2 đến 80 ký tự.');
+            }
+            if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username)) {
+                f.querySelector('[name=username]')?.focus();
+                throw Error('Tên đăng nhập cần 3–30 ký tự (chỉ gồm chữ cái, số, ".", "_" hoặc "-").');
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+                f.querySelector('[name=birthDate]')?.focus();
+                throw Error('Vui lòng chọn ngày sinh hợp lệ.');
+            }
+            if (!b.provinceId) {
+                f.querySelector('[name=provinceId]')?.focus();
+                throw Error('Vui lòng chọn Tỉnh / Thành phố.');
+            }
+            if (!b.ward) {
+                f.querySelector('#reg-ward-search')?.focus();
+                throw Error('Vui lòng chọn Phường / Xã hợp lệ từ danh sách.');
             }
             const r = await post('/auth/register', {
                 ...b,
@@ -111,6 +151,14 @@ app.addEventListener('submit', async (e) => {
             nav('/');
         }
         if (a === 'login') {
+            if (!String(b.identifier || '').trim()) {
+                f.querySelector('[name=identifier]')?.focus();
+                throw Error('Vui lòng nhập email hoặc tên đăng nhập.');
+            }
+            if (!String(b.password || '')) {
+                f.querySelector('[name=password]')?.focus();
+                throw Error('Vui lòng nhập mật khẩu.');
+            }
             try {
                 const r = await post('/auth/login', {
                     identifier: b.identifier,
@@ -135,6 +183,16 @@ app.addEventListener('submit', async (e) => {
             }
         }
         if (a === 'onboarding') {
+            const displayName = String(b.displayName || '').trim();
+            const username = String(b.username || '').trim();
+            if (displayName.length < 2 || displayName.length > 80) {
+                f.querySelector('[name=displayName]')?.focus();
+                throw Error('Tên hiển thị cần từ 2 đến 80 ký tự.');
+            }
+            if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username)) {
+                f.querySelector('[name=username]')?.focus();
+                throw Error('Tên đăng nhập cần 3–30 ký tự (chỉ gồm chữ cái, số, ".", "_" hoặc "-").');
+            }
             setUser((await api('/me', 'PATCH', { ...b, onboarding: true })).data);
             toast('Hoàn thiện thông tin thành công!');
             nav('/');

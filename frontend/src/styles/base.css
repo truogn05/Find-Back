@@ -1269,6 +1269,11 @@ dialog::backdrop {
     }
 }
 
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+    display: none;
+}
+
 .nav-bell-empty {
     padding: 18px 14px;
     text-align: center;
