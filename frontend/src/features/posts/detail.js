@@ -257,24 +257,6 @@ export async function detail(pid, { signal } = {}) {
                         </div>
                     </div>
                 </section>
-
-                ${
-                    p.location
-                        ? `<section class="fb-card">
-                               <div class="fb-detail-topbar" style="margin-bottom:14px">
-                                   <div>
-                                       <h2 class="fb-section-title" style="margin:0">${icon('mapPin', 'ico-md', '1.8')}<span>Vị trí gần đúng</span></h2>
-                                       <p style="font-size:12px;margin:4px 0 0">${esc(areaText)} · Bán kính hiển thị ±${Number(p.location.precision_m || 150)}m</p>
-                                   </div>
-                                   <a href="https://www.google.com/maps?q=${Number(p.location.lat)},${Number(p.location.lng)}" target="_blank" rel="noopener noreferrer" class="fb-util-btn">
-                                       ${icon('externalLink', 'ico-xs', '2')}
-                                       <span>Mở Google Maps</span>
-                                   </a>
-                               </div>
-                               <div id="post-mini-map" class="fb-mini-map" data-lat="${Number(p.location.lat)}" data-lng="${Number(p.location.lng)}" data-radius="${Number(p.location.precision_m || 150)}"></div>
-                           </section>`
-                        : ''
-                }
             </div>
 
             <aside class="fb-detail-aside">
@@ -386,6 +368,24 @@ export async function detail(pid, { signal } = {}) {
                         </div>
                     </div>
                 </section>
+
+                ${
+                    p.location
+                        ? `<section class="fb-card">
+                               <div class="fb-detail-topbar" style="margin-bottom:14px">
+                                   <div>
+                                       <h2 class="fb-section-title" style="margin:0">${icon('mapPin', 'ico-md', '1.8')}<span>Vị trí gần đúng</span></h2>
+                                       <p style="font-size:12px;margin:4px 0 0">${esc(areaText)} · Bán kính hiển thị ±${Number(p.location.precision_m || 150)}m</p>
+                                   </div>
+                                   <a href="https://www.google.com/maps?q=${Number(p.location.lat)},${Number(p.location.lng)}" target="_blank" rel="noopener noreferrer" class="fb-util-btn">
+                                       ${icon('externalLink', 'ico-xs', '2')}
+                                       <span>Mở Google Maps</span>
+                                   </a>
+                               </div>
+                               <div id="post-mini-map" class="fb-mini-map" data-lat="${Number(p.location.lat)}" data-lng="${Number(p.location.lng)}" data-radius="${Number(p.location.precision_m || 150)}"></div>
+                           </section>`
+                        : ''
+                }
 
                 <section class="fb-safety-card">
                     <h3>${icon('shieldCheck', 'ico-sm', '2')}<span>Bàn giao an toàn cùng FindBack</span></h3>
