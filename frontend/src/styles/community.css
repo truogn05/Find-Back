@@ -359,7 +359,7 @@
     display: grid;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     gap: 24px;
-    align-items: start;
+    align-items: stretch;
 }
 .fb-detail-col {
     display: grid;
@@ -367,11 +367,12 @@
     min-width: 0;
 }
 .fb-detail-aside {
-    position: sticky;
-    top: 80px;
-    display: grid;
+    position: static;
+    display: flex;
+    flex-direction: column;
     gap: 18px;
     min-width: 0;
+    height: 100%;
 }
 .fb-card {
     background: #ffffff;
@@ -1931,6 +1932,7 @@ main.is-messenger {
     }
     .fb-detail-aside {
         position: static;
+        height: auto;
     }
     .fb-related-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
