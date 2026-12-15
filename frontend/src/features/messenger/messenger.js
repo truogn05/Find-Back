@@ -104,8 +104,8 @@ export async function messenger(root, ctx, cid) {
         <h3 style="margin-bottom:6px">Đề xuất lịch hẹn bàn giao</h3>
         <p style="font-size:12.5px;margin-bottom:12px">Ưu tiên chọn địa điểm công cộng đông người hoặc Điểm tiếp nhận FindBack.</p>
         <form id="msg-location-form" style="display:grid;gap:12px">
-            <label>Địa điểm công cộng<input name="place" required minlength="3" maxlength="160" placeholder="VD: Cổng ĐH Sư Phạm, đường Xuân Thủy"></label>
-            <label>Thời gian dự kiến<input name="time" required maxlength="80" placeholder="VD: 17:30 hôm nay"></label>
+            <label>Địa điểm công cộng<input name="place" required minlength="3" maxlength="160" placeholder="Nhập địa điểm công cộng"></label>
+            <label>Thời gian dự kiến<input name="time" required maxlength="80" placeholder="Nhập thời gian dự kiến"></label>
             <div class="actions" style="justify-content:flex-end">
                 <button type="button" class="secondary" id="msg-location-cancel">Hủy</button>
                 <button type="submit" class="primary">Chèn vào tin nhắn</button>

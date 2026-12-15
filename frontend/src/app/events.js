@@ -214,8 +214,28 @@ app.addEventListener('submit', async (e) => {
             )
                 throw Error('Chỉ nhận tối đa 3 ảnh JPEG/PNG/WebP, 5 MB/ảnh.');
             if (a === 'post') {
+                if (!b.categoryId) {
+                    throw Error('Vui lòng chọn danh mục đồ vật.');
+                }
+                const keepImageIds = new FormData(f).getAll('keep');
+                if (b.type === 'FOUND' && files.length === 0 && keepImageIds.length === 0) {
+                    throw Error('Tin nhặt được cần tải lên ít nhất 1 ảnh.');
+                }
+                const eventAt =
+                    b.eventDate && b.eventTime
+                        ? `${b.eventDate}T${b.eventTime}:00+07:00`
+                        : b.eventAt
+                          ? b.eventAt + ':00+07:00'
+                          : '';
+                if (!eventAt) {
+                    throw Error('Vui lòng chọn đầy đủ ngày và giờ xảy ra.');
+                }
                 const wardSearchVal = f.querySelector('#ward-search')?.value.trim() || '';
-                if (wardSearchVal && !b.ward) {
+                if (
+                    wardSearchVal &&
+                    !b.ward &&
+                    !(b.type === 'LOST' && wardSearchVal === 'Không rõ')
+                ) {
                     throw Error('Vui lòng chọn Xã/Phường hợp lệ từ danh sách gợi ý.');
                 }
                 const features = [];
@@ -247,8 +267,8 @@ app.addEventListener('submit', async (e) => {
                         contactPhone: b.contactPhone || null,
                         contactNote: b.contactNote || null,
                         hideContact: !!b.hideContact,
-                        eventAt: b.eventAt + ':00+07:00',
-                        keepImageIds: new FormData(f).getAll('keep'),
+                        eventAt,
+                        keepImageIds,
                         imageFeatures: features,
                         location: readLocation(b),
                         version: Number(f.dataset.version),
@@ -256,6 +276,11 @@ app.addEventListener('submit', async (e) => {
                 );
                 files.forEach((x) => form.append('images', x));
                 const r = await api(pid ? '/posts/' + pid : '/posts', pid ? 'PATCH' : 'POST', form);
+                if (!pid && user?.id) {
+                    try {
+                        localStorage.removeItem('findback-draft:' + user.id);
+                    } catch {}
+                }
                 toast(
                     features.some((x) => !x.embedding) && b.useAI
                         ? 'Đã đăng; một số ảnh chưa có đặc trưng AI.'

@@ -57,7 +57,7 @@ function userModalMarkup() {
         <form id="adm-user-form" class="adm-dialog-form">
             <input type="hidden" id="adm-ufm-id" name="id">
             <label>Họ và tên
-                <input id="adm-ufm-name" name="displayName" type="text" required minlength="2" maxlength="80" placeholder="VD: Nguyễn Minh Quân">
+                <input id="adm-ufm-name" name="displayName" type="text" required minlength="2" maxlength="80" placeholder="Nhập tên hiển thị">
             </label>
             <div class="adm-dialog-grid-2">
                 <label>Tên đăng nhập

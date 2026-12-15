@@ -31,9 +31,9 @@ export async function centers(root, ctx) {
             ? `<div class="account-panel">
                 <h2 style="margin-top:0">Tạo điểm tiếp nhận mới</h2>
                 <form id="center" class="profile-form-grid">
-                    <label>Tên điểm tiếp nhận<input name="name" required minlength="3" placeholder="VD: Phòng CTSV ĐH Bách Khoa"></label>
-                    <label>Giờ hoạt động<input name="hours" placeholder="08:00 – 17:30 (T2 - T7)"></label>
-                    <label class="full">Địa chỉ<input name="address" required minlength="5" placeholder="Số nhà, đường, phường/xã, tỉnh/thành"></label>
+                    <label>Tên điểm tiếp nhận<input name="name" required minlength="3" placeholder="Nhập điểm tiếp nhận"></label>
+                    <label>Giờ hoạt động<input name="hours" placeholder="Thêm giờ hoạt động"></label>
+                    <label class="full">Địa chỉ<input name="address" required minlength="5" placeholder="Nhập Số nhà, đường, phường/xã, tỉnh/thành"></label>
                     <div class="profile-form-actions"><button class="primary">Tạo điểm tiếp nhận</button></div>
                 </form>
             </div>`
@@ -55,7 +55,7 @@ export async function centers(root, ctx) {
                             `<div class="listrow" style="margin-bottom:10px"><div><strong>${esc(i.title)}</strong> · ${esc(i.shelf)} · ${i.status === 'STORED' ? 'Đang lưu' : 'Đã xuất'}<p>Mã tiếp nhận: ${esc(i.id)}</p></div>${i.status === 'STORED' ? button('Xuất kho', 'release:' + i.id, 'secondary') : ''}</div>`
                     )
                     .join('') || '<p class="muted">Kho trống.</p>'
-            }<form id="intake" class="profile-form-grid" style="margin-top:16px"><label>Mã tin nhặt được<input name="postId" required placeholder="Mã ở cuối đường dẫn chi tiết tin"></label><label>Vị trí trong kho<input name="shelf" required placeholder="VD: Kệ B-01"></label><div class="profile-form-actions"><button class="primary">Tiếp nhận vào kho</button></div></form>${user?.role === 'ADMIN' ? '<form id="staff" style="margin-top:14px;display:flex;gap:10px;align-items:end"><label style="flex:1">Email nhân viên<input name="email" type="email" required></label><button class="primary">Cấp quyền nhân viên</button></form>' : ''}</div>`;
+            }<form id="intake" class="profile-form-grid" style="margin-top:16px"><label>Mã tin nhặt được<input name="postId" required placeholder="Mã ở cuối đường dẫn chi tiết tin"></label><label>Vị trí trong kho<input name="shelf" required placeholder="Nhập vị trí trong kho"></label><div class="profile-form-actions"><button class="primary">Tiếp nhận vào kho</button></div></form>${user?.role === 'ADMIN' ? '<form id="staff" style="margin-top:14px;display:flex;gap:10px;align-items:end"><label style="flex:1">Email nhân viên<input name="email" type="email" required></label><button class="primary">Cấp quyền nhân viên</button></form>' : ''}</div>`;
     }
 
     handle(root, ctx, async (f, b) => {

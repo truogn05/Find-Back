@@ -29,7 +29,7 @@ export function openHandoverReviewModal({
                 <span style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px">Mức độ hài lòng</span>
                 <div class="fb-star-picker" id="rev-stars"></div>
             </div>
-            <label>Nhận xét (tùy chọn)<textarea name="comment" rows="3" maxlength="500" placeholder="VD: Bàn giao đúng hẹn, lịch sự và nhiệt tình..."></textarea></label>
+            <label>Nhận xét (tùy chọn)<textarea name="comment" rows="3" maxlength="500" placeholder="Thêm nhận xét của bạn..."></textarea></label>
             <div class="actions" style="justify-content:flex-end;margin-top:4px">
                 <button type="button" id="rev-skip-btn" class="secondary">${autoSkipOnDismiss ? 'Bỏ qua (mặc định 5★)' : 'Hủy'}</button>
                 <button type="submit" class="primary">Gửi đánh giá</button>

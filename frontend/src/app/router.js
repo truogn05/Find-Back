@@ -535,6 +535,12 @@ export async function render() {
                 };
 
                 const applyDraft = (b) => {
+                    const normalized = { ...b };
+                    if (normalized.eventAt && (!normalized.eventDate || !normalized.eventTime)) {
+                        const [dPart, tPart] = String(normalized.eventAt).split('T');
+                        if (!normalized.eventDate && dPart) normalized.eventDate = dPart.slice(0, 10);
+                        if (!normalized.eventTime && tPart) normalized.eventTime = tPart.slice(0, 5);
+                    }
                     for (const k of [
                         'type',
                         'categoryId',
@@ -542,7 +548,8 @@ export async function render() {
                         'description',
                         'areaId',
                         'locationDetail',
-                        'eventAt',
+                        'eventDate',
+                        'eventTime',
                         'lat',
                         'lng',
                         'precision',
@@ -550,20 +557,38 @@ export async function render() {
                         'contactPhone',
                         'contactNote',
                     ]) {
-                        if (b[k] != null && f.elements[k]) f.elements[k].value = b[k];
+                        if (normalized[k] != null && f.elements[k]) {
+                            f.elements[k].value = normalized[k];
+                        }
                     }
                     if (f.elements.hasReward) {
-                        f.elements.hasReward.checked = b.type === 'LOST' && Boolean(b.hasReward);
+                        f.elements.hasReward.checked =
+                            normalized.type === 'LOST' && Boolean(normalized.hasReward);
                     }
                     if (f.elements.hideContact) {
-                        f.elements.hideContact.checked = Boolean(b.hideContact);
+                        f.elements.hideContact.checked = Boolean(normalized.hideContact);
                     }
-                    f.elements.type?.dispatchEvent(new Event('change'));
-                    f.elements.hideContact?.dispatchEvent(new Event('change'));
-                    if (b.areaId) {
-                        app.__reloadWards?.(b.areaId, b.ward || '');
+                    f.elements.lat?.dispatchEvent(new Event('change'));
+                    app.__syncPostFormUI?.();
+                    if (normalized.areaId) {
+                        app.__reloadWards?.(normalized.areaId, normalized.ward || '');
+                        const areaOpt = f.elements.areaId?.selectedOptions?.[0];
+                        if (areaOpt && normalized.areaId) {
+                            app.__panMapToArea?.(
+                                areaOpt.textContent.trim(),
+                                normalized.ward || ''
+                            );
+                        }
                     }
                 };
+
+                const saveDraftBtn = $('#post-save-draft-btn');
+                if (saveDraftBtn) {
+                    saveDraftBtn.onclick = () => {
+                        writeDraft(collectDraft());
+                        toast('Đã lưu bản nháp.');
+                    };
+                }
 
                 viewState.beforeLeave = async () => {
                     if (!isDirty()) return true;
