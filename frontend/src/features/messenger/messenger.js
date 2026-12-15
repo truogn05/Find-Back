@@ -38,9 +38,12 @@ export async function messenger(root, ctx, cid) {
         reportTargetMid = null,
         cachedList = [],
         activeConv = null,
+        lastRows = [],
+        pendingByConv = new Map(),
         controller = new AbortController(),
         blobCache = new Map(),
-        running = false;
+        running = false,
+        pendingReload = false;
 
     root.innerHTML = `
     <div class="fb-msg-shell">
@@ -333,6 +336,184 @@ export async function messenger(root, ctx, cid) {
         }
     }
 
+    function getMergedRows(cid, serverRows) {
+        const rows = Array.isArray(serverRows) ? serverRows : [];
+        const pending = pendingByConv.get(cid) || [];
+        if (!pending.length) return rows;
+        const serverClientIds = new Set(rows.map((r) => r.client_id).filter(Boolean));
+        const remaining = pending.filter((p) => !serverClientIds.has(p.client_id));
+        if (remaining.length !== pending.length) {
+            if (remaining.length) pendingByConv.set(cid, remaining);
+            else pendingByConv.delete(cid);
+        }
+        return remaining.length ? [...rows, ...remaining] : rows;
+    }
+
+    async function renderThreadMessages(c, serverRows, { force = false, updateRight = true } = {}) {
+        const cid = c?.id || active;
+        if (!cid) return;
+        const merged = getMergedRows(cid, serverRows);
+        const pendingSig = (pendingByConv.get(cid) || []).map((p) => `${p.client_id}:${p._optimistic}`);
+        const sig = JSON.stringify([
+            cid,
+            merged,
+            pendingSig,
+            c?.remote?.read_at,
+            c?.remote?.delivered_at,
+            c?.own,
+            c?.blocked,
+            c?.handover,
+        ]);
+        if (!force && sig === signature) return;
+        signature = sig;
+
+        const box = $('#thread-messages');
+        if (!box) return;
+        box.innerHTML =
+            merged
+                .map((m, idx) => {
+                    const mine = m.sender_id === user.id;
+                    const isLatestMine = mine && idx === merged.length - 1 && !m.removed_at;
+                    let receiptText = '';
+                    let receiptStyle = '';
+                    if (m._optimistic === 'sending') {
+                        receiptText = 'Đang gửi…';
+                    } else if (m._optimistic === 'failed') {
+                        receiptText = 'Gửi thất bại';
+                        receiptStyle = ' style="color:#dc2626"';
+                    } else if (isLatestMine) {
+                        receiptText =
+                            c?.remote?.read_at >= m.created_at
+                                ? 'Đã xem'
+                                : c?.remote?.delivered_at >= m.created_at
+                                  ? 'Đã nhận'
+                                  : 'Đã gửi';
+                    }
+                    const fullTime = formatFullDateTime(m.created_at);
+                    const replyText = m.reply_id
+                        ? merged.find((r) => r.id === m.reply_id)?.body?.slice(0, 80) ||
+                          'Tin trước đó'
+                        : '';
+                    const msgPreview = m.body
+                        ? m.body.slice(0, 70)
+                        : m.image
+                          ? 'Hình ảnh đính kèm'
+                          : 'Tin nhắn';
+                    const moreMenu =
+                        m.removed_at || m._optimistic
+                            ? ''
+                            : `<div class="fb-msg-more-wrap">
+                                   <button type="button" class="fb-msg-more-btn" data-msg-more="${esc(m.id)}" aria-label="Tùy chọn tin nhắn" aria-expanded="false">
+                                       ${icon('moreVertical', 'ico-xs', '2')}
+                                   </button>
+                                   <div class="fb-msg-more-menu" hidden role="menu">
+                                       <button type="button" role="menuitem" data-message="${esc(m.id)}" data-msg-body="${esc(msgPreview)}" data-chat-action="reply">Trả lời</button>
+                                       <button type="button" role="menuitem" class="${mine ? 'is-danger' : ''}" data-message="${esc(m.id)}" data-chat-action="${mine ? 'recall' : 'report'}">${mine ? 'Thu hồi' : 'Báo cáo'}</button>
+                                   </div>
+                               </div>`;
+                    const imgTag = m.image
+                        ? m._optimistic
+                            ? `<img class="fb-bubble-img" src="${esc(m.image)}" alt="Ảnh đính kèm">`
+                            : `<img class="fb-bubble-img" data-chat-image="${esc(m.image)}" alt="Ảnh đính kèm">`
+                        : '';
+                    const bubbleStyle =
+                        m._optimistic === 'sending' ? ' style="opacity:0.78"' : '';
+                    return `<div class="fb-bubble-row${mine ? ' is-mine' : ''}">
+                        <div class="fb-bubble-col">
+                            <div class="fb-bubble-line">
+                                ${moreMenu}
+                                <div class="fb-bubble" tabindex="0"${bubbleStyle}>
+                                    ${fullTime ? `<span class="fb-bubble-tooltip" role="tooltip">${esc(fullTime)}</span>` : ''}
+                                    ${replyText ? `<div class="fb-bubble-reply">Trả lời: ${esc(replyText)}</div>` : ''}
+                                    ${imgTag}
+                                    ${m.body ? `<div>${esc(m.body)}</div>` : ''}
+                                </div>
+                            </div>
+                            ${receiptText ? `<div class="fb-bubble-meta"><span${receiptStyle}>${esc(receiptText)}</span></div>` : ''}
+                        </div>
+                    </div>`;
+                })
+                .join('') ||
+            '<div style="margin:auto;text-align:center;color:#94a3b8;font-size:13px">Chưa có tin nhắn nào. Hãy gửi lời chào để bắt đầu trao đổi!</div>';
+
+        for (const imgEl of box.querySelectorAll('[data-chat-image]')) {
+            try {
+                const url = await fetchAuthImageUrl(imgEl.dataset.chatImage);
+                if (!disposed && imgEl.isConnected && url) imgEl.src = url;
+            } catch {}
+        }
+        applyThreadSearchFilter();
+        box.scrollTop = box.scrollHeight;
+        if (updateRight && c) renderRightPanel(c, serverRows);
+    }
+
+    async function sendOptimisticMessage({ bodyText, file = null, replyToId = null }) {
+        const targetCid = active;
+        if (!targetCid) return;
+        const clientId = crypto.randomUUID();
+        const localImgUrl = file ? URL.createObjectURL(file) : null;
+        if (localImgUrl) blobCache.set('opt:' + clientId, localImgUrl);
+
+        const optMsg = {
+            id: 'opt-' + clientId,
+            client_id: clientId,
+            sender_id: user.id,
+            body: bodyText,
+            image: localImgUrl,
+            reply_id: replyToId,
+            created_at: new Date().toISOString(),
+            _optimistic: 'sending',
+        };
+        const queue = pendingByConv.get(targetCid) || [];
+        queue.push(optMsg);
+        pendingByConv.set(targetCid, queue);
+
+        await renderThreadMessages(activeConv || { id: targetCid }, lastRows, {
+            force: true,
+            updateRight: false,
+        });
+
+        const form = new FormData();
+        form.append(
+            'payload',
+            JSON.stringify({ body: bodyText, clientId, replyId: replyToId })
+        );
+        if (file) form.append('images', file);
+
+        try {
+            await api('/messenger/conversations/' + targetCid + '/messages', 'POST', form);
+            if (disposed) return;
+            const curQueue = pendingByConv.get(targetCid) || [];
+            const nextQueue = curQueue.filter((x) => x.client_id !== clientId);
+            if (nextQueue.length) pendingByConv.set(targetCid, nextQueue);
+            else pendingByConv.delete(targetCid);
+
+            if (active === targetCid) {
+                const updatedConv = await get('/messenger/conversations/' + targetCid).catch(
+                    () => null
+                );
+                if (updatedConv?.status === 'ACTIVE' && inboxTab === 'pending') {
+                    inboxTab = 'all';
+                    root.querySelectorAll('[data-itab]').forEach((b) =>
+                        b.classList.toggle('is-active', b.dataset.itab === 'all')
+                    );
+                }
+                signature = '';
+                if (running) pendingReload = true;
+                else await update();
+            }
+        } catch (err) {
+            optMsg._optimistic = 'failed';
+            if (!disposed && active === targetCid) {
+                await renderThreadMessages(activeConv || { id: targetCid }, lastRows, {
+                    force: true,
+                    updateRight: false,
+                });
+            }
+            toast(err.message);
+        }
+    }
+
     async function update() {
         if (disposed || running) return;
         running = true;
@@ -468,79 +649,8 @@ export async function messenger(root, ctx, cid) {
                     ? `${c.peer?.display_name || 'Người dùng'} đang nhập…`
                     : '';
 
-            const sig = JSON.stringify([
-                active,
-                rows,
-                c.remote?.read_at,
-                c.remote?.delivered_at,
-                c.own,
-                c.blocked,
-                c.handover,
-            ]);
-            if (sig !== signature) {
-                signature = sig;
-                const box = $('#thread-messages');
-                box.innerHTML =
-                    rows
-                        .map((m, idx) => {
-                            const mine = m.sender_id === user.id;
-                            const isLatestMine = mine && idx === rows.length - 1 && !m.removed_at;
-                            const receiptText = isLatestMine
-                                ? c.remote?.read_at >= m.created_at
-                                    ? 'Đã xem'
-                                    : c.remote?.delivered_at >= m.created_at
-                                      ? 'Đã nhận'
-                                      : 'Đã gửi'
-                                : '';
-                            const fullTime = formatFullDateTime(m.created_at);
-                            const replyText = m.reply_id
-                                ? rows.find((r) => r.id === m.reply_id)?.body?.slice(0, 80) ||
-                                  'Tin trước đó'
-                                : '';
-                            const msgPreview = m.body
-                                ? m.body.slice(0, 70)
-                                : m.image
-                                  ? 'Hình ảnh đính kèm'
-                                  : 'Tin nhắn';
-                            const moreMenu = m.removed_at
-                                ? ''
-                                : `<div class="fb-msg-more-wrap">
-                                       <button type="button" class="fb-msg-more-btn" data-msg-more="${esc(m.id)}" aria-label="Tùy chọn tin nhắn" aria-expanded="false">
-                                           ${icon('moreVertical', 'ico-xs', '2')}
-                                       </button>
-                                       <div class="fb-msg-more-menu" hidden role="menu">
-                                           <button type="button" role="menuitem" data-message="${esc(m.id)}" data-msg-body="${esc(msgPreview)}" data-chat-action="reply">Trả lời</button>
-                                           <button type="button" role="menuitem" class="${mine ? 'is-danger' : ''}" data-message="${esc(m.id)}" data-chat-action="${mine ? 'recall' : 'report'}">${mine ? 'Thu hồi' : 'Báo cáo'}</button>
-                                       </div>
-                                   </div>`;
-                            return `<div class="fb-bubble-row${mine ? ' is-mine' : ''}">
-                                <div class="fb-bubble-col">
-                                    <div class="fb-bubble-line">
-                                        ${moreMenu}
-                                        <div class="fb-bubble" tabindex="0">
-                                            ${fullTime ? `<span class="fb-bubble-tooltip" role="tooltip">${esc(fullTime)}</span>` : ''}
-                                            ${replyText ? `<div class="fb-bubble-reply">Trả lời: ${esc(replyText)}</div>` : ''}
-                                            ${m.image ? `<img class="fb-bubble-img" data-chat-image="${esc(m.image)}" alt="Ảnh đính kèm">` : ''}
-                                            ${m.body ? `<div>${esc(m.body)}</div>` : ''}
-                                        </div>
-                                    </div>
-                                    ${receiptText ? `<div class="fb-bubble-meta"><span>${esc(receiptText)}</span></div>` : ''}
-                                </div>
-                            </div>`;
-                        })
-                        .join('') ||
-                    '<div style="margin:auto;text-align:center;color:#94a3b8;font-size:13px">Chưa có tin nhắn nào. Hãy gửi lời chào để bắt đầu trao đổi!</div>';
-
-                for (const imgEl of box.querySelectorAll('[data-chat-image]')) {
-                    try {
-                        const url = await fetchAuthImageUrl(imgEl.dataset.chatImage);
-                        if (!disposed && imgEl.isConnected && url) imgEl.src = url;
-                    } catch {}
-                }
-                applyThreadSearchFilter();
-                box.scrollTop = box.scrollHeight;
-                renderRightPanel(c, rows);
-            }
+            lastRows = Array.isArray(rows) ? rows : [];
+            await renderThreadMessages(c, lastRows, { updateRight: true });
 
             if (
                 rows.length &&
@@ -553,6 +663,10 @@ export async function messenger(root, ctx, cid) {
             }
         } finally {
             running = false;
+            if (pendingReload && !disposed) {
+                pendingReload = false;
+                update().catch(() => {});
+            }
         }
     }
 
@@ -571,6 +685,7 @@ export async function messenger(root, ctx, cid) {
                     item.classList.toggle('is-active', item.dataset.openConv === nextCid);
                 });
                 replyId = null;
+                lastRows = [];
                 const preview = $('#reply-preview');
                 if (preview) {
                     preview.hidden = true;
@@ -604,6 +719,7 @@ export async function messenger(root, ctx, cid) {
             }
             if (e.target.closest('#cancel-reply-btn')) {
                 replyId = null;
+                lastRows = [];
                 const preview = $('#reply-preview');
                 if (preview) {
                     preview.hidden = true;
@@ -648,16 +764,7 @@ export async function messenger(root, ctx, cid) {
             }
             const quickBtn = e.target.closest('[data-quick]');
             if (quickBtn && active) {
-                const form = new FormData();
-                form.append(
-                    'payload',
-                    JSON.stringify({
-                        body: quickBtn.dataset.quick,
-                        clientId: crypto.randomUUID(),
-                    })
-                );
-                await api('/messenger/conversations/' + active + '/messages', 'POST', form);
-                await update();
+                sendOptimisticMessage({ bodyText: quickBtn.dataset.quick });
                 return;
             }
             if (e.target.closest('#chat-location')) {
@@ -831,49 +938,29 @@ export async function messenger(root, ctx, cid) {
         }
     };
 
-    let sending = false;
-    $('#thread-compose').onsubmit = safe(async (e) => {
+    $('#thread-compose').onsubmit = (e) => {
         e.preventDefault();
-        if (sending || !active) return;
+        if (!active) return;
         const f = e.target;
-        const hasFile = !!f.image.files[0];
+        const file = f.image.files[0] || null;
         const bodyText = f.body.value.trim();
-        if (!hasFile && !bodyText) return;
-        sending = true;
-        try {
-            const form = new FormData();
-            form.append(
-                'payload',
-                JSON.stringify({ body: bodyText, clientId: crypto.randomUUID(), replyId })
-            );
-            if (hasFile) form.append('images', f.image.files[0]);
-            await api('/messenger/conversations/' + active + '/messages', 'POST', form);
-            f.reset();
-            replyId = null;
-            $('#reply-preview').hidden = true;
-            $('#reply-preview').textContent = '';
-            const updatedConv = await get('/messenger/conversations/' + active);
-            if (updatedConv?.status === 'ACTIVE' && inboxTab === 'pending') {
-                inboxTab = 'all';
-                root.querySelectorAll('[data-itab]').forEach((b) =>
-                    b.classList.toggle('is-active', b.dataset.itab === 'all')
-                );
-            }
-            signature = '';
-            await update();
-        } finally {
-            sending = false;
+        if (!file && !bodyText) return;
+        const currentReplyId = replyId;
+        f.reset();
+        replyId = null;
+        const preview = $('#reply-preview');
+        if (preview) {
+            preview.hidden = true;
+            preview.textContent = '';
         }
-    });
+        sendOptimisticMessage({ bodyText, file, replyToId: currentReplyId });
+    };
 
     // Auto-send when user picks an image file
-    $('#thread-compose input[name=image]')?.addEventListener(
-        'change',
-        safe(async (e) => {
-            if (!e.target.files?.[0] || !active || sending) return;
-            $('#thread-compose').requestSubmit();
-        })
-    );
+    $('#thread-compose input[name=image]')?.addEventListener('change', (e) => {
+        if (!e.target.files?.[0] || !active) return;
+        $('#thread-compose').requestSubmit();
+    });
 
     const onDocKeydown = (ev) => {
         if (ev.key === 'Escape') closeMoreMenus();
