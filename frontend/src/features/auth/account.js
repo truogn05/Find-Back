@@ -329,7 +329,7 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
     function openPwModal(tab) {
         switchPwTab(tab);
         if (pwForgotSelect) pwForgotSelect.innerHTML = forgotEmailOptionsHtml();
-        pwModal?.showModal();
+        if (pwModal?.isConnected && !pwModal.open) pwModal.showModal();
     }
 
     function closePwModal() {
@@ -482,7 +482,7 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
             try {
                 const res = await sendAddRecoveryOtp(email);
                 recModalForm?.reset();
-                recOtpModal?.showModal();
+                if (recOtpModal?.isConnected && !recOtpModal.open) recOtpModal.showModal();
                 startCooldown(recModalResend, 'Gửi lại', res.cooldownSeconds || 60, trackTimer);
                 toast('Đã gửi mã OTP xác nhận.');
             } catch (err) {
@@ -591,7 +591,7 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
             if (deleteCountdownNote) {
                 deleteCountdownNote.textContent = `Vui lòng đọc kỹ cảnh báo. Nút xác nhận sẽ mở khóa sau ${left} giây.`;
             }
-            deleteDialog.showModal();
+            if (deleteDialog?.isConnected && !deleteDialog.open) deleteDialog.showModal();
             countdownTimer = trackTimer(
                 setInterval(() => {
                     left -= 1;
@@ -622,7 +622,10 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
     deleteDialog?.addEventListener('click', (ev) => { if (ev.target === deleteDialog) closeDeleteDialog(); }, { signal });
     deleteDialog?.addEventListener('cancel', (ev) => { ev.preventDefault(); closeDeleteDialog(); }, { signal });
 
-    handle(panelRoot, ctx, async (f, b) => {
+    handle(
+        panelRoot,
+        ctx,
+        async (f, b) => {
         if (f.id === 'password') {
             if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
             await post('/account/password/change', b);
@@ -653,7 +656,7 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
             activeResetToken = res.resetToken;
             closePwModal();
             newPwForm?.reset();
-            newPwModal?.showModal();
+            if (newPwModal?.isConnected && !newPwModal.open) newPwModal.showModal();
             return;
         }
         if (f.id === 'new-password-form') {
@@ -693,25 +696,32 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
             toast('Tài khoản của bạn đã được xóa và đăng xuất.');
             nav('/', true);
         }
-    });
+    },
+    { signal }
+    );
 
-    click(panelRoot, ctx, async (b) => {
-        const a = b.dataset.v2;
-        if (a === 'revoke-others') {
-            const others = sessions.filter((x) => !x.current);
-            if (!others.length) {
-                toast('Không có phiên đăng nhập nào khác.');
-                return;
+    click(
+        panelRoot,
+        ctx,
+        async (b) => {
+            const a = b.dataset.v2;
+            if (a === 'revoke-others') {
+                const others = sessions.filter((x) => !x.current);
+                if (!others.length) {
+                    toast('Không có phiên đăng nhập nào khác.');
+                    return;
+                }
+                for (const x of others) {
+                    await api('/account/sessions/' + x.id, 'DELETE');
+                }
+                toast('Đã đăng xuất tất cả thiết bị khác.');
+                await mountSecurityPanel(panelRoot, ctx);
+            } else if (a === 'mfa-disable') {
+                toast('Tính năng tắt MFA đang được xử lý tại xác thực hai bước.');
             }
-            for (const x of others) {
-                await api('/account/sessions/' + x.id, 'DELETE');
-            }
-            toast('Đã đăng xuất tất cả thiết bị khác.');
-            await mountSecurityPanel(panelRoot, ctx);
-        } else if (a === 'mfa-disable') {
-            toast('Tính năng tắt MFA đang được xử lý tại xác thực hai bước.');
-        }
-    });
+        },
+        { signal }
+    );
 
     return () => {
         ac.abort();

@@ -93,48 +93,39 @@ export async function sendRegisterOtp({ d, b, ip, sendRegistrationEmail }) {
 
     const subject = '[FindBack] Mã xác nhận đăng ký tài khoản';
     const body = `Mã OTP xác nhận đăng ký tài khoản FindBack của bạn là: ${otp}\n\nMã có hiệu lực trong 10 phút. Không chia sẻ mã này cho bất kỳ ai.`;
+    const hasEmailProvider = Boolean(
+        process.env.RESEND_API_KEY ||
+            (String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '') &&
+                process.env.GMAIL_USER)
+    );
     let delivery = 'DEV_FALLBACK';
-    try {
-        if (
-            sendRegistrationEmail &&
-            sendRegistrationEmail !== sendToEmail &&
-            email.endsWith('.test')
-        ) {
-            const testResult = await sendRegistrationEmail(email, { id: otpId, subject, body });
-            if (testResult !== 'SENT') {
-                fail(
-                    503,
-                    'EMAIL_UNAVAILABLE',
-                    'Không gửi được email xác thực. Vui lòng thử lại sau.'
-                );
-            }
-            delivery = 'TEST_SENT';
-        } else {
-            delivery = await sendDirectEmail({
-                to: email,
-                subject,
-                text: body,
-                html: buildOtpEmailHtml({
-                    title: 'Mã xác nhận đăng ký tài khoản',
-                    intro: 'Cảm ơn bạn đã đăng ký tham gia cộng đồng FindBack. Hãy nhập mã OTP bên dưới để hoàn tất xác thực email.',
-                    code: otp,
-                    targetEmail: email,
-                    expiryMinutes: 10,
-                }),
-                idempotencyKey: 'reg-otp-' + otpId,
-            });
-        }
-    } catch (err) {
-        if (err?.code === 'EMAIL_UNAVAILABLE') throw err;
-        if (process.env.NODE_ENV === 'production') {
+    if (sendRegistrationEmail && sendRegistrationEmail !== sendToEmail && email.endsWith('.test')) {
+        const testResult = await sendRegistrationEmail(email, { id: otpId, subject, body });
+        if (testResult !== 'SENT') {
             fail(
-                502,
-                'EMAIL_SEND_FAILED',
-                'Không thể gửi email xác thực lúc này. Vui lòng thử lại sau.'
+                503,
+                'EMAIL_UNAVAILABLE',
+                'Không gửi được email xác thực. Vui lòng thử lại sau.'
             );
         }
-        console.warn('[auth] SMTP fallback on dev:', err?.message);
-        delivery = 'DEV_FALLBACK';
+        delivery = 'TEST_SENT';
+    } else if (hasEmailProvider && !email.endsWith('.test')) {
+        delivery = 'QUEUED';
+        void sendDirectEmail({
+            to: email,
+            subject,
+            text: body,
+            html: buildOtpEmailHtml({
+                title: 'Mã xác nhận đăng ký tài khoản',
+                intro: 'Cảm ơn bạn đã đăng ký tham gia cộng đồng FindBack. Hãy nhập mã OTP bên dưới để hoàn tất xác thực email.',
+                code: otp,
+                targetEmail: email,
+                expiryMinutes: 10,
+            }),
+            idempotencyKey: 'reg-otp-' + otpId,
+        }).catch((err) => {
+            console.warn('[auth] background register OTP email failed:', err?.message || err);
+        });
     }
 
     return {
@@ -142,7 +133,9 @@ export async function sendRegisterOtp({ d, b, ip, sendRegistrationEmail }) {
         expiresInSeconds: 600,
         cooldownSeconds: 60,
         delivery,
-        ...(process.env.NODE_ENV !== 'production' && delivery !== 'SENT' ? { devCode: otp } : {}),
+        ...(process.env.NODE_ENV !== 'production' && delivery === 'DEV_FALLBACK'
+            ? { devCode: otp }
+            : {}),
     };
 }
 

@@ -165,7 +165,15 @@ async function createAndSendEmailOtp(d, { target, purpose, userId, subject, body
         expiresAt,
         now()
     );
-    const status = await sendDirectEmail({
+    const hasEmailProvider = Boolean(
+        process.env.RESEND_API_KEY ||
+            (String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '') &&
+                process.env.GMAIL_USER)
+    );
+    if (!hasEmailProvider || String(target || '').toLowerCase().endsWith('.test')) {
+        return { code, status: 'DEV_FALLBACK' };
+    }
+    void sendDirectEmail({
         to: target,
         subject,
         text: `${bodyIntro}\n\nMã OTP của bạn là: ${code}\nMã có hiệu lực trong 10 phút.`,
@@ -176,8 +184,10 @@ async function createAndSendEmailOtp(d, { target, purpose, userId, subject, body
             targetEmail: target,
             expiryMinutes: 10,
         }),
-    }).catch(() => 'DEV_FALLBACK');
-    return { code, status };
+    }).catch((err) => {
+        console.warn(`[otp:${purpose}] background email failed:`, err?.message || err);
+    });
+    return { code, status: 'QUEUED' };
 }
 
 async function verifyEmailOtpRecord(d, { target, purpose, userId, otp }) {
@@ -235,6 +245,7 @@ export async function requestRecoveryEmailOtp({ d, u, b }) {
     return {
         ok: true,
         cooldownSeconds: 60,
+        delivery: status,
         ...(status === 'DEV_FALLBACK' && process.env.NODE_ENV !== 'production'
             ? { devCode: code }
             : {}),
@@ -325,7 +336,7 @@ export async function requestRecoveryPasswordOtp({ d, u, b, ip }) {
                 email
             ));
     }
-    if (!targetUser) return { ok: true, cooldownSeconds: 60 };
+    if (!targetUser) return { ok: true, cooldownSeconds: 60, delivery: 'QUEUED' };
     const { code, status } = await createAndSendEmailOtp(d, {
         target: email,
         purpose: 'RESET_PASSWORD',
@@ -336,6 +347,7 @@ export async function requestRecoveryPasswordOtp({ d, u, b, ip }) {
     return {
         ok: true,
         cooldownSeconds: 60,
+        delivery: status,
         ...(status === 'DEV_FALLBACK' && process.env.NODE_ENV !== 'production'
             ? { devCode: code }
             : {}),
