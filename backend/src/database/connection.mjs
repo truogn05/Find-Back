@@ -38,7 +38,7 @@ function pgOptions(url) {
     return {
         connectionString: url,
         max: Number(process.env.PG_POOL_MAX || 10),
-        idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 300000),
+        idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 30000),
         connectionTimeoutMillis: 10000,
         keepAlive: true,
         keepAliveInitialDelayMillis: 10000,
@@ -69,6 +69,10 @@ export async function init() {
     if (process.env.DATABASE_URL) {
         const { Pool } = await import('pg');
         pool = new Pool(pgOptions(process.env.DATABASE_URL));
+        // Idle clients dropped by the pooler emit 'error' on the pool; no listener crashes Node.
+        pool.on('error', (err) => {
+            console.error(`[DB] pg pool error (${err.code || 'unknown'}): ${err.message}`);
+        });
         await pool.query(schema);
         await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1')]).catch(() => {});
     } else {
