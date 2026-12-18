@@ -129,6 +129,10 @@ export async function render() {
         nav('/admin', true);
         return;
     }
+    if ((p === '/login' || p === '/register') && user) {
+        nav(user.role === 'ADMIN' ? '/admin' : '/', true);
+        return;
+    }
     const e = ++viewState.epoch;
     viewState.controller?.abort();
     const controller = new AbortController();
