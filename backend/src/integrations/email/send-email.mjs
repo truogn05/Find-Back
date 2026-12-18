@@ -45,6 +45,14 @@ export function buildOtpEmailHtml({ title, intro, code, targetEmail, expiryMinut
 </html>`;
 }
 
+export function isEmailConfigured() {
+    return Boolean(
+        process.env.RESEND_API_KEY ||
+            (String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '') &&
+                process.env.GMAIL_USER)
+    );
+}
+
 export async function sendDirectEmail({ to, subject, text, html, idempotencyKey }) {
     if (!to) return 'SKIPPED';
     if (to.toLowerCase().endsWith('.test')) return 'TEST_SKIP';

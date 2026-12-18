@@ -20,7 +20,12 @@ import { checkTurnstile } from './google.routes.mjs';
 import { conflict } from '../common/errors.mjs';
 import { settings } from '../common/access.mjs';
 import { notice } from '../notifications/notification.service.mjs';
-import { sendDirectEmail, sendToEmail, buildOtpEmailHtml } from '../../integrations/email/send-email.mjs';
+import {
+    isEmailConfigured,
+    sendDirectEmail,
+    sendToEmail,
+    buildOtpEmailHtml,
+} from '../../integrations/email/send-email.mjs';
 
 export const health = async () => ({ status: 'ok' });
 
@@ -66,6 +71,14 @@ export async function sendRegisterOtp({ d, b, ip, sendRegistrationEmail }) {
         fail(429, 'OTP_COOLDOWN', `Vui lòng chờ ${wait} giây trước khi gửi lại mã OTP.`);
     }
 
+    const hasEmailProvider = isEmailConfigured();
+    const isTestMock = Boolean(
+        sendRegistrationEmail && sendRegistrationEmail !== sendToEmail && email.endsWith('.test')
+    );
+    if (!hasEmailProvider && !isTestMock && process.env.NODE_ENV !== 'test') {
+        fail(503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa khả dụng (chưa cấu hình trong .env).');
+    }
+
     const stamp = now();
     await d.run(
         "UPDATE otp_codes SET used_at=? WHERE target=? AND channel='EMAIL' AND purpose='REGISTER' AND used_at IS NULL",
@@ -93,13 +106,8 @@ export async function sendRegisterOtp({ d, b, ip, sendRegistrationEmail }) {
 
     const subject = '[FindBack] Mã xác nhận đăng ký tài khoản';
     const body = `Mã OTP xác nhận đăng ký tài khoản FindBack của bạn là: ${otp}\n\nMã có hiệu lực trong 10 phút. Không chia sẻ mã này cho bất kỳ ai.`;
-    const hasEmailProvider = Boolean(
-        process.env.RESEND_API_KEY ||
-            (String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '') &&
-                process.env.GMAIL_USER)
-    );
     let delivery = 'DEV_FALLBACK';
-    if (sendRegistrationEmail && sendRegistrationEmail !== sendToEmail && email.endsWith('.test')) {
+    if (isTestMock) {
         const testResult = await sendRegistrationEmail(email, { id: otpId, subject, body });
         if (testResult !== 'SENT') {
             fail(

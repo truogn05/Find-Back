@@ -1,8 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { runMigrations } from './migrations/index.mjs';
 import { VN_PROVINCES } from './vn-admin.mjs';
@@ -10,6 +11,26 @@ import { VN_PROVINCES } from './vn-admin.mjs';
 export const id = randomUUID,
     now = () => new Date().toISOString();
 export const local = resolve(process.env.DATA_DIR || '.local');
+const sampleDir = fileURLToPath(new URL('../../../data/sample', import.meta.url));
+const sampleDbPath = resolve(sampleDir, 'findback.sqlite');
+const sampleImagesDir = resolve(sampleDir, 'images');
+
+function bootstrapLocalSample(dbPath) {
+    if (process.env.NODE_ENV === 'test' || existsSync(dbPath) || !existsSync(sampleDbPath)) {
+        return;
+    }
+    mkdirSync(local, { recursive: true });
+    copyFileSync(sampleDbPath, dbPath);
+    if ((process.env.STORAGE_DRIVER || 'local') === 'local' && existsSync(sampleImagesDir)) {
+        const targetImagesDir = resolve(local, 'images');
+        mkdirSync(targetImagesDir, { recursive: true });
+        for (const name of readdirSync(sampleImagesDir)) {
+            if (!name.endsWith('.jpg')) continue;
+            const dest = resolve(targetImagesDir, name);
+            if (!existsSync(dest)) copyFileSync(resolve(sampleImagesDir, name), dest);
+        }
+    }
+}
 
 let db,
     pool,
@@ -77,7 +98,9 @@ export async function init() {
         await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1')]).catch(() => {});
     } else {
         mkdirSync(local, { recursive: true });
-        db = new DatabaseSync(resolve(local, 'findback.sqlite'));
+        const dbPath = resolve(local, 'findback.sqlite');
+        bootstrapLocalSample(dbPath);
+        db = new DatabaseSync(dbPath);
         db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
         db.exec(schema);
     }

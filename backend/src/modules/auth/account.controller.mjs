@@ -1,5 +1,9 @@
 import { enqueue } from '../notifications/email-queue.mjs';
-import { sendDirectEmail, buildOtpEmailHtml } from '../../integrations/email/send-email.mjs';
+import {
+    isEmailConfigured,
+    sendDirectEmail,
+    buildOtpEmailHtml,
+} from '../../integrations/email/send-email.mjs';
 import { randomBytes, randomInt } from 'node:crypto';
 import { id, now } from '../../database/connection.mjs';
 import {
@@ -84,7 +88,7 @@ function formatSettings(row, userRow, weeklyDigest, recoveryEmails = []) {
             recoveryEmails.length > 0 || !!userRow?.recovery_email_verified_at,
         recoveryEmails,
         hasPassword: Number(userRow?.has_password) !== 0,
-        emailConfigured: !!(process.env.RESEND_API_KEY || process.env.GMAIL_APP_PASSWORD),
+        emailConfigured: isEmailConfigured(),
         pushPublicKey: process.env.VAPID_PUBLIC_KEY || null,
     };
 }
@@ -144,6 +148,10 @@ export async function updateSettings({ d, u, b }) {
 }
 
 async function createAndSendEmailOtp(d, { target, purpose, userId, subject, bodyIntro }) {
+    const hasEmailProvider = isEmailConfigured();
+    if (!hasEmailProvider && process.env.NODE_ENV !== 'test') {
+        fail(503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa khả dụng (chưa cấu hình trong .env).');
+    }
     const code = String(randomInt(100000, 1000000));
     const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
     await d.run(
@@ -164,11 +172,6 @@ async function createAndSendEmailOtp(d, { target, purpose, userId, subject, body
         5,
         expiresAt,
         now()
-    );
-    const hasEmailProvider = Boolean(
-        process.env.RESEND_API_KEY ||
-            (String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '') &&
-                process.env.GMAIL_USER)
     );
     if (!hasEmailProvider || String(target || '').toLowerCase().endsWith('.test')) {
         return { code, status: 'DEV_FALLBACK' };
@@ -315,6 +318,9 @@ export async function requestRecoveryPasswordOtp({ d, u, b, ip }) {
         .trim()
         .toLowerCase();
     if (!EMAIL_RE.test(email)) fail(422, 'INVALID_FIELD', 'Email nhận mã không hợp lệ.');
+    if (!isEmailConfigured() && process.env.NODE_ENV !== 'test') {
+        fail(503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa khả dụng (chưa cấu hình trong .env).');
+    }
     rate('recovery-pw:' + email, 5, 3600000);
     let targetUser = null;
     if (u) {
@@ -441,6 +447,9 @@ export async function resetPasswordByRecoveryOtp({ d, u, b, ip }) {
 
 export async function requestVerification({ d, u }) {
     rate('verify:' + u.id, 3, 3600000);
+    if (!isEmailConfigured() && process.env.NODE_ENV !== 'test') {
+        fail(503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa khả dụng (chưa cấu hình trong .env).');
+    }
     if ((await settings(d, u.id)).verified_at) conflict('Email đã được xác thực.');
     await tokenFor(d, u, 'VERIFY');
     return { ok: true };
@@ -457,6 +466,9 @@ export async function verifyEmail({ d, b, ip }) {
 export async function requestPasswordReset({ d, b, ip }) {
     rate('reset:' + ip, 10, 3600000);
     const email = text(b.email, 5, 254, 'Email').toLowerCase();
+    if (!isEmailConfigured() && process.env.NODE_ENV !== 'test') {
+        fail(503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa khả dụng (chưa cấu hình trong .env).');
+    }
     rate('reset-email:' + email, 3, 3600000);
     const u = await d.get("SELECT * FROM users WHERE email=? AND status='ACTIVE'", email);
     if (u) await tokenFor(d, u, 'RESET');
