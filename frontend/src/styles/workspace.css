@@ -4923,3 +4923,16 @@ dialog.password-modal::backdrop {
     display: grid;
     gap: 12px;
 }
+
+.fb-drop-pin.is-found {
+    background: #10b981;
+}
+.fb-drop-pin.is-lost {
+    background: #ef4444;
+}
+.fb-list-actions {
+    margin-bottom: 15px;
+}
+.claim-message-input {
+    min-height: 65px;
+}

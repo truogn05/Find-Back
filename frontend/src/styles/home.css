@@ -1131,3 +1131,9 @@ main.is-home {
         padding: 0 0 40px;
     }
 }
+
+.home-benefit-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}

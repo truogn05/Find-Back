@@ -2194,3 +2194,67 @@ main.is-messenger {
 .fb-bubble.is-sending {
     opacity: 0.78;
 }
+
+.fb-review-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.fb-review-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f2924;
+}
+.fb-review-sub {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: #64748b;
+}
+.fb-review-form {
+    display: grid;
+    gap: 14px;
+}
+.fb-review-label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+.fb-review-actions {
+    justify-content: flex-end;
+    margin-top: 4px;
+}
+.center-panel-title {
+    margin-top: 0;
+}
+.center-item-row {
+    margin-bottom: 10px;
+}
+.center-intake-form {
+    margin-top: 16px;
+}
+.center-staff-form {
+    margin-top: 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+}
+.center-staff-label {
+    flex: 1;
+}
+.watch-advanced {
+    flex: 1 0 100%;
+    font-size: 12.5px;
+    color: #475569;
+    margin-top: 4px;
+}
+.watch-advanced-summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.watch-advanced-grid {
+    margin-top: 12px;
+}

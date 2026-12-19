@@ -658,3 +658,23 @@ label.auth-checkbox,
     margin: 0 -20px -20px;
     border-radius: 0;
 }
+
+.auth-required-mark {
+    color: #b91c1c;
+}
+.auth-hint--tight {
+    margin-top: -6px;
+}
+.recover-segment {
+    margin-bottom: 14px;
+    width: 100%;
+}
+.recover-segment-btn {
+    flex: 1;
+}
+.recovery-inline-row--spaced {
+    margin-top: 6px;
+}
+.recovery-inline-input {
+    flex: 1;
+}

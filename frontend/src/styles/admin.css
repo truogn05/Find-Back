@@ -1007,3 +1007,34 @@ a.adm-kpi-card:hover {
     font-size: 13px;
     color: #64748b;
 }
+
+.adm-nav-bar {
+    margin-top: 0;
+}
+.adm-legend-item--brand {
+    color: #0d5c4d;
+}
+.adm-legend-item--blue {
+    color: #2563eb;
+}
+.adm-legend-item--orange {
+    color: #ea580c;
+}
+.adm-dot--brand {
+    background: #0d5c4d;
+}
+.adm-dot--blue {
+    background: #3b82f6;
+}
+.adm-dot--orange {
+    background: #f97316;
+}
+.adm-card--spread {
+    justify-content: space-between;
+}
+.adm-stat-val--brand {
+    color: #0d5c4d;
+}
+.adm-stat-val--orange {
+    color: #ea580c;
+}
