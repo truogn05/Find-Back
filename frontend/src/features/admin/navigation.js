@@ -1,7 +1,7 @@
 import { link } from '../../components/ui.js';
 
 export function adminNav() {
-    return `<div class="panel actions" style="margin-top:0">${[
+    return `<div class="panel actions adm-nav-bar">${[
         ['/admin', 'Tổng quan'],
         ['/admin/insights', 'Phân tích'],
         ['/admin/users', 'Tài khoản'],

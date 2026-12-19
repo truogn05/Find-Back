@@ -57,7 +57,7 @@ export const enums = (values, v = '', p = '') =>
     );
 export const fm = (f) => Object.fromEntries(new FormData(f));
 export const head = (t, s = '') =>
-    `<div style="margin-bottom:20px"><h1>${esc(t)}</h1><p>${esc(s)}</p></div>`;
+    `<div class="fb-page-head"><h1>${esc(t)}</h1><p>${esc(s)}</p></div>`;
 export const pager = (m) =>
     m?.nextCursor
         ? `<div class="pagination">${btn('Trang tiếp theo', 'next', 'secondary', { cursor: m.nextCursor })}</div>`

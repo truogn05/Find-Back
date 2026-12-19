@@ -5,8 +5,11 @@ import { viewState } from '../stores/view-state.js';
 
 export function img(p, i, { thumb = false } = {}) {
     const src = thumb ? i.thumbUrl || i.url : i.url;
-    return `<img ${!['OPEN', 'RESERVED'].includes(p.status) ? `data-private="${esc(src)}"` : `src="${esc(src)}"`} alt="${esc(p.title)}" loading="lazy">`;
+    const isPrivate = !['OPEN', 'RESERVED'].includes(p.status);
+    const attr = isPrivate ? `data-private="${esc(src)}"` : `src="${esc(src)}"`;
+    return `<img ${attr} alt="${esc(p.title)}" loading="lazy">`;
 }
+
 export async function hydrate({ signal } = {}) {
     const e = viewState.epoch;
     const els = [...document.querySelectorAll('[data-private]')];
@@ -40,10 +43,22 @@ export async function hydrate({ signal } = {}) {
     };
     await Promise.all(Array.from({ length: Math.min(3, els.length) }, worker));
 }
+
+function renderScoreBar(s) {
+    if (s == null) return '';
+    const pct = 100 * s;
+    return `<small>Điểm xếp hạng: ${pct.toFixed(1)}/100</small><div class="bar"><span style="width:${pct}%"></span></div>`;
+}
+
 function card(p, s) {
     const loc = [p.ward, p.areaName].filter(Boolean).join(', ');
-    return `<a class="post-card" data-nav href="/posts/${p.id}"><div class="thumb">${p.images.length ? img(p, p.images[0], { thumb: true }) : 'Không có ảnh'}</div><div class="card-body"><div class="row">${badge(p.type)}${badge(p.status)}${p.hasReward ? `<span class="listing-reward-tag">${icon('gift', 'ico-2xs')}<span>Có hậu tạ</span></span>` : ''}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p><div class="info">${esc(loc)} · ${date(p.eventAt)}</div>${s != null ? `<small>Điểm xếp hạng: ${(100 * s).toFixed(1)}/100</small><div class="bar"><span style="width:${100 * s}%"></span></div>` : ''}</div></a>`;
+    const thumb = p.images.length ? img(p, p.images[0], { thumb: true }) : 'Không có ảnh';
+    const reward = p.hasReward
+        ? `<span class="listing-reward-tag">${icon('gift', 'ico-2xs')}<span>Có hậu tạ</span></span>`
+        : '';
+    return `<a class="post-card" data-nav href="/posts/${p.id}"><div class="thumb">${thumb}</div><div class="card-body"><div class="row">${badge(p.type)}${badge(p.status)}${reward}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p><div class="info">${esc(loc)} · ${date(p.eventAt)}</div>${renderScoreBar(s)}</div></a>`;
 }
+
 export const cards = (rows) =>
     rows.length
         ? `<div class="grid">${rows.map((x) => card(x.post || x, x.score)).join('')}</div>`

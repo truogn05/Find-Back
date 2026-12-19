@@ -17,20 +17,20 @@ export function openHandoverReviewModal({
     let rating = 5;
 
     dlg.innerHTML = `
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px">
+        <div class="fb-review-head">
             <div>
-                <h3 style="margin:0;font-size:18px;font-weight:800;color:#0f2924">Đánh giá sau bàn giao</h3>
-                <p style="margin:4px 0 0;font-size:12.5px;color:#64748b">Chia sẻ trải nghiệm bàn giao với <strong>${esc(peerName)}</strong>. Nếu bỏ qua, hệ thống mặc định ghi nhận 5 sao.</p>
+                <h3 class="fb-review-title">Đánh giá sau bàn giao</h3>
+                <p class="fb-review-sub">Chia sẻ trải nghiệm bàn giao với <strong>${esc(peerName)}</strong>. Nếu bỏ qua, hệ thống mặc định ghi nhận 5 sao.</p>
             </div>
             <button type="button" id="rev-close-x" class="fb-icon-btn" aria-label="Đóng">${icon('x', 'ico-sm', '2')}</button>
         </div>
-        <form id="rev-form" style="display:grid;gap:14px">
+        <form id="rev-form" class="fb-review-form">
             <div>
-                <span style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px">Mức độ hài lòng</span>
+                <span class="fb-review-label">Mức độ hài lòng</span>
                 <div class="fb-star-picker" id="rev-stars"></div>
             </div>
             <label>Nhận xét (tùy chọn)<textarea name="comment" rows="3" maxlength="500" placeholder="Thêm nhận xét của bạn..."></textarea></label>
-            <div class="actions" style="justify-content:flex-end;margin-top:4px">
+            <div class="actions fb-review-actions">
                 <button type="button" id="rev-skip-btn" class="secondary">${autoSkipOnDismiss ? 'Bỏ qua (mặc định 5★)' : 'Hủy'}</button>
                 <button type="submit" class="primary">Gửi đánh giá</button>
             </div>
