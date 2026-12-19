@@ -1,6 +1,11 @@
 # FindBack V3 Design System & Frontend Architecture Standard
 
-> **Authoritative Contract**: Mọi AI agent và lập trình viên khi tạo mới, sửa đổi hoặc rà soát giao diện, tầng dữ liệu, state hoặc routing của FindBack **bắt buộc tuân thủ nghiêm ngặt** tài liệu này. Mọi thay đổi UI phải đồng bộ 1-1 giữa `frontend/` và `temp/` (tra cứu tại [temp/SYNC_MAP.md](./temp/SYNC_MAP.md)).
+> **Authoritative Contract**: Mọi AI agent và lập trình viên khi tạo mới, sửa đổi hoặc rà soát giao diện, tầng dữ liệu, state hoặc routing của FindBack **bắt buộc tuân thủ nghiêm ngặt** tài liệu này. `frontend/` là nguồn chân lý SPA duy nhất (thư mục `temp/` cũ đã được gỡ bỏ).
+
+### Quy chuẩn CSS & Tách Module Giao diện
+
+- **Cấm tuyệt đối `style="..."` tĩnh trong `frontend/src/**/*.js`**: Toàn bộ style tĩnh phải đặt trong class CSS ngữ nghĩa thuộc 6 stylesheet hiện có (`base.css`, `account.css`, `home.css`, `workspace.css`, `community.css`, `admin.css`). Ngoại lệ duy nhất là giá trị động tính toán lúc chạy (như độ rộng thanh điểm `%` hoặc tọa độ popover qua CSS custom property / `el.style`).
+- **Tách renderer thuần**: Mỗi `<section>` / thẻ / hộp thoại là hàm con thuần `20–45` dòng, dùng `if (!cond) return ''`, rút điều kiện thành biến `canXxx` trước khi render, tối đa **1 tầng** template-literal lồng nhau, và file `<= 250` dòng.
 
 ---
 
