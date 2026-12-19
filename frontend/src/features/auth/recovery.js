@@ -2,46 +2,13 @@ import { handle, click } from '../../components/panel-events.js';
 import { link } from '../../components/ui.js';
 import { accountFrame, passwordField } from './login-page.js';
 
-export async function recover(root, ctx, path) {
-    const { post, toast, nav } = ctx;
-    const code = location.hash.slice(1);
-    if (path === '/verify-email') {
-        root.innerHTML = accountFrame(
-            '<h1>Xác thực email</h1><p>Hoàn tất xác thực địa chỉ email của tài khoản hiện có.</p><button data-v2="verify" class="primary">Xác nhận địa chỉ email</button>'
-        );
-        click(root, ctx, async () => {
-            await post('/account/verify', { token: code });
-            toast('Email đã được xác thực.');
-            nav('/settings?tab=security');
-        });
-        return;
-    }
-    const forgot = path === '/forgot-password';
-    if (!forgot) {
-        root.innerHTML = accountFrame(
-            `<h1>Đặt lại mật khẩu</h1><p class="account-description">Chọn mật khẩu mới. Liên kết chỉ sử dụng một lần và có hiệu lực 30 phút.</p>
-            <form class="account-form">${passwordField('password', 'Mật khẩu mới', 'new-password') + passwordField('confirmPassword', 'Xác nhận mật khẩu', 'new-password')}<button type="submit" class="primary account-submit">Lưu mật khẩu mới</button></form><p class="account-switch">${link('/login', 'Quay lại đăng nhập')}</p>`,
-            'login'
-        );
-        handle(root, ctx, async (_f, b) => {
-            if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
-            await post('/account/password/reset', {
-                password: b.password,
-                confirmPassword: b.confirmPassword,
-                token: code,
-            });
-            toast('Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
-            nav('/login', true);
-        });
-        return;
-    }
-
-    root.innerHTML = accountFrame(
+function renderForgotMarkup() {
+    return accountFrame(
         `<h1>Quên mật khẩu</h1>
         <p class="account-description">Khôi phục bằng liên kết qua email chính hoặc mã OTP gửi tới email khôi phục dự phòng.</p>
-        <div class="settings-segment" style="margin-bottom:14px;width:100%" role="tablist">
-            <button type="button" class="settings-segment-btn is-active" data-recover-mode="primary" style="flex:1">Email chính</button>
-            <button type="button" class="settings-segment-btn" data-recover-mode="backup" style="flex:1">Email khôi phục (OTP)</button>
+        <div class="settings-segment recover-segment" role="tablist">
+            <button type="button" class="settings-segment-btn recover-segment-btn is-active" data-recover-mode="primary">Email chính</button>
+            <button type="button" class="settings-segment-btn recover-segment-btn" data-recover-mode="backup">Email khôi phục (OTP)</button>
         </div>
         <form class="account-form" id="forgot-primary-form">
             <label>Email tài khoản<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
@@ -49,8 +16,8 @@ export async function recover(root, ctx, path) {
         </form>
         <form class="account-form" id="forgot-backup-form" hidden>
             <label>Email khôi phục đã xác minh
-                <div class="recovery-inline-row" style="margin-top:6px">
-                    <input id="forgot-rec-email" name="recoveryEmail" type="email" required maxlength="254" placeholder="backup@example.com" style="flex:1">
+                <div class="recovery-inline-row recovery-inline-row--spaced">
+                    <input id="forgot-rec-email" name="recoveryEmail" type="email" required maxlength="254" placeholder="backup@example.com" class="recovery-inline-input">
                     <button type="button" class="secondary" id="forgot-send-rec-otp">Gửi OTP</button>
                 </div>
             </label>
@@ -63,7 +30,10 @@ export async function recover(root, ctx, path) {
         <p class="account-switch">${link('/login', 'Quay lại đăng nhập')}</p>`,
         'login'
     );
+}
 
+function bindForgotInteractions(root, ctx) {
+    const { post, toast, nav } = ctx;
     const primaryForm = root.querySelector('#forgot-primary-form');
     const backupForm = root.querySelector('#forgot-backup-form');
     const sendRecOtpBtn = root.querySelector('#forgot-send-rec-otp');
@@ -118,4 +88,49 @@ export async function recover(root, ctx, path) {
         f.innerHTML =
             '<p role="status">Nếu email thuộc tài khoản hợp lệ, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra cả thư rác.</p>';
     });
+}
+
+function mountVerifyEmail(root, ctx, code) {
+    const { post, toast, nav } = ctx;
+    root.innerHTML = accountFrame(
+        '<h1>Xác thực email</h1><p>Hoàn tất xác thực địa chỉ email của tài khoản hiện có.</p><button data-v2="verify" class="primary">Xác nhận địa chỉ email</button>'
+    );
+    click(root, ctx, async () => {
+        await post('/account/verify', { token: code });
+        toast('Email đã được xác thực.');
+        nav('/settings?tab=security');
+    });
+}
+
+function mountResetPassword(root, ctx, code) {
+    const { post, toast, nav } = ctx;
+    root.innerHTML = accountFrame(
+        `<h1>Đặt lại mật khẩu</h1><p class="account-description">Chọn mật khẩu mới. Liên kết chỉ sử dụng một lần và có hiệu lực 30 phút.</p>
+        <form class="account-form">${passwordField('password', 'Mật khẩu mới', 'new-password') + passwordField('confirmPassword', 'Xác nhận mật khẩu', 'new-password')}<button type="submit" class="primary account-submit">Lưu mật khẩu mới</button></form><p class="account-switch">${link('/login', 'Quay lại đăng nhập')}</p>`,
+        'login'
+    );
+    handle(root, ctx, async (_f, b) => {
+        if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
+        await post('/account/password/reset', {
+            password: b.password,
+            confirmPassword: b.confirmPassword,
+            token: code,
+        });
+        toast('Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
+        nav('/login', true);
+    });
+}
+
+export async function recover(root, ctx, path) {
+    const code = location.hash.slice(1);
+    if (path === '/verify-email') {
+        mountVerifyEmail(root, ctx, code);
+        return;
+    }
+    if (path !== '/forgot-password') {
+        mountResetPassword(root, ctx, code);
+        return;
+    }
+    root.innerHTML = renderForgotMarkup();
+    bindForgotInteractions(root, ctx);
 }
