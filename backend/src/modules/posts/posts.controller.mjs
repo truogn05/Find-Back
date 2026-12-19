@@ -1,5 +1,4 @@
 import { id, now } from '../../database/connection.mjs';
-import { getWardsForProvince } from '../../database/vn-admin.mjs';
 import { fail, uuid, choice, rate } from '../../middlewares/security.mjs';
 import { load, loadThumb } from '../../integrations/storage/images.mjs';
 import { setLocation } from '../geolocation/geolocation.service.mjs';
@@ -17,55 +16,18 @@ import {
     addImages,
     listPosts,
 } from './posts.service.mjs';
+import { listAreaWardsCached, listAreasCached, listCategoriesCached } from './posts-catalog.service.mjs';
 import { notice } from '../notifications/notification.service.mjs';
 import { audit } from '../admin/audit.service.mjs';
 import { stateClaim } from '../claims/claims.service.mjs';
 import { matches } from '../matching/matching.service.mjs';
 import { fields } from './posts.validator.mjs';
 
-const CATALOG_TTL_MS = 3600000;
-let categoriesCache = null;
-let areasCache = null;
-const wardsCache = new Map();
-
-export async function listCategories({ d, res }) {
-    res?.setHeader('Cache-Control', 'public, max-age=3600');
-    if (categoriesCache && categoriesCache.expiresAt > Date.now()) {
-        return categoriesCache.data;
-    }
-    const data = await d.all('SELECT id,name FROM categories WHERE active=1 ORDER BY name');
-    categoriesCache = { data, expiresAt: Date.now() + CATALOG_TTL_MS };
-    return data;
-}
-
-export async function listAreas({ d, res }) {
-    res?.setHeader('Cache-Control', 'public, max-age=3600');
-    if (areasCache && areasCache.expiresAt > Date.now()) {
-        return areasCache.data;
-    }
-    const data = await d.all('SELECT id,name,zone,code FROM areas WHERE active=1 ORDER BY zone,name');
-    areasCache = { data, expiresAt: Date.now() + CATALOG_TTL_MS };
-    return data;
-}
-
-export async function listAreaWards({ d, p, res }) {
-    const aid = uuid(p.aid);
-    const cached = wardsCache.get(aid);
-    if (cached && cached.expiresAt > Date.now()) {
-        res?.setHeader('Cache-Control', 'public, max-age=3600');
-        return cached.data;
-    }
-    const area = need(await d.get('SELECT id,name,code FROM areas WHERE id=? AND active=1', aid));
-    const data = getWardsForProvince({ code: area.code, name: area.name });
-    wardsCache.set(aid, { data, expiresAt: Date.now() + CATALOG_TTL_MS });
-    res?.setHeader('Cache-Control', 'public, max-age=3600');
-    return data;
-}
-
+export const listCategories = ({ d, res }) => listCategoriesCached(d, res);
+export const listAreas = ({ d, res }) => listAreasCached(d, res);
+export const listAreaWards = ({ d, p, res }) => listAreaWardsCached(d, p.aid, res);
 export const listPublicPosts = async ({ d, u, q }) => listPosts(d, u, q, 'public');
-
 export const listOwnPosts = async ({ d, u, q }) => listPosts(d, u, q, 'own');
-
 export const listModerationPosts = async ({ d, u, q }) => listPosts(d, u, q, 'admin');
 
 export async function getPostDetail({ d, u, p }) {
@@ -153,8 +115,8 @@ export async function createPost(ctx) {
     const type = choice(b.type, ['LOST', 'FOUND']);
     if (files.length > 3 || (type === 'FOUND' && !files.length))
         fail(422, 'INVALID_FIELD', 'Tin nhặt được cần 1–3 ảnh, tin mất đồ tối đa 3 ảnh.');
-    const vals = await fields(d, b, type),
-        pid = id();
+    const vals = await fields(d, b, type);
+    const pid = id();
     await d.run(
         'INSERT INTO posts(id,author_id,type,status,title,description,category_id,area_id,event_at,ward,location_detail,has_reward,contact_name,contact_phone,contact_note,hide_contact,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         pid,
