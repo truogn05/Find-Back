@@ -628,3 +628,33 @@ label.auth-checkbox,
         grid-template-columns: 1fr;
     }
 }
+
+.info-panel-title {
+    margin-top: 0;
+}
+
+/* === Security Panel Refactor Classes === */
+.security-row-center {
+    align-items: center;
+}
+.security-heading {
+    margin: 0 0 4px;
+}
+.sec-lead-tight {
+    margin: 0;
+}
+.sec-mfa-disable-row {
+    margin-top: 14px;
+}
+.sec-modal-footer-auto {
+    margin: auto -20px -20px;
+    border-radius: 0;
+}
+.sec-modal-footer-sm {
+    margin: 6px -20px -20px;
+    border-radius: 0;
+}
+.sec-modal-footer-flush {
+    margin: 0 -20px -20px;
+    border-radius: 0;
+}

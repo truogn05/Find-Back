@@ -845,3 +845,165 @@ a.adm-kpi-card:hover {
 :root[data-theme='dark'] .adm-table tbody tr:hover {
     background: #162824;
 }
+
+/* === Admin Refactor Classes === */
+.adm-dialog-actions {
+    justify-content: flex-end;
+    margin-top: 4px;
+}
+.adm-dialog-actions--lg {
+    margin-top: 8px;
+}
+.adm-card--between {
+    justify-content: space-between;
+}
+.adm-legend-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #475569;
+    font-weight: 600;
+}
+.adm-dot--brand {
+    background: #0d5c4d;
+}
+.adm-dot--emerald {
+    background: #34d399;
+}
+.adm-dot--success {
+    background: #10b981;
+}
+.adm-dot--danger {
+    background: #ef4444;
+}
+.adm-dot--xs {
+    width: 6px;
+    height: 6px;
+}
+.adm-flex-min {
+    min-width: 0;
+    flex: 1;
+}
+.adm-min-0 {
+    min-width: 0;
+}
+.adm-row-badge-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;
+}
+.adm-row-title {
+    display: block;
+    font-size: 13.5px;
+    color: #0f2924;
+}
+.adm-row-title-inline {
+    font-size: 13.5px;
+    color: #0f2924;
+}
+.adm-user-name {
+    display: block;
+    color: #0f2924;
+}
+.adm-row-meta {
+    font-size: 12px;
+    color: #64748b;
+}
+.adm-cell-date {
+    font-size: 12px;
+    color: #64748b;
+}
+.adm-empty-inline {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+    padding: 18px 0;
+}
+.adm-audit-title {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1e293b;
+}
+.adm-audit-sub {
+    font-size: 11.5px;
+    color: #64748b;
+}
+.adm-content-col {
+    min-width: 0;
+    display: grid;
+    gap: 14px;
+    align-content: start;
+}
+.adm-text-right {
+    text-align: right;
+}
+.adm-table-empty {
+    text-align: center;
+    color: #64748b;
+    padding: 34px;
+}
+.adm-summary-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+}
+.adm-case-body {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+}
+.adm-case-title {
+    font-size: 15px;
+    color: #0f2924;
+}
+.adm-case-reason {
+    margin: 0;
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.5;
+}
+.adm-case-msg-box {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #f8faf9;
+    border: 1px solid #e5ece9;
+    font-size: 12px;
+    color: #475569;
+}
+.adm-case-resolution {
+    margin: 0;
+    font-size: 12px;
+    color: #047857;
+    font-weight: 600;
+}
+.adm-case-meta {
+    font-size: 11.5px;
+    color: #64748b;
+}
+.adm-audit-full-body {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+.adm-audit-head-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.adm-audit-time {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+}
+.adm-audit-empty {
+    padding: 36px 20px;
+    text-align: center;
+    font-size: 13px;
+    color: #64748b;
+}

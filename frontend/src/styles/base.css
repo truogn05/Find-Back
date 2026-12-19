@@ -1376,3 +1376,7 @@ input[type='password']::-ms-clear {
     border-color: #10b981;
     color: #ffffff;
 }
+
+.auth-input-no-icon {
+    padding-left: 14px;
+}

@@ -4610,3 +4610,316 @@ dialog.password-modal::backdrop {
         grid-template-columns: 1fr;
     }
 }
+
+/* === Post Detail Refactor Classes === */
+.fb-gallery-empty {
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: #94a3b8;
+    font-size: 13px;
+}
+.fb-location-detail {
+    margin-top: 8px;
+}
+.fb-owner-actions {
+    margin-top: 14px;
+}
+.fb-stat-success {
+    color: #047857;
+}
+.fb-map-card-head {
+    margin-bottom: 14px;
+}
+.fb-map-card-title {
+    margin: 0;
+}
+.fb-map-card-sub {
+    font-size: 12px;
+    margin: 4px 0 0;
+}
+.fb-mini-map.is-static {
+    cursor: default;
+}
+.fb-related-all-link {
+    font-size: 12.5px;
+    font-weight: 700;
+}
+.fb-related-loading {
+    font-size: 13px;
+}
+.fb-related-empty {
+    font-size: 13px;
+    color: #64748b;
+}
+.fb-related-no-img {
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: #94a3b8;
+    font-size: 12px;
+}
+.fb-related-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+}
+.fb-dialog-title {
+    margin-bottom: 4px;
+}
+.fb-dialog-title-spaced {
+    margin-bottom: 10px;
+}
+.fb-dialog-lead {
+    font-size: 12.5px;
+    margin-bottom: 14px;
+}
+.fb-dialog-actions {
+    justify-content: flex-end;
+}
+.pf-progress-initial {
+    width: 15%;
+}
+
+/* === Public Profile Refactor Classes === */
+.fb-profile-online-dot {
+    width: 15px;
+    height: 15px;
+    bottom: 2px;
+    right: 2px;
+}
+.fb-profile-id-meta {
+    padding-bottom: 4px;
+}
+.fb-profile-id-sub {
+    font-size: 12.5px;
+    color: #64748b;
+    margin: 4px 0 0;
+}
+.fb-profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 4px;
+}
+.fb-profile-cta-btn {
+    height: 40px;
+    border-radius: 12px;
+    font-size: 13px;
+}
+.fb-profile-share-btn {
+    height: 40px;
+    border-radius: 12px;
+}
+.fb-stat-val-sm {
+    font-size: 14.5px;
+}
+.fb-profile-aside {
+    display: grid;
+    gap: 16px;
+}
+.fb-profile-main {
+    display: grid;
+    gap: 14px;
+}
+.fb-profile-side-title {
+    font-size: 15px;
+    font-weight: 800;
+    margin: 0 0 8px;
+    color: #0f2924;
+}
+.fb-profile-side-title-badges {
+    margin-bottom: 10px;
+}
+.fb-profile-bio {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #475569;
+    margin: 0;
+    white-space: pre-line;
+}
+.fb-profile-empty {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+}
+.fb-profile-post-copy {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 5px;
+}
+.fb-profile-post-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.fb-profile-post-title {
+    font-size: 14.5px;
+    color: #0f2924;
+    overflow-wrap: anywhere;
+}
+.fb-profile-post-meta {
+    font-size: 12px;
+    color: #64748b;
+}
+.fb-handover-heading {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #0f2924;
+    margin-bottom: 16px;
+}
+.fb-fw-bold {
+    font-weight: 700;
+}
+.fb-review-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    vertical-align: middle;
+}
+.fb-review-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.fb-review-default-tag {
+    color: #92400e;
+}
+.fb-review-comment {
+    margin: 0;
+    color: #451a03;
+    line-height: 1.5;
+}
+.fb-review-comment-empty {
+    margin: 0;
+    color: #92400e;
+    font-style: italic;
+}
+.fb-handover-action {
+    margin-top: 8px;
+}
+.fb-handover-review-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+.fb-handover-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.fb-handover-done-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: #047857;
+    background: #ecfdf5;
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+.fb-handover-role {
+    font-size: 11.5px;
+    color: #64748b;
+}
+.fb-handover-post-link {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f2924;
+    margin-top: 5px;
+}
+.fb-handover-area {
+    font-size: 12px;
+    color: #64748b;
+    margin: 2px 0 0;
+}
+.fb-report-list-card {
+    padding: 0;
+    overflow: hidden;
+}
+.fb-report-list {
+    display: grid;
+}
+.fb-report-item {
+    padding: 16px 20px;
+}
+.fb-report-item.has-divider {
+    border-top: 1px solid #f1f5f9;
+}
+.fb-report-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.fb-report-reporter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.fb-report-reporter-name {
+    font-size: 13px;
+    color: #0f2924;
+}
+.fb-report-date {
+    font-size: 11.5px;
+    color: #94a3b8;
+}
+.fb-report-category {
+    font-size: 12px;
+    font-weight: 700;
+    color: #b91c1c;
+    margin: 0 0 4px;
+}
+.fb-report-reason {
+    font-size: 13px;
+    color: #475569;
+    margin: 0;
+    line-height: 1.55;
+}
+.fb-report-form-card {
+    margin-bottom: 14px;
+}
+.fb-report-form-title {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f2924;
+}
+.fb-report-form-lead {
+    font-size: 12.5px;
+    color: #64748b;
+    margin: 0 0 12px;
+}
+.fb-report-form {
+    display: grid;
+    gap: 10px;
+}
+.fb-report-form-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+.fb-profile-edit-dialog {
+    max-width: 560px;
+}
+.fb-profile-edit-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+.fb-profile-edit-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+.fb-profile-edit-form {
+    display: grid;
+    gap: 12px;
+}

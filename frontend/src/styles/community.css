@@ -2035,3 +2035,162 @@ main.is-messenger {
     background: rgba(16, 185, 129, 0.14);
     color: #6ee7b7;
 }
+
+/* === Messenger Refactor Classes === */
+.fb-msg-search-close {
+    font-size: 12px;
+}
+.fb-msg-empty-center {
+    margin: auto;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+}
+.fb-msg-empty-title {
+    font-size: 15px;
+}
+.fb-msg-empty-sub {
+    font-size: 12px;
+    color: #64748b;
+}
+.fb-msg-typing {
+    padding: 0 18px 4px;
+    font-size: 12px;
+}
+.fb-msg-attach-btn {
+    cursor: pointer;
+    margin: 0;
+}
+.fb-msg-compose-input-col {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+.fb-msg-send-btn {
+    height: 40px;
+    border-radius: 12px;
+    padding: 0 16px;
+    font-size: 13px;
+}
+.fb-msg-dlg-title {
+    margin-bottom: 6px;
+}
+.fb-msg-dlg-title-lg {
+    margin-bottom: 10px;
+}
+.fb-msg-dlg-lead {
+    font-size: 12.5px;
+    margin-bottom: 12px;
+}
+.fb-msg-dlg-form {
+    display: grid;
+    gap: 12px;
+}
+.fb-msg-dlg-actions {
+    justify-content: flex-end;
+}
+.fb-msg-media-empty {
+    font-size: 12px;
+    color: #94a3b8;
+    margin: 0;
+    grid-column: 1 / -1;
+}
+.fb-msg-handover-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+}
+.fb-msg-tag-sm {
+    margin-bottom: 6px;
+}
+.fb-msg-tag-md {
+    margin-bottom: 8px;
+}
+.fb-msg-right-avatar {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto;
+    font-size: 20px;
+}
+.fb-msg-right-name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+}
+.fb-msg-right-handle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #64748b;
+}
+.fb-msg-right-profile-btn {
+    justify-content: center;
+    background: #edf8f2;
+    border-color: #cfe7dc;
+    color: #0d5c4d;
+}
+.fb-msg-manage-section {
+    border-top: 1px solid #f1f5f9;
+    padding-top: 14px;
+    display: grid;
+    gap: 4px;
+}
+.fb-manage-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.fb-manage-state {
+    font-size: 11px;
+    color: #94a3b8;
+}
+.fb-manage-state.is-active {
+    color: #0d5c4d;
+}
+.fb-manage-state.is-warn {
+    color: #d97706;
+}
+.fb-msg-head-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 14px;
+}
+.fb-msg-min0 {
+    min-width: 0;
+}
+.fb-msg-peer-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.fb-msg-peer-name {
+    font-size: 14.5px;
+    color: #0f2924;
+}
+.fb-msg-peer-status {
+    font-size: 11.5px;
+    color: #64748b;
+}
+.fb-msg-profile-btn {
+    height: 36px;
+}
+.fb-msg-inbox-empty {
+    padding: 28px 14px;
+    text-align: center;
+    font-size: 12.5px;
+    color: #94a3b8;
+}
+.fb-msg-banner-btns {
+    display: flex;
+    gap: 8px;
+}
+.fb-msg-banner-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+.fb-msg-receipt-failed {
+    color: #dc2626;
+}
+.fb-bubble.is-sending {
+    opacity: 0.78;
+}
