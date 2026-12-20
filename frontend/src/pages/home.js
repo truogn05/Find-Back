@@ -2,6 +2,7 @@ import { api, peekApiCache, setApiCache } from '../services/api.js';
 import { catalogs, peekCatalogs } from '../features/posts/catalogs.js';
 import { renderListingCard } from '../components/listing-card.js';
 import { sortCategories, renderHomeMarkup } from './home/sections.js';
+import { formatNumber, t } from '../utils/preferences.js';
 
 let homeBootstrap = null;
 
@@ -63,7 +64,7 @@ export function mountHome(root) {
 
     const applyFilter = () => {
         const filtered = filterPosts(posts, state);
-        if (countBadge) countBadge.textContent = `${filtered.length} tin`;
+        if (countBadge) countBadge.textContent = t('home.countBadge', { count: formatNumber(filtered.length) });
         if (emptyEl) emptyEl.hidden = filtered.length > 0;
         if (grid) grid.innerHTML = filtered.length ? filtered.map(renderListingCard).join('') : '';
         syncHomeUi(root, state);

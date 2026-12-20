@@ -1,14 +1,7 @@
+import { formatDate, formatRelativeTime, formatTime } from '../i18n/intl.js';
+
 export function relativeTime(iso) {
-    if (!iso) return 'Vừa xong';
-    const diffMs = Math.max(0, Date.now() - Date.parse(iso));
-    const mins = Math.floor(diffMs / 60000);
-    if (mins < 1) return 'Vừa xong';
-    if (mins < 60) return `${mins} phút trước`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours} giờ trước`;
-    const days = Math.floor(hours / 24);
-    if (days < 30) return `${days} ngày trước`;
-    return new Date(iso).toLocaleDateString('vi-VN');
+    return formatRelativeTime(iso);
 }
 
 export function formatPhoneDisplay(raw) {
@@ -21,15 +14,9 @@ export function formatPhoneDisplay(raw) {
 }
 
 export function formatShortTime(iso) {
-    if (!iso) return '';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    return formatTime(iso);
 }
 
 export function formatShortDate(iso) {
-    if (!iso) return '';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('vi-VN');
+    return formatDate(iso);
 }

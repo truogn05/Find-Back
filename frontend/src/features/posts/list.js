@@ -1,6 +1,7 @@
 import { api, peekApiCache, setApiCache } from '../../services/api.js';
 import { numberedPager } from '../../components/ui.js';
 import { renderListingCard } from '../../components/listing-card.js';
+import { formatNumber, t } from '../../utils/preferences.js';
 import { catalogs, peekCatalogs } from './catalogs.js';
 import { sortCategories, skeletonCards, buildPublicApiParams, buildNonPublicApiParams, renderExploreMarkup, renderNonPublicExplore } from './list/views.js';
 
@@ -43,7 +44,7 @@ export function mountExplore(root) {
     const rewardCheck = root.querySelector('#explore-reward');
     const sortSelect = root.querySelector('#explore-sort');
     const grid = root.querySelector('#explore-grid');
-    const totalEl = root.querySelector('#explore-total');
+    const totalEl = root.querySelector('#explore-total-wrap');
     const paginationEl = root.querySelector('#explore-pagination');
     if (!grid) return () => {};
 
@@ -85,12 +86,15 @@ export function mountExplore(root) {
             const meta = r?.meta || { page: currentPage, totalPages: 1, total: list.length };
             currentPage = Number(meta.page || currentPage);
             exploreState = { ...exploreState, posts: list, meta };
-            if (totalEl) totalEl.textContent = `${Number(meta.total || 0)} tin phù hợp`;
-            grid.innerHTML = list.length ? list.map(renderListingCard).join('') : '<div class="explore-empty">Không tìm thấy tin nào khớp bộ lọc.</div>';
+            if (totalEl) {
+                const countStr = t('explore.countPosts', { count: formatNumber(meta.total || 0) });
+                totalEl.textContent = t('explore.showingPrefix', { count: countStr });
+            }
+            grid.innerHTML = list.length ? list.map(renderListingCard).join('') : `<div class="explore-empty">${t('explore.empty')}</div>`;
             if (paginationEl) paginationEl.innerHTML = numberedPager({ page: currentPage, totalPages: Number(meta.totalPages || 1), attr: 'data-page' });
             if (scrollTop) root.querySelector('.explore-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {
-            if (err?.name !== 'AbortError') grid.innerHTML = '<div class="explore-empty">Không thể tải danh sách tin đăng.</div>';
+            if (err?.name !== 'AbortError') grid.innerHTML = `<div class="explore-empty">${t('explore.loadError')}</div>`;
         }
     };
 

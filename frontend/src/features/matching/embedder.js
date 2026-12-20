@@ -1,3 +1,5 @@
+import { t } from '../../utils/preferences.js';
+
 export const MODEL = 'mobilenet-v3-small-f32-v1';
 const version = '0.10.21',
     cdn = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${version}`;
@@ -10,9 +12,7 @@ async function runtime() {
         starting = (async () => {
             const model = await fetch('/models/mobilenet_v3_small.tflite', { method: 'HEAD' });
             if (!model.ok || model.headers.get('content-type')?.includes('text/html'))
-                throw Error(
-                    'Chưa có mô hình. Đặt tệp mobilenet_v3_small.tflite vào frontend/public/models.'
-                );
+                throw Error(t('matching.modelMissing'));
             let lib, wasm;
             try {
                 lib = await import('/vision_bundle.mjs');
@@ -54,7 +54,7 @@ export function embed(file) {
                 norm < 0.99 ||
                 norm > 1.01
             )
-                throw Error('Mô hình không trả vector 1024 chiều đã chuẩn hóa.');
+                throw Error(t('matching.invalidVector'));
             return { modelVersion: MODEL, embedding: out.map((x) => x / norm) };
         } finally {
             URL.revokeObjectURL(url);

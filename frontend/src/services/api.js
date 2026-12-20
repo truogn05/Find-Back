@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 // Live session state is shared by all pages.
 export const API_BASE = '/api/v1';
 export const DEFAULT_TIMEOUT_MS = 15000;
@@ -118,7 +120,7 @@ async function fetchWithTimeout(
         return await fetch(API_BASE + path, { ...options, signal: controller.signal });
     } catch (err) {
         if (err?.name === 'AbortError' && timedOut) {
-            const timeoutErr = Error('Yêu cầu quá thời gian chờ. Vui lòng thử lại.');
+            const timeoutErr = Error(t('common.requestTimeout'));
             timeoutErr.code = 'REQUEST_TIMEOUT';
             timeoutErr.status = 408;
             throw timeoutErr;
@@ -188,7 +190,7 @@ export async function api(
         try {
             j = await r.json();
         } catch {}
-        const error = Error(j?.error?.message || 'Không thể kết nối hệ thống.');
+        const error = Error(j?.error?.message || t('common.networkError'));
         error.code = j?.error?.code;
         error.status = r.status;
         throw error;
