@@ -1,8 +1,22 @@
-function createTrendChart(Chart, canvas, series, range) {
+import { getTheme } from '../../../utils/preferences.js';
+
+function chartPalette() {
+    const isDark = getTheme() === 'dark';
+    return {
+        grid: isDark ? '#1f332e' : '#F1F5F9',
+        tick: isDark ? '#94a3b8' : '#64748b',
+        legend: isDark ? '#cbd5e1' : '#334155',
+        brand: isDark ? '#10B981' : '#0D5C4D',
+        brandFillTop: isDark ? 'rgba(16, 185, 129, 0.28)' : 'rgba(13, 92, 77, 0.22)',
+        brandFillBottom: isDark ? 'rgba(16, 185, 129, 0.0)' : 'rgba(13, 92, 77, 0.0)',
+    };
+}
+
+function createTrendChart(Chart, canvas, series, range, pal) {
     const ctx2d = canvas.getContext('2d');
     const gradBrand = ctx2d.createLinearGradient(0, 0, 0, 300);
-    gradBrand.addColorStop(0, 'rgba(13, 92, 77, 0.22)');
-    gradBrand.addColorStop(1, 'rgba(13, 92, 77, 0.0)');
+    gradBrand.addColorStop(0, pal.brandFillTop);
+    gradBrand.addColorStop(1, pal.brandFillBottom);
     const pointRadius = range === '100d' ? 2 : range === '28d' ? 3 : 4;
 
     return new Chart(ctx2d, {
@@ -13,7 +27,7 @@ function createTrendChart(Chart, canvas, series, range) {
                 {
                     label: 'Bài đăng mới',
                     data: series.posts,
-                    borderColor: '#0D5C4D',
+                    borderColor: pal.brand,
                     backgroundColor: gradBrand,
                     fill: true,
                     borderWidth: 2.3,
@@ -49,14 +63,15 @@ function createTrendChart(Chart, canvas, series, range) {
             scales: {
                 y: {
                     beginAtZero: true,
-                    ticks: { precision: 0 },
-                    grid: { color: '#F1F5F9' },
+                    ticks: { precision: 0, color: pal.tick },
+                    grid: { color: pal.grid },
                     border: { display: false },
                 },
                 x: {
                     grid: { display: false },
                     border: { display: false },
                     ticks: {
+                        color: pal.tick,
                         autoSkip: false,
                         maxRotation: range === '7d' ? 0 : 50,
                         minRotation: range === '100d' ? 50 : 0,
@@ -68,7 +83,7 @@ function createTrendChart(Chart, canvas, series, range) {
     });
 }
 
-function createCategoryChart(Chart, canvas, categories) {
+function createCategoryChart(Chart, canvas, categories, pal) {
     const cats = Array.isArray(categories) ? categories : [];
     return new Chart(canvas, {
         type: 'bar',
@@ -78,7 +93,7 @@ function createCategoryChart(Chart, canvas, categories) {
                 {
                     label: 'Số tin đăng',
                     data: cats.map((c) => Number(c.count || 0)),
-                    backgroundColor: '#0D5C4D',
+                    backgroundColor: pal.brand,
                     hoverBackgroundColor: '#F97316',
                     borderRadius: 6,
                     barThickness: 18,
@@ -93,11 +108,12 @@ function createCategoryChart(Chart, canvas, categories) {
             scales: {
                 x: {
                     beginAtZero: true,
-                    ticks: { precision: 0 },
-                    grid: { color: '#F1F5F9' },
+                    ticks: { precision: 0, color: pal.tick },
+                    grid: { color: pal.grid },
                     border: { display: false },
                 },
                 y: {
+                    ticks: { color: pal.legend },
                     grid: { display: false },
                     border: { display: false },
                 },
@@ -106,7 +122,7 @@ function createCategoryChart(Chart, canvas, categories) {
     });
 }
 
-function createRatioChart(Chart, canvas, ratio) {
+function createRatioChart(Chart, canvas, ratio, pal) {
     return new Chart(canvas, {
         type: 'doughnut',
         data: {
@@ -127,6 +143,7 @@ function createRatioChart(Chart, canvas, ratio) {
                 legend: {
                     position: 'bottom',
                     labels: {
+                        color: pal.legend,
                         usePointStyle: true,
                         font: { size: 11, weight: '600' },
                     },
@@ -137,17 +154,18 @@ function createRatioChart(Chart, canvas, ratio) {
 }
 
 export function renderInsightsCharts(root, Chart, data, range, charts) {
+    const pal = chartPalette();
     const trendCanvas = root.querySelector('#adm-chart-trend');
     if (trendCanvas) {
         const series = data.series || { labels: [], posts: [], users: [], handovers: [] };
-        charts.trend = createTrendChart(Chart, trendCanvas, series, range);
+        charts.trend = createTrendChart(Chart, trendCanvas, series, range, pal);
     }
     const catCanvas = root.querySelector('#adm-chart-category');
     if (catCanvas) {
-        charts.category = createCategoryChart(Chart, catCanvas, data.categories);
+        charts.category = createCategoryChart(Chart, catCanvas, data.categories, pal);
     }
     const ratioCanvas = root.querySelector('#adm-chart-ratio');
     if (ratioCanvas) {
-        charts.ratio = createRatioChart(Chart, ratioCanvas, data.ratio);
+        charts.ratio = createRatioChart(Chart, ratioCanvas, data.ratio, pal);
     }
 }

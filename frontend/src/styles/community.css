@@ -2258,3 +2258,341 @@ main.is-messenger {
 .watch-advanced-grid {
     margin-top: 12px;
 }
+
+/* ==================== DARK THEME EXTENDED (COMMUNITY) ==================== */
+:root[data-theme='dark'] .v2-map {
+    background: var(--surface-inset);
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .v2-location {
+    background: var(--white);
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .v2-muted,
+:root[data-theme='dark'] .v2-conversation small {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .v2-conversation.selected {
+    background: var(--surface-elevated);
+}
+:root[data-theme='dark'] .v2-avatar {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .v2-chip {
+    background: var(--surface-inset);
+    border-color: var(--line-strong);
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .v2-chip:hover {
+    background: var(--surface-elevated);
+    border-color: #34d399;
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .v2-geo-results {
+    background: var(--white);
+    border-color: var(--line-strong);
+}
+:root[data-theme='dark'] .v2-geo-item {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .v2-geo-item:hover {
+    background: var(--surface-elevated);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .v2-popup-thumb {
+    background: var(--surface-inset);
+}
+
+/* Post Detail */
+:root[data-theme='dark'] .fb-breadcrumb {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .fb-breadcrumb a {
+    color: #34d399;
+}
+:root[data-theme='dark'] .fb-breadcrumb-title {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-util-btn.is-saved {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: #34d399;
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-util-btn.is-danger:hover {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.4);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .fb-gallery-stage,
+:root[data-theme='dark'] .fb-related-thumb {
+    background: var(--surface-inset);
+}
+:root[data-theme='dark'] .fb-pill-status {
+    background: rgba(15, 28, 25, 0.9);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+}
+:root[data-theme='dark'] .fb-gallery-thumb {
+    background: var(--surface-inset);
+}
+:root[data-theme='dark'] .fb-gallery-thumb.is-active {
+    border-color: #34d399;
+}
+:root[data-theme='dark'] .fb-spec-box.is-reward {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(251, 191, 36, 0.35);
+}
+:root[data-theme='dark'] .fb-spec-ico {
+    background: var(--white);
+    border-color: var(--line-strong);
+    color: #34d399;
+}
+:root[data-theme='dark'] .fb-spec-box.is-reward .fb-spec-ico {
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .fb-spec-label,
+:root[data-theme='dark'] .fb-tag-heading,
+:root[data-theme='dark'] .fb-detail-meta,
+:root[data-theme='dark'] .fb-author-card-head,
+:root[data-theme='dark'] .fb-author-sub,
+:root[data-theme='dark'] .fb-stat-label {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .fb-spec-val,
+:root[data-theme='dark'] .fb-desc-block h3 {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-desc-block p,
+:root[data-theme='dark'] .fb-safety-list {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .fb-tag-section,
+:root[data-theme='dark'] .fb-author-stats {
+    border-top-color: var(--line);
+}
+:root[data-theme='dark'] .fb-tag-pill {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-tag-pill.is-neutral {
+    background: var(--surface-elevated);
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .fb-mini-map {
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .fb-chip-badge.is-lost {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .fb-chip-badge.is-found,
+:root[data-theme='dark'] .fb-chip-badge.is-status {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-chip-badge.is-reward {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .fb-btn-accent {
+    background: rgba(249, 115, 22, 0.12);
+    border-color: rgba(251, 146, 60, 0.5);
+    color: #fdba74;
+}
+:root[data-theme='dark'] .fb-btn-accent:hover {
+    background: #ea580c;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .fb-phone-hint {
+    background: var(--surface-elevated);
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-author-link:hover {
+    background: var(--surface-elevated);
+}
+:root[data-theme='dark'] .fb-author-link:hover .fb-author-name {
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-online-dot {
+    border-color: var(--white);
+}
+:root[data-theme='dark'] .fb-safety-card {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(52, 211, 153, 0.25);
+}
+:root[data-theme='dark'] .fb-safety-card h3 {
+    color: #6ee7b7;
+}
+
+/* Messenger 3-column */
+:root[data-theme='dark'] .fb-msg-inbox-head {
+    border-bottom-color: var(--line);
+}
+:root[data-theme='dark'] .fb-msg-inbox-head h1,
+:root[data-theme='dark'] .fb-msg-item-name,
+:root[data-theme='dark'] .fb-msg-peer-name {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-msg-search-wrap input {
+    background: var(--surface-inset);
+    border-color: var(--line-strong);
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-msg-tab {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .fb-msg-tab.is-active {
+    background: var(--surface-elevated);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-msg-item:hover {
+    background: var(--surface-elevated);
+}
+:root[data-theme='dark'] .fb-msg-item.is-active {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.35);
+}
+:root[data-theme='dark'] .fb-msg-item-avatar {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-msg-item.is-active .fb-msg-item-avatar {
+    background: #0d5c4d;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .fb-msg-item-time,
+:root[data-theme='dark'] .fb-msg-item-last,
+:root[data-theme='dark'] .fb-msg-peer-status,
+:root[data-theme='dark'] .fb-msg-empty-center,
+:root[data-theme='dark'] .fb-msg-empty-sub,
+:root[data-theme='dark'] .fb-msg-media-empty,
+:root[data-theme='dark'] .fb-msg-right-handle,
+:root[data-theme='dark'] .fb-msg-inbox-empty,
+:root[data-theme='dark'] .fb-manage-state {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .fb-icon-btn:hover,
+:root[data-theme='dark'] .fb-icon-btn.is-active {
+    background: var(--surface-elevated);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-pending-banner,
+:root[data-theme='dark'] .fb-handover-review-box {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fde68a;
+}
+:root[data-theme='dark'] .fb-msg-handover-status {
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-msg-handover-status.is-waiting {
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .fb-thread-search-bar {
+    background: var(--white);
+    border-bottom-color: var(--line);
+}
+:root[data-theme='dark'] .fb-bubble-row.is-mine .fb-bubble {
+    background: #0d5c4d;
+    border-color: #0d5c4d;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .fb-msg-more-menu button.is-danger {
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .fb-msg-more-menu button.is-danger:hover {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fecaca;
+}
+:root[data-theme='dark'] .fb-quick-chips {
+    background: rgba(18, 32, 29, 0.92);
+    border-top-color: var(--line);
+}
+:root[data-theme='dark'] .fb-quick-chip {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-quick-chip:hover {
+    background: rgba(16, 185, 129, 0.25);
+}
+:root[data-theme='dark'] .fb-quick-chip.is-accent {
+    background: rgba(249, 115, 22, 0.16);
+    color: #fdba74;
+}
+:root[data-theme='dark'] .fb-msg-right-profile,
+:root[data-theme='dark'] .fb-msg-manage-section {
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .fb-msg-right-profile-btn {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-media-thumb {
+    background: var(--surface-inset);
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .fb-manage-btn {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .fb-manage-btn:hover {
+    background: var(--surface-elevated);
+}
+:root[data-theme='dark'] .fb-manage-btn.is-danger {
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .fb-manage-btn.is-danger:hover {
+    background: rgba(239, 68, 68, 0.16);
+}
+:root[data-theme='dark'] .fb-manage-state.is-active {
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-manage-state.is-warn {
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .fb-msg-receipt-failed {
+    color: #fca5a5;
+}
+
+/* Public Profile, Handover, Review & Watch */
+:root[data-theme='dark'] .fb-profile-stats {
+    border-top-color: var(--line);
+}
+:root[data-theme='dark'] .fb-stat-val.is-star {
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .fb-stat-val.is-handover {
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-stat-val.is-report {
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .fb-profile-tab {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .fb-profile-tab.is-active {
+    background: #0d5c4d;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .fb-profile-list-thumb {
+    background: var(--surface-inset);
+}
+:root[data-theme='dark'] .fb-handover-timeline {
+    border-left-color: rgba(52, 211, 153, 0.45);
+}
+:root[data-theme='dark'] .fb-review-title {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-review-sub {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .watch-advanced {
+    color: var(--ink-2);
+}

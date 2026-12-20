@@ -37,9 +37,9 @@ function renderHeroVisual() {
     return `<div class="home-hero-visual">
         <div class="home-map-card"><div class="home-map-stage">
             <svg class="home-map-svg" viewBox="0 0 400 260" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <path d="M0 60h400M0 130h400M0 200h400M80 0v260M180 0v260M280 0v260" stroke="#CBD5E1" stroke-dasharray="4 4"/>
+                <path d="M0 60h400M0 130h400M0 200h400M80 0v260M180 0v260M280 0v260" stroke="#CBD5E1" stroke-dasharray="4 4" class="home-map-grid-path"/>
                 <circle cx="235" cy="140" r="38" stroke="#10B981" stroke-width="1.5" class="home-radar-ring"/>
-                <circle cx="235" cy="140" r="6" fill="#0D5C4D"/>
+                <circle cx="235" cy="140" r="6" fill="#0D5C4D" class="home-radar-dot"/>
             </svg>
             <div class="home-map-pins">${renderHeroPins()}</div>
             <div class="home-scanner-stack">
