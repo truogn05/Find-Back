@@ -2,6 +2,7 @@ import { $, app } from '../../utils/dom.js';
 import { api, post, setSession, setUser } from '../../services/api.js';
 import { toast } from '../../components/toast.js';
 import { nav } from '../router.js';
+import { syncPreferencesFromUser } from '../../utils/preferences.js';
 import {
     getPendingRegistration,
     setPendingRegistration,
@@ -76,6 +77,7 @@ export async function handleRegisterCompleteSubmit(f, b) {
     });
     clearPendingRegistration();
     setSession(r.accessToken, r.user);
+    await syncPreferencesFromUser(r.user).catch(() => {});
     toast('Đăng ký tài khoản thành công!');
     nav('/');
 }
@@ -97,6 +99,7 @@ export async function handleLoginSubmit(f, b) {
             ...(b.mfaCode ? { mfaCode: b.mfaCode } : {}),
         });
         setSession(r.accessToken, r.user);
+        await syncPreferencesFromUser(r.user).catch(() => {});
         const next = new URLSearchParams(location.search).get('next');
         const fallback = r.user?.role === 'ADMIN' ? '/admin' : '/';
         nav(next && /^\/(?![\/\\])/.test(next) ? next : fallback);

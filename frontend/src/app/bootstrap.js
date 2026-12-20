@@ -6,16 +6,16 @@ import { exploreShell } from '../features/posts/list.js';
 import { app } from '../utils/dom.js';
 import { initCustomSelects } from '../components/custom-select.js';
 import {
-    applyLocale,
     applyTheme,
     getLocale,
     getTheme,
+    loadLocale,
     syncPreferencesFromUser,
 } from '../utils/preferences.js';
 import './events.js';
 
 applyTheme(getTheme());
-applyLocale(getLocale());
+await loadLocale(getLocale()).catch(() => {});
 initCustomSelects();
 header(getCachedUserHint());
 const initPath = location.pathname;
@@ -23,7 +23,7 @@ app.classList.toggle('is-home', initPath === '/');
 if (initPath === '/') app.innerHTML = homeShell();
 else if (initPath === '/posts') app.innerHTML = exploreShell('public');
 await refresh();
-syncPreferencesFromUser(user);
+await syncPreferencesFromUser(user);
 header();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

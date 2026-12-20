@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v31';
+const CACHE = 'findback-shell-v32';
 const SHELL = [
     '/',
     '/style.css',
@@ -66,6 +66,8 @@ const SHELL = [
     '/src/styles/community.css',
     '/src/utils/dom.js',
     '/src/utils/preferences.js',
+    '/src/i18n/index.js',
+    '/src/i18n/intl.js',
 ];
 self.addEventListener('install', (event) =>
     event.waitUntil(
