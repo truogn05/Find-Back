@@ -3,15 +3,15 @@ import { t } from '../../../utils/preferences.js';
 import { renderForgotEmailOptions, startCooldown } from './panel-view.js';
 
 function passwordStrength(val) {
-    if (!val) return { cls: '', text: 'Chưa nhập' };
+    if (!val) return { cls: '', text: t('settings.secStrengthEmpty') };
     let score = 0;
     if (val.length >= 8) score++;
     if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score++;
     if (/\d/.test(val) && /[^A-Za-z0-9]/.test(val)) score++;
     return [
-        { cls: 'is-weak', text: 'Yếu' },
-        { cls: 'is-medium', text: 'Trung bình' },
-        { cls: 'is-strong', text: 'Mạnh' },
+        { cls: 'is-weak', text: t('settings.secStrengthWeak') },
+        { cls: 'is-medium', text: t('settings.secStrengthMedium') },
+        { cls: 'is-strong', text: t('settings.secStrengthStrong') },
     ][Math.max(0, score - 1)];
 }
 
@@ -46,7 +46,7 @@ function bindPasswordStrength(panelRoot, signal) {
     return () => {
         if (bar && lbl) {
             bar.className = 'pw-strength-bar';
-            lbl.textContent = 'Chưa nhập';
+            lbl.textContent = t('settings.secStrengthEmpty');
         }
     };
 }
@@ -102,7 +102,7 @@ export function wirePasswordModals(panelRoot, { post, toast, userEmail, getRecov
 
     pwForgotSendBtn?.addEventListener('click', async () => {
         const email = (pwForgotSelect?.value || '').trim().toLowerCase();
-        if (!email) return toast('Không có email khả dụng.');
+        if (!email) return toast(t('settings.secNoEmailAvailable'));
         pwForgotSendBtn.disabled = true;
         try {
             const res = await post('/account/password/recovery-otp', { recoveryEmail: email });
@@ -110,11 +110,11 @@ export function wirePasswordModals(panelRoot, { post, toast, userEmail, getRecov
                 pwForgotHint.hidden = false;
                 pwForgotHint.className = 'auth-hint is-success';
                 pwForgotHint.textContent = res.devCode
-                    ? `Mã OTP thử nghiệm (dev): ${res.devCode}`
-                    : `Đã gửi mã OTP 6 chữ số tới ${email}.`;
+                    ? t('settings.secOtpDevHint', { code: res.devCode })
+                    : t('settings.secOtpSentHint', { email });
             }
-            toast('Đã gửi mã OTP.');
-            startCooldown(pwForgotSendBtn, t('sec_send_otp'), res.cooldownSeconds || 60, trackTimer);
+            toast(t('settings.secOtpSentToast'));
+            startCooldown(pwForgotSendBtn, t('settings.secSendOtp'), res.cooldownSeconds || 60, trackTimer);
         } catch (err) {
             pwForgotSendBtn.disabled = false;
             toast(err.message);

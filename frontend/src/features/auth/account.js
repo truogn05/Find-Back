@@ -23,7 +23,7 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
 
     let recoveryEmails = Array.isArray(s.recoveryEmails) ? [...s.recoveryEmails] : [];
     const hasPassword = s.hasPassword !== false;
-    const pwActionLabel = hasPassword ? t('sec_change_pw_btn') : 'Thiết lập mật khẩu';
+    const pwActionLabel = hasPassword ? t('settings.secChangePwBtn') : t('settings.secSetupPwBtn');
 
     panelRoot.innerHTML = renderSecurityPanelHtml({
         s,
@@ -80,7 +80,7 @@ export async function mountSecurityPanel(panelRoot, ctx, initialData = null) {
 }
 
 export async function account(root, ctx) {
-    root.innerHTML = accountShell('security', ctx.user, '<div class="loading">Đang tải…</div>');
+    root.innerHTML = accountShell('security', ctx.user, `<div class="loading">${t('common.loading')}</div>`);
     const main = root.querySelector('.account-workspace-main');
     return mountSecurityPanel(main, ctx);
 }

@@ -2,142 +2,202 @@ import { esc } from '../../components/ui.js';
 import { icon } from '../../components/icons.js';
 import { setUser } from '../../services/api.js';
 import { header } from '../../layouts/header.js';
-import { applyLocale, applyTheme, getLocale, getTheme, t, writeSettingsCache } from '../../utils/preferences.js';
+import {
+    applyTheme,
+    getLocale,
+    getTheme,
+    loadLocale,
+    t,
+    writeSettingsCache,
+} from '../../utils/preferences.js';
 
-export function bindToggleGroup(panelRoot, ctx, toggles, signal) {
+let localeActionSeq = 0;
+
+export function bindToggleGroup(panelRoot, ctx, toggles, signal, onSettingsUpdated) {
     for (const [sel, key] of toggles) {
         const el = panelRoot.querySelector(sel);
-        el?.addEventListener('change', async () => {
-            try {
-                const res = await ctx.api('/account/settings', 'PATCH', { [key]: el.checked });
-                writeSettingsCache(ctx.user?.id, { settings: res.data });
-                ctx.toast('Đã lưu cài đặt.');
-            } catch (err) {
-                el.checked = !el.checked;
-                ctx.toast(err.message);
-            }
-        }, { signal });
+        el?.addEventListener(
+            'change',
+            async () => {
+                try {
+                    const res = await ctx.api('/account/settings', 'PATCH', { [key]: el.checked });
+                    writeSettingsCache(ctx.user?.id, { settings: res.data });
+                    onSettingsUpdated?.(res.data);
+                    ctx.toast(t('settings.savedToast'));
+                } catch (err) {
+                    el.checked = !el.checked;
+                    ctx.toast(err.message || t('settings.saveError'));
+                }
+            },
+            { signal }
+        );
     }
 }
 
-export async function mountPrivacyPanel(panelRoot, ctx, initialData) {
+export async function mountPrivacyPanel(panelRoot, ctx, initialData, onSettingsUpdated) {
     const ac = new AbortController();
     const s = initialData?.settings || (await ctx.get('/account/settings'));
     panelRoot.innerHTML = `<div class="account-panel">
-        <h1>${esc(t('priv_title'))}</h1>
-        <p class="account-panel-lead">${esc(t('priv_lead'))}</p>
+        <h1>${esc(t('settings.privacyTitle'))}</h1>
+        <p class="account-panel-lead">${esc(t('settings.privacyLead'))}</p>
         <div class="security-list">
             <div class="security-row">
                 <div class="security-row-left">
                     <div class="security-icon-box">${icon('eye', 'ico-md')}</div>
-                    <div><h3>${esc(t('set_privacy_info_label'))}</h3><p>${esc(t('set_privacy_info_desc'))}</p></div>
+                    <div><h3>${esc(t('settings.privacyInfoLabel'))}</h3><p>${esc(t('settings.privacyInfoDesc'))}</p></div>
                 </div>
-                <label class="toggle-switch" aria-label="${esc(t('set_privacy_info_label'))}">
+                <label class="toggle-switch" aria-label="${esc(t('settings.privacyInfoLabel'))}">
                     <input type="checkbox" id="pref-show-info" ${s.showPersonalInfo !== false ? 'checked' : ''}><span class="toggle-switch-track"></span>
                 </label>
             </div>
             <div class="security-row">
                 <div class="security-row-left">
                     <div class="security-icon-box is-neutral">${icon('messageSquare', 'ico-md')}</div>
-                    <div><h3>${esc(t('set_privacy_msg_label'))}</h3><p>${esc(t('set_privacy_msg_desc'))}</p></div>
+                    <div><h3>${esc(t('settings.privacyMsgLabel'))}</h3><p>${esc(t('settings.privacyMsgDesc'))}</p></div>
                 </div>
-                <label class="toggle-switch" aria-label="${esc(t('set_privacy_msg_label'))}">
+                <label class="toggle-switch" aria-label="${esc(t('settings.privacyMsgLabel'))}">
                     <input type="checkbox" id="pref-allow-msg" ${s.allowMessages !== false ? 'checked' : ''}><span class="toggle-switch-track"></span>
                 </label>
             </div>
         </div>
     </div>`;
-    bindToggleGroup(panelRoot, ctx, [['#pref-show-info', 'showPersonalInfo'], ['#pref-allow-msg', 'allowMessages']], ac.signal);
+    bindToggleGroup(
+        panelRoot,
+        ctx,
+        [['#pref-show-info', 'showPersonalInfo'], ['#pref-allow-msg', 'allowMessages']],
+        ac.signal,
+        onSettingsUpdated
+    );
     return () => ac.abort();
 }
 
 function renderPreferencesHtml(s, currentTheme, currentLocale) {
     const activeCls = (cond) => (cond ? ' is-active' : '');
     return `<div class="account-panel">
-        <h1>${esc(t('set_title'))}</h1>
-        <p class="account-panel-lead">${esc(t('set_lead'))}</p>
-        <h2 class="info-panel-title">${esc(t('set_appearance_title'))}</h2>
+        <h1>${esc(t('settings.title'))}</h1>
+        <p class="account-panel-lead">${esc(t('settings.lead'))}</p>
+        <h2 class="info-panel-title">${esc(t('settings.appearanceTitle'))}</h2>
         <div class="security-list">
             <div class="security-row">
                 <div class="security-row-left">
                     <div class="security-icon-box">${icon(currentTheme === 'dark' ? 'moon' : 'sun', 'ico-md')}</div>
-                    <div><h3>${esc(t('set_theme_label'))}</h3><p>${esc(t('set_theme_desc'))}</p></div>
+                    <div><h3>${esc(t('settings.themeLabel'))}</h3><p>${esc(t('settings.themeDesc'))}</p></div>
                 </div>
-                <div class="settings-segment" role="group" aria-label="${esc(t('set_theme_label'))}">
-                    <button type="button" class="settings-segment-btn${activeCls(currentTheme === 'light')}" data-theme-choice="light">${icon('sun', 'ico-xs')}<span>${esc(t('set_theme_light'))}</span></button>
-                    <button type="button" class="settings-segment-btn${activeCls(currentTheme === 'dark')}" data-theme-choice="dark">${icon('moon', 'ico-xs')}<span>${esc(t('set_theme_dark'))}</span></button>
+                <div class="settings-segment" role="group" aria-label="${esc(t('settings.themeLabel'))}">
+                    <button type="button" class="settings-segment-btn${activeCls(currentTheme === 'light')}" data-theme-choice="light">${icon('sun', 'ico-xs')}<span>${esc(t('settings.themeLight'))}</span></button>
+                    <button type="button" class="settings-segment-btn${activeCls(currentTheme === 'dark')}" data-theme-choice="dark">${icon('moon', 'ico-xs')}<span>${esc(t('settings.themeDark'))}</span></button>
                 </div>
             </div>
             <div class="security-row">
                 <div class="security-row-left">
                     <div class="security-icon-box is-neutral">${icon('globe', 'ico-md')}</div>
-                    <div><h3>${esc(t('set_lang_label'))}</h3><p>${esc(t('set_lang_desc'))}</p></div>
+                    <div><h3>${esc(t('settings.language'))}</h3><p>${esc(t('settings.langDesc'))}</p></div>
                 </div>
-                <div class="settings-segment" role="group" aria-label="${esc(t('set_lang_label'))}">
-                    <button type="button" class="settings-segment-btn${activeCls(currentLocale === 'vi')}" data-locale-choice="vi"><span>${esc(t('set_lang_vi'))}</span></button>
-                    <button type="button" class="settings-segment-btn${activeCls(currentLocale === 'en')}" data-locale-choice="en"><span>${esc(t('set_lang_en'))}</span></button>
+                <div class="settings-segment" role="group" aria-label="${esc(t('settings.language'))}">
+                    <button type="button" class="settings-segment-btn${activeCls(currentLocale === 'vi')}" data-locale-choice="vi"><span>${esc(t('settings.langVi'))}</span></button>
+                    <button type="button" class="settings-segment-btn${activeCls(currentLocale === 'en')}" data-locale-choice="en"><span>${esc(t('settings.langEn'))}</span></button>
                 </div>
             </div>
         </div>
     </div>
     <div class="account-panel">
-        <h2 class="info-panel-title">${esc(t('notif_title'))}</h2>
-        <p class="account-panel-lead">${esc(t('notif_lead'))}</p>
+        <h2 class="info-panel-title">${esc(t('settings.notifTitle'))}</h2>
+        <p class="account-panel-lead">${esc(t('settings.notifLead'))}</p>
         <div class="security-list">
             <div class="security-row">
-                <div class="security-row-left"><div class="security-icon-box">${icon('mail', 'ico-md')}</div><div><h3>${esc(t('set_notif_email'))}</h3><p>${esc(t('set_notif_email_desc'))}</p></div></div>
-                <label class="toggle-switch" aria-label="${esc(t('set_notif_email'))}"><input type="checkbox" id="pref-email-enabled" ${s.email_enabled ? 'checked' : ''}><span class="toggle-switch-track"></span></label>
+                <div class="security-row-left"><div class="security-icon-box">${icon('mail', 'ico-md')}</div><div><h3>${esc(t('settings.notifEmail'))}</h3><p>${esc(t('settings.notifEmailDesc'))}</p></div></div>
+                <label class="toggle-switch" aria-label="${esc(t('settings.notifEmail'))}"><input type="checkbox" id="pref-email-enabled" ${s.email_enabled ? 'checked' : ''}><span class="toggle-switch-track"></span></label>
             </div>
             <div class="security-row">
-                <div class="security-row-left"><div class="security-icon-box is-neutral">${icon('bell', 'ico-md')}</div><div><h3>${esc(t('set_notif_msg'))}</h3><p>${esc(t('set_notif_msg_desc'))}</p></div></div>
-                <label class="toggle-switch" aria-label="${esc(t('set_notif_msg'))}"><input type="checkbox" id="pref-message-email" ${s.message_email ? 'checked' : ''}><span class="toggle-switch-track"></span></label>
+                <div class="security-row-left"><div class="security-icon-box is-neutral">${icon('bell', 'ico-md')}</div><div><h3>${esc(t('settings.notifMsg'))}</h3><p>${esc(t('settings.notifMsgDesc'))}</p></div></div>
+                <label class="toggle-switch" aria-label="${esc(t('settings.notifMsg'))}"><input type="checkbox" id="pref-message-email" ${s.message_email ? 'checked' : ''}><span class="toggle-switch-track"></span></label>
             </div>
             <div class="security-row">
-                <div class="security-row-left"><div class="security-icon-box is-neutral">${icon('fileText', 'ico-md')}</div><div><h3>${esc(t('set_notif_digest'))}</h3><p>${esc(t('set_notif_digest_desc'))}</p></div></div>
-                <label class="toggle-switch" aria-label="${esc(t('set_notif_digest'))}"><input type="checkbox" id="pref-weekly-digest" ${s.weeklyDigest ? 'checked' : ''}><span class="toggle-switch-track"></span></label>
+                <div class="security-row-left"><div class="security-icon-box is-neutral">${icon('fileText', 'ico-md')}</div><div><h3>${esc(t('settings.notifDigest'))}</h3><p>${esc(t('settings.notifDigestDesc'))}</p></div></div>
+                <label class="toggle-switch" aria-label="${esc(t('settings.notifDigest'))}"><input type="checkbox" id="pref-weekly-digest" ${s.weeklyDigest ? 'checked' : ''}><span class="toggle-switch-track"></span></label>
             </div>
         </div>
     </div>`;
 }
 
-export async function mountPreferencesPanel(panelRoot, ctx, initialData, onLocaleChanged) {
-    const { get, api, toast } = ctx;
+function setSegmentActive(panelRoot, attr, val) {
+    for (const b of panelRoot.querySelectorAll(`[${attr}]`)) {
+        b.classList.toggle('is-active', b.getAttribute(attr) === val);
+    }
+}
+
+async function handleThemeChoice(panelRoot, ctx, nextTheme, onSettingsUpdated) {
+    const prevTheme = getTheme();
+    applyTheme(nextTheme);
+    setSegmentActive(panelRoot, 'data-theme-choice', nextTheme);
+    try {
+        const res = await ctx.api('/account/settings', 'PATCH', { theme: nextTheme });
+        writeSettingsCache(ctx.user?.id, { settings: res.data });
+        if (ctx.user) { ctx.user = { ...ctx.user, theme: nextTheme }; setUser(ctx.user); }
+        onSettingsUpdated?.(res.data);
+        ctx.toast(t(nextTheme === 'dark' ? 'settings.themeDarkToast' : 'settings.themeLightToast'));
+    } catch (err) {
+        applyTheme(prevTheme);
+        setSegmentActive(panelRoot, 'data-theme-choice', prevTheme);
+        ctx.toast(err.message || t('settings.saveError'));
+    }
+}
+
+async function handleLocaleChoice(panelRoot, ctx, target, onLocaleChanged) {
+    const prevLocale = getLocale();
+    const prevScrollY = window.scrollY;
+    const seq = ++localeActionSeq;
+    let loaded;
+    try {
+        loaded = await loadLocale(target);
+    } catch {
+        if (seq === localeActionSeq) ctx.toast(t('settings.localeLoadError'));
+        return;
+    }
+    if (loaded.stale || seq !== localeActionSeq) return;
+    setSegmentActive(panelRoot, 'data-locale-choice', loaded.locale);
+    try {
+        const res = await ctx.api('/account/settings', 'PATCH', { locale: loaded.locale });
+        if (seq !== localeActionSeq) return;
+        writeSettingsCache(ctx.user?.id, { settings: res.data });
+        if (ctx.user) { ctx.user = { ...ctx.user, locale: loaded.locale }; setUser(ctx.user); }
+        header();
+        await onLocaleChanged?.(res.data, prevScrollY);
+        ctx.toast(t('settings.localeSwitched'));
+    } catch (err) {
+        if (seq !== localeActionSeq) return;
+        await loadLocale(prevLocale).catch(() => {});
+        setSegmentActive(panelRoot, 'data-locale-choice', prevLocale);
+        ctx.toast(err.message || t('settings.saveError'));
+    }
+}
+
+export async function mountPreferencesPanel(panelRoot, ctx, initialData, onLocaleChanged, onSettingsUpdated) {
     const ac = new AbortController();
     const { signal } = ac;
-    const s = initialData?.settings || (await get('/account/settings'));
+    const s = initialData?.settings || (await ctx.get('/account/settings'));
     const currentTheme = s.theme === 'dark' || s.theme === 'light' ? s.theme : getTheme();
-    const currentLocale = s.locale === 'en' || s.locale === 'vi' ? s.locale : getLocale();
+    const currentLocale = getLocale();
     applyTheme(currentTheme);
-    applyLocale(currentLocale);
 
     panelRoot.innerHTML = renderPreferencesHtml(s, currentTheme, currentLocale);
-    bindToggleGroup(panelRoot, ctx, [['#pref-email-enabled', 'email_enabled'], ['#pref-message-email', 'message_email'], ['#pref-weekly-digest', 'weeklyDigest']], signal);
+    bindToggleGroup(
+        panelRoot,
+        ctx,
+        [['#pref-email-enabled', 'email_enabled'], ['#pref-message-email', 'message_email'], ['#pref-weekly-digest', 'weeklyDigest']],
+        signal,
+        onSettingsUpdated
+    );
 
-    panelRoot.addEventListener('click', async (ev) => {
-        const themeBtn = ev.target.closest('[data-theme-choice]');
-        if (themeBtn) {
-            const nextTheme = applyTheme(themeBtn.dataset.themeChoice);
-            for (const b of panelRoot.querySelectorAll('[data-theme-choice]')) b.classList.toggle('is-active', b.dataset.themeChoice === nextTheme);
-            try {
-                const res = await api('/account/settings', 'PATCH', { theme: nextTheme });
-                writeSettingsCache(ctx.user?.id, { settings: res.data });
-                if (ctx.user) { ctx.user = { ...ctx.user, theme: nextTheme }; setUser(ctx.user); }
-                toast(nextTheme === 'dark' ? 'Đã bật giao diện tối.' : 'Đã bật giao diện sáng.');
-            } catch (err) { toast(err.message); }
-            return;
-        }
-        const locBtn = ev.target.closest('[data-locale-choice]');
-        if (locBtn) {
-            const nextLocale = applyLocale(locBtn.dataset.localeChoice);
-            try {
-                const res = await api('/account/settings', 'PATCH', { locale: nextLocale });
-                writeSettingsCache(ctx.user?.id, { settings: res.data });
-                if (ctx.user) { ctx.user = { ...ctx.user, locale: nextLocale }; setUser(ctx.user); }
-                header();
-                onLocaleChanged?.();
-                toast(nextLocale === 'en' ? 'Switched language to English.' : 'Đã chuyển sang Tiếng Việt.');
-            } catch (err) { toast(err.message); }
-        }
-    }, { signal });
+    panelRoot.addEventListener(
+        'click',
+        (ev) => {
+            const themeBtn = ev.target.closest('[data-theme-choice]');
+            if (themeBtn) return handleThemeChoice(panelRoot, ctx, themeBtn.dataset.themeChoice, onSettingsUpdated);
+            const locBtn = ev.target.closest('[data-locale-choice]');
+            if (locBtn) return handleLocaleChoice(panelRoot, ctx, locBtn.dataset.localeChoice, onLocaleChanged);
+        },
+        { signal }
+    );
     return () => ac.abort();
 }

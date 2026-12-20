@@ -4,7 +4,7 @@ import { t } from '../utils/preferences.js';
 
 export function accountShell(activeTab, u, innerHtml) {
     const avatarHtml = u?.avatarDataUrl
-        ? `<img src="${esc(u.avatarDataUrl)}" alt="Avatar">`
+        ? `<img src="${esc(u.avatarDataUrl)}" alt="${esc(t('common.avatarAlt'))}">`
         : `<span>${esc(initials(u?.displayName || u?.username || 'FB'))}</span>`;
     const handle = u?.username ? `@${u.username}` : u?.email || '';
     const settingsNavItem = (tab, icoName, labelKey) =>
@@ -17,26 +17,26 @@ export function accountShell(activeTab, u, innerHtml) {
             <div class="account-sidebar-user">
                 <div class="account-sidebar-avatar">${avatarHtml}</div>
                 <div class="account-sidebar-meta">
-                    <h2 id="account-sidebar-name">${esc(u?.displayName || 'Thành viên FindBack')}</h2>
-                    <p id="account-sidebar-handle">${esc(handle)} · ${esc(t('verified_badge'))}</p>
+                    <h2 id="account-sidebar-name">${esc(u?.displayName || t('common.memberFindBack'))}</h2>
+                    <p id="account-sidebar-handle">${esc(handle)} · ${esc(t('settings.verifiedBadge'))}</p>
                 </div>
             </div>
-            <nav class="account-nav" aria-label="Quản lý tài khoản">
-                ${settingsNavItem('info', 'user', 'tab_info')}
-                ${settingsNavItem('security', 'lock', 'tab_security')}
-                ${settingsNavItem('privacy', 'shieldCheck', 'tab_privacy')}
-                ${settingsNavItem('settings', 'sliders', 'tab_settings')}
+            <nav class="account-nav" aria-label="${esc(t('header.accountNavAria'))}">
+                ${settingsNavItem('info', 'user', 'settings.tabInfo')}
+                ${settingsNavItem('security', 'lock', 'settings.tabSecurity')}
+                ${settingsNavItem('privacy', 'shieldCheck', 'settings.tabPrivacy')}
+                ${settingsNavItem('settings', 'sliders', 'settings.tabSettings')}
                 ${
                     u?.role === 'ADMIN'
                         ? `<div class="account-nav-divider"></div>` +
-                          routeNavItem('admin', '/admin', 'sliders', 'menu_admin') +
-                          routeNavItem('insights', '/admin/insights', 'chart', 'menu_insights')
+                          routeNavItem('admin', '/admin', 'sliders', 'header.menuAdmin') +
+                          routeNavItem('insights', '/admin/insights', 'chart', 'header.menuInsights')
                         : ''
                 }
                 <div class="account-nav-divider"></div>
                 <button type="button" class="account-nav-item is-danger" data-act="logout">
                     ${icon('logOut', 'ico-sm')}
-                    <span>${esc(t('menu_logout'))}</span>
+                    <span>${esc(t('header.menuLogout'))}</span>
                 </button>
             </nav>
         </aside>

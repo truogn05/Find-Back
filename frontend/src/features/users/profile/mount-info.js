@@ -42,14 +42,14 @@ function updateEditModeUi({ root, form, areaSelect, wardSearch, editToggleBtn, s
         }
     }
     const genderBlank = form?.elements.gender?.querySelector('option[value=""]');
-    if (genderBlank) genderBlank.textContent = editing ? 'Chọn giới tính' : 'Chưa cập nhật';
+    if (genderBlank) genderBlank.textContent = editing ? t('settings.selectGender') : t('common.notUpdated');
     const provBlank = areaSelect?.querySelector('option[value=""]');
-    if (provBlank) provBlank.textContent = editing ? '-- Chọn Tỉnh / Thành phố --' : 'Chưa cập nhật';
+    if (provBlank) provBlank.textContent = editing ? t('settings.selectProvince') : t('common.notUpdated');
     for (const tag of form?.querySelectorAll('.optional-tag') || []) tag.hidden = !editing;
     picker.close();
     picker.syncPlaceholder();
     if (editToggleBtn) {
-        editToggleBtn.textContent = editing ? t('btn_cancel') : t('btn_edit');
+        editToggleBtn.textContent = editing ? t('common.cancel') : t('common.edit');
         editToggleBtn.className = `${editing ? 'secondary' : 'primary'} info-edit-toggle`;
     }
     if (saveInfoBtn) {
@@ -118,7 +118,7 @@ export function mountProfile(root, ctx = null) {
             ev.preventDefault();
             if (!isEditing || saveInfoBtn?.disabled) return;
             if ((wardSearch?.value.trim() || '') && !wardValue?.value) {
-                toast('Vui lòng chọn Phường/Xã hợp lệ từ danh sách gợi ý.');
+                toast(t('settings.invalidWardToast'));
                 return wardSearch?.focus();
             }
             saveInfoBtn.disabled = true;
@@ -145,7 +145,7 @@ export function mountProfile(root, ctx = null) {
                 };
                 applyFormSnapshot(form, wardSearch, baseline);
                 setEditMode(false);
-                toast('Đã lưu thông tin cá nhân.');
+                toast(t('settings.infoSavedToast'));
             } catch (err) {
                 toast(err.message);
                 saveInfoBtn.disabled = !isDirty();

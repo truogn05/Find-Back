@@ -3,47 +3,47 @@ import { esc } from '../../components/ui.js';
 import { accountShell } from '../../components/account-shell.js';
 import { embed } from '../matching/embedder.js';
 import { locationFields, mountPicker, readLocation } from '../map/map.js';
-import { t } from '../../utils/preferences.js';
+import { t, tCategory } from '../../utils/preferences.js';
 
 function renderWatchItem(w) {
     const hasToggle = w.active !== undefined;
     const isActive = w.active !== false;
-    const areaLabel = w.area || (w.radius_m ? `Bán kính ${w.radius_m}m` : 'Toàn quốc');
+    const areaLabel = w.area || (w.radius_m ? t('watches.radiusLabel', { radius: w.radius_m }) : t('common.nationwide'));
     const toggleCls = isActive ? 'is-active' : 'is-paused';
-    const toggleLabel = isActive ? 'Đang bật' : 'Tạm dừng';
+    const toggleLabel = t(isActive ? 'watches.statusActive' : 'watches.statusPaused');
     const toggleVal = isActive ? '0' : '1';
     const toggleBtn = hasToggle
-        ? `<button type="button" class="watch-status-pill ${toggleCls}" data-v2="toggle:${esc(w.id)}:${toggleVal}">${toggleLabel}</button>`
+        ? `<button type="button" class="watch-status-pill ${toggleCls}" data-v2="toggle:${esc(w.id)}:${toggleVal}">${esc(toggleLabel)}</button>`
         : '';
     return `<div class="watch-item">
         <div class="watch-item-info">
-            <strong>${esc(w.keyword || 'Theo dõi theo tiêu chí')}</strong>
-            <small>Khu vực: ${esc(areaLabel)}</small>
+            <strong>${esc(w.keyword || t('watches.defaultTitle'))}</strong>
+            <small>${esc(t('watches.areaLine', { area: areaLabel }))}</small>
         </div>
         <div class="watch-item-actions">
             ${toggleBtn}
-            <button type="button" class="watch-delete-btn" data-v2="delete:${esc(w.id)}">Xóa</button>
+            <button type="button" class="watch-delete-btn" data-v2="delete:${esc(w.id)}">${esc(t('common.delete'))}</button>
         </div>
     </div>`;
 }
 
 function renderWatchesPanel(rows, cats) {
-    const catOpts = cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-    const listHtml = rows.map(renderWatchItem).join('') || `<p class="muted">${esc(t('watches_empty'))}</p>`;
+    const catOpts = cats.map((c) => `<option value="${esc(c.id)}">${esc(tCategory(c.name))}</option>`).join('');
+    const listHtml = rows.map(renderWatchItem).join('') || `<p class="muted">${esc(t('watches.empty'))}</p>`;
     return `<div class="account-panel">
-        <h1>${esc(t('watches_title'))}</h1>
-        <p class="account-panel-lead">${esc(t('watches_lead'))}</p>
+        <h1>${esc(t('watches.title'))}</h1>
+        <p class="account-panel-lead">${esc(t('watches.lead'))}</p>
         <form class="watch-add-bar" id="watch-form">
-            <input class="watch-add-kw" name="keyword" required maxlength="120" placeholder="${esc(t('watches_kw_ph'))}">
-            <input class="watch-add-area" name="area" maxlength="120" placeholder="${esc(t('watches_area_ph'))}">
-            <button class="primary">${esc(t('watches_add_btn'))}</button>
+            <input class="watch-add-kw" name="keyword" required maxlength="120" placeholder="${esc(t('watches.kwPh'))}">
+            <input class="watch-add-area" name="area" maxlength="120" placeholder="${esc(t('watches.areaPh'))}">
+            <button class="primary">${esc(t('watches.addBtn'))}</button>
             <details class="watch-advanced">
-                <summary class="watch-advanced-summary">Tùy chọn nâng cao (Danh mục, Bán kính bản đồ, Ảnh mẫu)</summary>
+                <summary class="watch-advanced-summary">${esc(t('watches.advanced'))}</summary>
                 <div class="formgrid watch-advanced-grid">
-                    <label>Danh mục<select name="categoryId"><option value="">Tất cả</option>${catOpts}</select></label>
-                    <label>Bán kính (m)<input name="radius" type="number" min="100" max="50000" value="1000"></label>
-                    <label>Thời hạn (ngày)<input name="days" type="number" min="1" max="90" value="30"></label>
-                    <label>Ảnh tham chiếu<input type="file" name="reference" accept="image/*"></label>
+                    <label>${esc(t('watches.category'))}<select name="categoryId"><option value="">${esc(t('common.all'))}</option>${catOpts}</select></label>
+                    <label>${esc(t('watches.radius'))}<input name="radius" type="number" min="100" max="50000" value="1000"></label>
+                    <label>${esc(t('watches.days'))}<input name="days" type="number" min="1" max="90" value="30"></label>
+                    <label>${esc(t('watches.reference'))}<input type="file" name="reference" accept="image/*"></label>
                     ${locationFields(null)}
                 </div>
             </details>
@@ -68,7 +68,7 @@ export async function mountWatchesPanel(panelRoot, ctx) {
         const feature = f.reference?.files?.[0] ? await embed(f.reference.files[0]) : {};
         await post('/watches', {
             keyword: b.keyword,
-            area: b.area || 'Toàn quốc',
+            area: b.area || t('common.nationwide'),
             categoryId: b.categoryId || null,
             lat: l?.lat,
             lng: l?.lng,
@@ -76,7 +76,7 @@ export async function mountWatchesPanel(panelRoot, ctx) {
             days: Number(b.days || 30),
             ...feature,
         });
-        toast('Đã thêm từ khóa theo dõi.');
+        toast(t('watches.addedToast'));
         await reload();
     });
 
@@ -84,7 +84,7 @@ export async function mountWatchesPanel(panelRoot, ctx) {
         const parts = (b.dataset.v2 || '').split(':');
         if (parts[0] === 'delete') {
             await api('/watches/' + parts[1], 'DELETE');
-            toast('Đã xóa từ khóa theo dõi.');
+            toast(t('watches.deletedToast'));
             await reload();
         } else if (parts[0] === 'toggle') {
             await api('/watches/' + parts[1], 'PATCH', { active: parts[2] === '1' });
@@ -96,7 +96,7 @@ export async function mountWatchesPanel(panelRoot, ctx) {
 }
 
 export async function watches(root, ctx) {
-    root.innerHTML = accountShell('watches', ctx.user, '<div class="loading">Đang tải…</div>');
+    root.innerHTML = accountShell('watches', ctx.user, `<div class="loading">${esc(t('common.loading'))}</div>`);
     const main = root.querySelector('.account-workspace-main');
     return mountWatchesPanel(main, ctx);
 }

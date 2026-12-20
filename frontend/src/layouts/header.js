@@ -2,29 +2,23 @@ import { user, get, post } from '../services/api.js';
 import { $ } from '../utils/dom.js';
 import { esc } from '../components/ui.js';
 import { toast } from '../components/toast.js';
-import { getLocale } from '../utils/preferences.js';
-import { isAdminPathActive, renderAdminHeaderMarkup, renderPublicHeaderMarkup } from './header/markup.js';
+import { formatDateTime, getLocale, t } from '../utils/preferences.js';
+import {
+    isAdminPathActive,
+    renderAdminHeaderMarkup,
+    renderPublicHeaderMarkup,
+} from './header/markup.js';
 
 let listenersBound = false;
 let lastHeaderKey = null;
 let lastBellFetchAt = 0;
 let lastAdminBadgeAt = 0;
 
-const NOTIF_LABELS = {
-    CLAIM_SUBMITTED: 'Có yêu cầu nhận đồ mới cho tin của bạn',
-    CLAIM_ACCEPTED: 'Yêu cầu nhận đồ đã được chấp nhận',
-    CLAIM_REJECTED: 'Yêu cầu nhận đồ đã bị từ chối',
-    CLAIM_COMPLETED: 'Bàn giao đồ đã hoàn tất',
-    CLAIM_CANCELLED: 'Yêu cầu nhận đồ đã bị hủy',
-    CLAIM_DISPUTED: 'Có tranh chấp mới cần xử lý',
-    DISPUTE_RESOLVED: 'Tranh chấp đã được phân xử',
-    CHAT_MESSAGE: 'Bạn có tin nhắn mới trong hộp thư',
-    CHAT_REQUEST: 'Bạn có lời mời trò chuyện mới',
-    MATCH: 'Có tin đối ứng mới phù hợp',
-    WATCH_MATCH: 'Có tin mới khớp từ khóa theo dõi',
-    MODERATED: 'Tin đăng của bạn đã được kiểm duyệt',
-    NEW_LOGIN: 'Phát hiện đăng nhập mới vào tài khoản',
-};
+function notifLabel(type) {
+    const key = `notifType.${type}`;
+    const label = t(key);
+    return label === key ? type : label;
+}
 
 async function hydrateAdminOpenBadge(force = false) {
     if (!user || user.role !== 'ADMIN') return;
@@ -50,19 +44,23 @@ async function hydrateBellNotifications(force = false) {
         if (!listEl || !Array.isArray(res)) return;
         if (!res.length) {
             if (dotEl) dotEl.hidden = true;
-            return (listEl.innerHTML = '<div class="nav-bell-empty">Chưa có thông báo mới.</div>');
+            return (listEl.innerHTML = `<div class="nav-bell-empty">${esc(t('header.emptyNotifications'))}</div>`);
         }
         if (dotEl) dotEl.hidden = !res.some((n) => !n.read_at);
-        listEl.innerHTML = res.slice(0, 3).map((n) => {
-            const href = n.payload?.conversationId
-                ? `/messenger/${n.payload.conversationId}`
-                : n.payload?.claimId
-                  ? `/claims/${n.payload.claimId}`
-                  : n.payload?.postId
-                    ? `/posts/${n.payload.postId}`
-                    : '/notifications';
-            return `<a href="${href}" data-nav class="nav-bell-item"><span class="nav-bell-item-dot${n.read_at ? ' is-read' : ''}"></span><div><p>${esc(NOTIF_LABELS[n.type] || n.type)}</p><small>${esc(new Date(n.created_at).toLocaleString('vi-VN'))}</small></div></a>`;
-        }).join('');
+        listEl.innerHTML = res
+            .slice(0, 3)
+            .map((n) => {
+                const href = n.payload?.conversationId
+                    ? `/messenger/${n.payload.conversationId}`
+                    : n.payload?.claimId
+                      ? `/claims/${n.payload.claimId}`
+                      : n.payload?.postId
+                        ? `/posts/${n.payload.postId}`
+                        : '/notifications';
+                const dotCls = n.read_at ? ' is-read' : '';
+                return `<a href="${esc(href)}" data-nav class="nav-bell-item"><span class="nav-bell-item-dot${dotCls}"></span><div><p>${esc(notifLabel(n.type))}</p><small>${esc(formatDateTime(n.created_at))}</small></div></a>`;
+            })
+            .join('');
     } catch {}
 }
 
@@ -76,10 +74,15 @@ function bindHeaderEvents() {
             ev.preventDefault();
             if (userDrop) userDrop.hidden = true;
             try {
-                const [data, { exportAnalyticsCsv }] = await Promise.all([get('/admin/insights?range=7d'), import('../features/admin/charts.js')]);
+                const [data, { exportAnalyticsCsv }] = await Promise.all([
+                    get('/admin/insights?range=7d'),
+                    import('../features/admin/charts.js'),
+                ]);
                 exportAnalyticsCsv(data);
-                toast('Đã xuất báo cáo hệ thống (CSV)');
-            } catch (err) { toast(err.message || 'Không thể xuất báo cáo CSV.'); }
+                toast(t('header.adminExportSuccess'));
+            } catch (err) {
+                toast(err.message || t('header.adminExportError'));
+            }
             return;
         }
         if (ev.target.closest('#header-bell-btn')) {
@@ -98,10 +101,12 @@ function bindHeaderEvents() {
             ev.preventDefault();
             try {
                 await post('/notifications/read-all');
-                toast('Đã đánh dấu đọc tất cả.');
+                toast(t('header.markAllReadToast'));
                 if (bellDrop) bellDrop.hidden = true;
                 header(null, { forceBell: true });
-            } catch (err) { toast(err.message); }
+            } catch (err) {
+                toast(err.message);
+            }
             return;
         }
         if (ev.target.closest('#header-bell-dropdown a, #header-user-dropdown a')) {
@@ -118,7 +123,8 @@ export function header(overrideUser = null, { forceBell = false } = {}) {
     bindHeaderEvents();
     const u = overrideUser || user;
     const isAdmin = u?.role === 'ADMIN';
-    const key = [u?.id || '', u?.displayName || '', u?.username || '', u?.avatarDataUrl || '', u?.role || '', getLocale()].join('|');
+    const loc = getLocale();
+    const key = [u?.id || '', u?.displayName || '', u?.username || '', u?.avatarDataUrl || '', u?.role || '', loc].join('|');
     const host = $('#header');
     if (lastHeaderKey === key && host?.firstElementChild) {
         if (isAdmin) {
@@ -129,7 +135,9 @@ export function header(overrideUser = null, { forceBell = false } = {}) {
             if (ud) ud.hidden = true;
             return hydrateAdminOpenBadge(forceBell);
         }
-        host.querySelectorAll('.navlinks a[data-nav]').forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === location.pathname));
+        host.querySelectorAll('.navlinks a[data-nav]').forEach((a) =>
+            a.classList.toggle('is-active', a.getAttribute('href') === location.pathname)
+        );
         const bd = $('#header-bell-dropdown');
         const ud = $('#header-user-dropdown');
         if (bd) bd.hidden = true;
