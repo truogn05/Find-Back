@@ -1,4 +1,5 @@
 import { icon } from '../icons.js';
+import { t } from '../../utils/preferences.js';
 
 export const nativeValueDesc = Object.getOwnPropertyDescriptor(
     HTMLSelectElement.prototype,
@@ -23,8 +24,8 @@ function createSearchBar() {
     searchWrap.innerHTML = `${icon('search', 'ico-xs', '2')}`;
     const searchInput = document.createElement('input');
     searchInput.type = 'text';
-    searchInput.placeholder = 'Tìm nhanh…';
-    searchInput.setAttribute('aria-label', 'Tìm tùy chọn');
+    searchInput.placeholder = t('select.searchPh');
+    searchInput.setAttribute('aria-label', t('select.searchAria'));
     searchWrap.appendChild(searchInput);
     return { searchWrap, searchInput };
 }
@@ -152,7 +153,7 @@ export function buildMenu(select, syncTrigger, closeMenu) {
     list.className = 'fb-select-list';
     const emptyEl = document.createElement('div');
     emptyEl.className = 'fb-select-empty';
-    emptyEl.textContent = 'Không tìm thấy lựa chọn phù hợp.';
+    emptyEl.textContent = t('select.empty');
     emptyEl.hidden = true;
 
     const onPick = (value) => {

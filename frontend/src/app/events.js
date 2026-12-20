@@ -5,6 +5,7 @@ import { api, post, setUser } from '../services/api.js';
 import { toast } from '../components/toast.js';
 import { nav, render } from './router.js';
 import { viewState } from '../stores/view-state.js';
+import { t } from '../utils/preferences.js';
 import { chat } from '../features/claims/pages.js';
 import {
     handleRegisterSubmit,
@@ -23,7 +24,7 @@ app.addEventListener('click', (event) => {
         const visible = input.type === 'password';
         input.type = visible ? 'text' : 'password';
         toggle.setAttribute('aria-pressed', String(visible));
-        toggle.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+        toggle.setAttribute('aria-label', visible ? t('common.hidePassword') : t('common.showPassword'));
         toggle.innerHTML = icon(visible ? 'eye' : 'eyeOff', 'ico-sm', '1.9');
         return;
     }
@@ -32,9 +33,9 @@ app.addEventListener('click', (event) => {
     const input = button.previousElementSibling;
     const visible = input.type === 'password';
     input.type = visible ? 'text' : 'password';
-    button.textContent = visible ? 'Ẩn' : 'Hiện';
+    button.textContent = visible ? t('common.hide') : t('common.show');
     button.setAttribute('aria-pressed', String(visible));
-    button.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    button.setAttribute('aria-label', visible ? t('common.hidePassword') : t('common.showPassword'));
 });
 
 app.addEventListener('change', (e) => {
@@ -61,13 +62,13 @@ async function dispatchFormSubmit(f, a, b) {
     if (a === 'onboarding') return handleOnboardingSubmit(f, b);
     if (a === 'profile') {
         setUser((await api('/me', 'PATCH', b)).data);
-        toast('Đã lưu.');
+        toast(t('common.savedToast'));
         return render();
     }
     if (a === 'post' || a === 'image-search') return handlePostOrImageSearch(f, a, b);
     if (a === 'claim') {
         const r = await post('/claims', { ...b, foundPostId: f.dataset.id });
-        toast('Đã gửi yêu cầu.');
+        toast(t('actions.claimSent'));
         return nav('/claims/' + r.id);
     }
     if (a === 'message') {

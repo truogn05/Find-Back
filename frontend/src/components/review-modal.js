@@ -2,13 +2,15 @@ import { post } from '../services/api.js';
 import { esc } from './ui.js';
 import { starIcon, icon } from './icons.js';
 import { toast } from './toast.js';
+import { t } from '../utils/preferences.js';
 
 export function openHandoverReviewModal({
     claimId,
-    peerName = 'đối phương',
+    peerName,
     autoSkipOnDismiss = true,
     onDone = null,
 }) {
+    const resolvedPeer = peerName || t('review.peerFallback');
     const existing = document.getElementById('fb-review-dialog');
     existing?.remove();
 
@@ -19,20 +21,20 @@ export function openHandoverReviewModal({
     dlg.innerHTML = `
         <div class="fb-review-head">
             <div>
-                <h3 class="fb-review-title">Đánh giá sau bàn giao</h3>
-                <p class="fb-review-sub">Chia sẻ trải nghiệm bàn giao với <strong>${esc(peerName)}</strong>. Nếu bỏ qua, hệ thống mặc định ghi nhận 5 sao.</p>
+                <h3 class="fb-review-title">${esc(t('review.title'))}</h3>
+                <p class="fb-review-sub">${esc(t('review.subtitle', { name: resolvedPeer }))}</p>
             </div>
-            <button type="button" id="rev-close-x" class="fb-icon-btn" aria-label="Đóng">${icon('x', 'ico-sm', '2')}</button>
+            <button type="button" id="rev-close-x" class="fb-icon-btn" aria-label="${esc(t('common.close'))}">${icon('x', 'ico-sm', '2')}</button>
         </div>
         <form id="rev-form" class="fb-review-form">
             <div>
-                <span class="fb-review-label">Mức độ hài lòng</span>
+                <span class="fb-review-label">${esc(t('review.satisfaction'))}</span>
                 <div class="fb-star-picker" id="rev-stars"></div>
             </div>
-            <label>Nhận xét (tùy chọn)<textarea name="comment" rows="3" maxlength="500" placeholder="Thêm nhận xét của bạn..."></textarea></label>
+            <label>${esc(t('review.commentLabel'))}<textarea name="comment" rows="3" maxlength="500" placeholder="${esc(t('review.commentPh'))}"></textarea></label>
             <div class="actions fb-review-actions">
-                <button type="button" id="rev-skip-btn" class="secondary">${autoSkipOnDismiss ? 'Bỏ qua (mặc định 5★)' : 'Hủy'}</button>
-                <button type="submit" class="primary">Gửi đánh giá</button>
+                <button type="button" id="rev-skip-btn" class="secondary">${esc(autoSkipOnDismiss ? t('review.skipBtn') : t('common.cancel'))}</button>
+                <button type="submit" class="primary">${esc(t('review.submitBtn'))}</button>
             </div>
         </form>`;
 
@@ -44,7 +46,7 @@ export function openHandoverReviewModal({
         box.innerHTML = [1, 2, 3, 4, 5]
             .map(
                 (v) =>
-                    `<button type="button" class="fb-star-btn" data-star="${v}" aria-label="${v} sao">${starIcon(v <= rating, 'ico-md')}</button>`
+                    `<button type="button" class="fb-star-btn" data-star="${v}" aria-label="${esc(t('review.starAria', { count: v }))}">${starIcon(v <= rating, 'ico-md')}</button>`
             )
             .join('');
     }
@@ -63,7 +65,7 @@ export function openHandoverReviewModal({
                     comment: '',
                     skipped: true,
                 });
-                toast('Đã ghi nhận đánh giá mặc định 5 sao.');
+                toast(t('review.skippedToast'));
             } catch {}
         }
         cleanup();
@@ -93,7 +95,7 @@ export function openHandoverReviewModal({
                 dlg.querySelector('textarea[name=comment]')?.value || ''
             ).trim();
             await post(`/claims/${claimId}/review`, { rating, comment });
-            toast('Cảm ơn bạn đã gửi đánh giá!');
+            toast(t('review.thanksToast'));
             cleanup();
             if (typeof onDone === 'function') onDone();
         } catch (err) {

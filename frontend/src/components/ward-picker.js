@@ -1,11 +1,16 @@
 import { get } from '../services/api.js';
 import { esc } from './ui.js';
+import { t } from '../utils/preferences.js';
 
 const wardsByAreaCache = new Map();
 
-export function groupedAreaOptions(areas, selectedId = '', blankLabel = 'Chọn Tỉnh / Thành phố') {
-    const zones = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
-    const byZone = new Map(zones.map((z) => [z, []]));
+export function groupedAreaOptions(areas, selectedId = '', blankLabel) {
+    const zones = [
+        { raw: 'Miền Bắc', key: 'ward.zoneNorth' },
+        { raw: 'Miền Trung', key: 'ward.zoneCentral' },
+        { raw: 'Miền Nam', key: 'ward.zoneSouth' },
+    ];
+    const byZone = new Map(zones.map((z) => [z.raw, []]));
     const other = [];
     for (const a of areas || []) {
         if (byZone.has(a.zone)) byZone.get(a.zone).push(a);
@@ -13,10 +18,10 @@ export function groupedAreaOptions(areas, selectedId = '', blankLabel = 'Chọn 
     }
     const optHtml = (a) =>
         `<option value="${esc(a.id)}"${a.id === selectedId ? ' selected' : ''}>${esc(a.name)}</option>`;
-    let out = `<option value="">${esc(blankLabel)}</option>`;
+    let out = `<option value="">${esc(blankLabel || t('settings.selectProvince'))}</option>`;
     for (const z of zones) {
-        const list = byZone.get(z);
-        if (list.length) out += `<optgroup label="${esc(z)}">${list.map(optHtml).join('')}</optgroup>`;
+        const list = byZone.get(z.raw);
+        if (list.length) out += `<optgroup label="${esc(t(z.key))}">${list.map(optHtml).join('')}</optgroup>`;
     }
     if (other.length) out += other.map(optHtml).join('');
     return out;
@@ -54,7 +59,7 @@ export function renderWardOptions({
     if (allowUnknown && (!norm || 'không rõ'.includes(norm) || 'khong ro'.includes(norm))) {
         const isUnknownSelected = searchValue.trim() === 'Không rõ' && !wardValue.value;
         parts.push(
-            `<button type="button" class="ward-picker-option pf-ward-unknown${isUnknownSelected ? ' is-selected' : ''}" data-ward-unknown="1">Không rõ (chỉ chọn Tỉnh/Thành phố)</button>`
+            `<button type="button" class="ward-picker-option pf-ward-unknown${isUnknownSelected ? ' is-selected' : ''}" data-ward-unknown="1">${esc(t('ward.unknownOption'))}</button>`
         );
     }
     for (const w of limited) {
@@ -62,7 +67,7 @@ export function renderWardOptions({
     }
     wardList.innerHTML = parts.length
         ? parts.join('')
-        : '<div class="ward-picker-empty">Không tìm thấy Xã/Phường phù hợp.</div>';
+        : `<div class="ward-picker-empty">${esc(t('ward.empty'))}</div>`;
     wardList.hidden = false;
 }
 
@@ -74,12 +79,14 @@ export function mountWardPicker({
     signal,
     allowUnknown = () => false,
     isEditable = () => true,
-    emptyPlaceholder = 'Chọn Tỉnh / Thành phố trước',
-    viewPlaceholder = 'Chưa cập nhật',
+    emptyPlaceholder,
+    viewPlaceholder,
     onWardChange,
     onLoaded,
 }) {
     let wards = [];
+    const emptyPh = emptyPlaceholder || t('ward.selectProvinceFirst');
+    const viewPh = viewPlaceholder || t('common.notUpdated');
 
     const resolveAllowUnknown = () =>
         typeof allowUnknown === 'function' ? allowUnknown() : Boolean(allowUnknown);
@@ -87,12 +94,12 @@ export function mountWardPicker({
     const setReadyPlaceholder = () => {
         if (!wardSearch) return;
         if (!isEditable()) {
-            wardSearch.placeholder = viewPlaceholder;
+            wardSearch.placeholder = viewPh;
             return;
         }
         wardSearch.placeholder = areaSelect?.value
-            ? `Gõ để tìm trong ${wards.length} Xã/Phường…`
-            : emptyPlaceholder;
+            ? t('ward.searchCount', { count: wards.length })
+            : emptyPh;
     };
 
     const showList = () => {
@@ -122,7 +129,7 @@ export function mountWardPicker({
             return wards;
         }
         wardSearch.disabled = !isEditable();
-        if (isEditable()) wardSearch.placeholder = 'Đang tải danh sách Xã/Phường…';
+        if (isEditable()) wardSearch.placeholder = t('ward.loading');
         try {
             const rows = await fetchWardsForArea(areaId);
             if (signal?.aborted) return [];
@@ -140,7 +147,7 @@ export function mountWardPicker({
             return wards;
         } catch {
             if (!signal?.aborted) {
-                wardSearch.placeholder = 'Không tải được danh sách Xã/Phường';
+                wardSearch.placeholder = t('ward.loadError');
             }
             return [];
         }

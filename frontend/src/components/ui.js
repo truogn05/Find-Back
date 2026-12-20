@@ -1,46 +1,32 @@
 import { icon } from './icons.js';
+import { formatDateTime, t, tCategory } from '../utils/preferences.js';
 
-export const names = {
-    LOST: 'Mất đồ',
-    FOUND: 'Nhặt được',
-    PENDING: 'Chờ duyệt',
-    OPEN: 'Đang mở',
-    REJECTED: 'Từ chối',
-    RESERVED: 'Đang bàn giao',
-    RESOLVED: 'Đã tìm lại',
-    CLOSED: 'Đã đóng',
-    HIDDEN: 'Đã ẩn',
-    SUBMITTED: 'Chờ phản hồi',
-    ACCEPTED: 'Đã chấp nhận',
-    CANCELLED: 'Đã hủy',
-    DISPUTED: 'Tranh chấp',
-    COMPLETED: 'Hoàn tất',
-    ACTIVE: 'Hoạt động',
-    LOCKED: 'Bị khóa',
-    DISMISSED: 'Bác báo cáo',
-    ACTIONED: 'Đã xử lý',
-};
+export const names = new Proxy(
+    {},
+    {
+        get(_, prop) {
+            if (typeof prop !== 'string') return undefined;
+            const key = `status.${prop}`;
+            const val = t(key);
+            return val === key ? prop : val;
+        },
+    }
+);
+
 export const esc = (x) =>
     String(x ?? '').replace(
         /[&<>"']/g,
         (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]
     );
-export const date = (x) =>
-    x
-        ? new Date(x).toLocaleString('vi-VN', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-              dateStyle: 'short',
-              timeStyle: 'short',
-          })
-        : '—';
+export const date = (x) => (x ? formatDateTime(x) : '—');
 export const badge = (x) =>
     `<span class="badge ${esc(x?.toLowerCase())}">${esc(names[x] || x)}</span>`;
-export const link = (p, t, c = '') => `<a href="${esc(p)}" class="${c}" data-nav>${esc(t)}</a>`;
-export const btn = (t, a, c = 'secondary', d = {}) =>
+export const link = (p, label, c = '') => `<a href="${esc(p)}" class="${c}" data-nav>${esc(label)}</a>`;
+export const btn = (label, a, c = 'secondary', d = {}) =>
     `<button type="button" class="${c}" data-act="${a}" ${Object.entries(d)
         .map(([k, v]) => `data-${k}="${esc(v)}"`)
-        .join(' ')}>${esc(t)}</button>`;
-export const empty = (t) => `<div class="empty">${esc(t)}</div>`;
+        .join(' ')}>${esc(label)}</button>`;
+export const empty = (label) => `<div class="empty">${esc(label)}</div>`;
 export const opts = (items, v = '', placeholder = '') =>
     (placeholder ? `<option value="">${esc(placeholder)}</option>` : '') +
     items
@@ -49,6 +35,12 @@ export const opts = (items, v = '', placeholder = '') =>
                 `<option value="${esc(x.id)}" ${x.id === v ? 'selected' : ''}>${esc(x.name)}</option>`
         )
         .join('');
+export const catOpts = (cats, v = '', placeholder = '') =>
+    opts(
+        cats.map((c) => ({ id: c.id, name: tCategory(c.name) })),
+        v,
+        placeholder
+    );
 export const enums = (values, v = '', p = '') =>
     opts(
         values.map((id) => ({ id, name: names[id] || id })),
@@ -56,18 +48,18 @@ export const enums = (values, v = '', p = '') =>
         p
     );
 export const fm = (f) => Object.fromEntries(new FormData(f));
-export const head = (t, s = '') =>
-    `<div class="fb-page-head"><h1>${esc(t)}</h1><p>${esc(s)}</p></div>`;
+export const head = (title, s = '') =>
+    `<div class="fb-page-head"><h1>${esc(title)}</h1><p>${esc(s)}</p></div>`;
 export const pager = (m) =>
     m?.nextCursor
-        ? `<div class="pagination">${btn('Trang tiếp theo', 'next', 'secondary', { cursor: m.nextCursor })}</div>`
+        ? `<div class="pagination">${btn(t('common.nextPageBtn'), 'next', 'secondary', { cursor: m.nextCursor })}</div>`
         : '';
 
 export function numberedPager({
     page = 1,
     totalPages = 1,
     attr = 'data-page',
-    ariaLabel = 'Phân trang',
+    ariaLabel,
     compact = false,
 } = {}) {
     const cur = Math.max(1, Math.floor(Number(page) || 1));
@@ -97,9 +89,9 @@ export function numberedPager({
         prev = n;
     }
 
-    return `<nav class="fb-pagination${compact ? ' fb-pagination--compact' : ''}" aria-label="${esc(ariaLabel)}">
-        <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.max(1, cur - 1)}" ${cur <= 1 ? 'disabled' : ''} aria-label="Trang trước">${icon('chevronLeft', 'ico-xs', '2')}</button>
+    return `<nav class="fb-pagination${compact ? ' fb-pagination--compact' : ''}" aria-label="${esc(ariaLabel || t('common.pagination'))}">
+        <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.max(1, cur - 1)}" ${cur <= 1 ? 'disabled' : ''} aria-label="${esc(t('common.prevPage'))}">${icon('chevronLeft', 'ico-xs', '2')}</button>
         ${parts.join('')}
-        <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.min(total, cur + 1)}" ${cur >= total ? 'disabled' : ''} aria-label="Trang sau">${icon('chevronRight', 'ico-xs', '2')}</button>
+        <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.min(total, cur + 1)}" ${cur >= total ? 'disabled' : ''} aria-label="${esc(t('common.nextPage'))}">${icon('chevronRight', 'ico-xs', '2')}</button>
     </nav>`;
 }

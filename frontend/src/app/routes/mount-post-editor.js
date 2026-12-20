@@ -5,6 +5,7 @@ import { choose } from '../../components/dialog.js';
 import { viewState } from '../../stores/view-state.js';
 import { mountPostForm } from '../../features/posts/form.js';
 import { mountPicker } from '../../features/index.js';
+import { t } from '../../utils/preferences.js';
 
 const DRAFT_FIELDS = [
     'title',
@@ -112,24 +113,22 @@ function wireDraftLifecycle(app, f, user, e, nav) {
     if (saveDraftBtn) {
         saveDraftBtn.onclick = () => {
             store.write(collect());
-            toast('Đã lưu bản nháp.');
+            toast(t('postFormMsg.draftSaved'));
         };
     }
 
     viewState.beforeLeave = async () => {
         if (!dirty()) return true;
         const hasOld = Boolean(store.read());
-        const msg = hasOld
-            ? 'Tài khoản đang có sẵn một bản nháp khác. Lưu bài này sẽ ghi đè bản nháp cũ. (Ảnh đã chọn sẽ không được lưu.)'
-            : 'Bạn đang điền dở bài đăng. Bạn có muốn lưu làm bản nháp để tiếp tục sau không? (Ảnh đã chọn sẽ không được lưu.)';
-        const ans = await choose('Lưu bài đang viết làm bản nháp?', msg, [
-            { value: 'save', label: hasOld ? 'Ghi đè bản nháp & rời đi' : 'Lưu bản nháp & rời đi', cls: 'primary' },
-            { value: 'discard', label: 'Không lưu, rời đi', cls: 'danger' },
-            { value: 'stay', label: 'Ở lại tiếp tục viết', cls: 'secondary' },
+        const msg = t(hasOld ? 'postFormMsg.draftLeaveOverwriteMsg' : 'postFormMsg.draftLeaveNewMsg');
+        const ans = await choose(t('postFormMsg.draftLeaveTitle'), msg, [
+            { value: 'save', label: t(hasOld ? 'postFormMsg.draftOverwriteBtn' : 'postFormMsg.draftSaveBtn'), cls: 'primary' },
+            { value: 'discard', label: t('postFormMsg.draftDiscardBtn'), cls: 'danger' },
+            { value: 'stay', label: t('postFormMsg.draftStayBtn'), cls: 'secondary' },
         ]);
         if (ans === 'save') {
             store.write(collect());
-            toast('Đã lưu bản nháp.');
+            toast(t('postFormMsg.draftSaved'));
             return true;
         }
         return ans === 'discard';
@@ -161,22 +160,22 @@ function wireDraftLifecycle(app, f, user, e, nav) {
         Promise.resolve().then(async () => {
             if (e !== viewState.epoch) return;
             const choice = await choose(
-                'Tiếp tục bản nháp trước đó?',
-                'Tài khoản của bạn đang có một bài đăng chưa hoàn tất. Bạn muốn xử lý bản nháp này như thế nào?',
+                t('postFormMsg.draftResumeTitle'),
+                t('postFormMsg.draftResumeMsg'),
                 [
-                    { value: 'apply', label: 'Tiếp tục bài nháp', cls: 'primary' },
-                    { value: 'delete', label: 'Xóa bản nháp', cls: 'danger' },
-                    { value: 'keep', label: 'Giữ nháp, tạo bài mới', cls: 'secondary' },
+                    { value: 'apply', label: t('postFormMsg.draftResumeBtn'), cls: 'primary' },
+                    { value: 'delete', label: t('postFormMsg.draftDeleteBtn'), cls: 'danger' },
+                    { value: 'keep', label: t('postFormMsg.draftKeepNewBtn'), cls: 'secondary' },
                 ]
             );
             if (e !== viewState.epoch) return;
             if (choice === 'apply') {
                 applyDraftToForm(app, f, existingDraft);
                 store.clear();
-                toast('Đã khôi phục bản nháp; kiểm tra lại vị trí và ảnh.');
+                toast(t('postFormMsg.draftRestored'));
             } else if (choice === 'delete') {
                 store.clear();
-                toast('Đã xóa bản nháp cũ.');
+                toast(t('postFormMsg.draftDeleted'));
             }
         });
     }

@@ -5,12 +5,13 @@ import { cards } from '../../components/post-card.js';
 import { viewState } from '../../stores/view-state.js';
 import { embed } from '../../features/matching/embedder.js';
 import { readLocation } from '../../features/map/map.js';
+import { t } from '../../utils/preferences.js';
 import { nav } from '../router.js';
 
 function validateFiles(files) {
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
     if (files.length > 3 || files.some((x) => x.size > 5 * 1024 * 1024 || !allowed.includes(x.type))) {
-        throw Error('Chỉ nhận tối đa 3 ảnh JPEG/PNG/WebP, 5 MB/ảnh.');
+        throw Error(t('postFormMsg.invalidFiles'));
     }
 }
 
@@ -21,12 +22,15 @@ async function extractFeatures(files, useAI) {
             features.push({ embedding: null });
             continue;
         }
-        $('#ai-progress').textContent = `Đang xử lý ảnh ${i + 1}/${files.length}…`;
+        $('#ai-progress').textContent = t('matching.processingImage', {
+            current: i + 1,
+            total: files.length,
+        });
         try {
             features.push(await embed(file));
         } catch (err) {
             features.push({ embedding: null });
-            $('#ai-progress').textContent = 'AI chưa khả dụng: ' + err.message;
+            $('#ai-progress').textContent = t('matching.aiUnavailable', { msg: err.message });
         }
     }
     return features;
@@ -36,7 +40,7 @@ export async function handlePostOrImageSearch(f, a, b) {
     const files = [...f.querySelector('[name=images]').files];
     validateFiles(files);
     if (a !== 'post') {
-        $('#ai-progress').textContent = 'Đang trích xuất đặc trưng…';
+        $('#ai-progress').textContent = t('matching.extracting');
         const v = await embed(files[0]);
         const r = await post('/search/image', {
             ...v,
@@ -45,17 +49,16 @@ export async function handlePostOrImageSearch(f, a, b) {
                 ['categoryId', 'areaId', 'from', 'to'].filter((k) => b[k]).map((k) => [k, b[k]])
             ),
         });
-        $('#ai-progress').textContent = 'Đã xử lý ảnh.';
+        $('#ai-progress').textContent = t('matching.processed');
         $('#results').innerHTML =
-            '<div class="notice">Chỉ hiện tin đã có vector. Điểm không xác minh quyền sở hữu.</div>' +
-            cards(r);
+            `<div class="notice">${t('matching.resultsNotice')}</div>` + cards(r);
         return;
     }
 
-    if (!b.categoryId) throw Error('Vui lòng chọn danh mục đồ vật.');
+    if (!b.categoryId) throw Error(t('postFormMsg.requireCategory'));
     const keepImageIds = new FormData(f).getAll('keep');
     if (b.type === 'FOUND' && files.length === 0 && keepImageIds.length === 0) {
-        throw Error('Tin nhặt được cần tải lên ít nhất 1 ảnh.');
+        throw Error(t('postFormMsg.requireFoundPhoto'));
     }
     const eventAt =
         b.eventDate && b.eventTime
@@ -63,10 +66,10 @@ export async function handlePostOrImageSearch(f, a, b) {
             : b.eventAt
               ? b.eventAt + ':00+07:00'
               : '';
-    if (!eventAt) throw Error('Vui lòng chọn đầy đủ ngày và giờ xảy ra.');
+    if (!eventAt) throw Error(t('postFormMsg.requireDateTime'));
     const wardSearchVal = f.querySelector('#ward-search')?.value.trim() || '';
     if (wardSearchVal && !b.ward && !(b.type === 'LOST' && wardSearchVal === 'Không rõ')) {
-        throw Error('Vui lòng chọn Xã/Phường hợp lệ từ danh sách gợi ý.');
+        throw Error(t('postFormMsg.requireValidWard'));
     }
 
     const features = await extractFeatures(files, Boolean(b.useAI));
@@ -102,9 +105,11 @@ export async function handlePostOrImageSearch(f, a, b) {
         } catch {}
     }
     toast(
-        features.some((x) => !x.embedding) && b.useAI
-            ? 'Đã đăng; một số ảnh chưa có đặc trưng AI.'
-            : 'Đã đăng tin thành công.'
+        t(
+            features.some((x) => !x.embedding) && b.useAI
+                ? 'postFormMsg.publishedPartialAi'
+                : 'postFormMsg.publishedSuccess'
+        )
     );
     viewState.beforeLeave = null;
     nav('/posts/' + r.data.id, false, { skipGuard: true });

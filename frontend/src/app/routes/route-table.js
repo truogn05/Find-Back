@@ -10,6 +10,7 @@ import { claimDetail } from '../../features/claims/pages.js';
 import { notifications } from '../../features/notifications/page.js';
 import { adminHome, adminList, caseDetail } from '../../features/admin/pages.js';
 import { toast } from '../../components/toast.js';
+import { t } from '../../utils/preferences.js';
 
 export async function resolveCoreRoute(p, { signal, user, requireUser, nav }) {
     let m;
@@ -19,7 +20,7 @@ export async function resolveCoreRoute(p, { signal, user, requireUser, nav }) {
     if (p === '/register/complete') {
         const pendingReg = getPendingRegistration();
         if (!pendingReg?.email || !pendingReg?.registrationToken) {
-            toast('Vui lòng xác thực email bằng mã OTP trước.');
+            toast(t('postFormMsg.verifyEmailFirst'));
             nav('/register', true);
             return { handled: true };
         }

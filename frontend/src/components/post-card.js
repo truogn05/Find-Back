@@ -2,6 +2,7 @@ import { esc, date, badge, empty } from './ui.js';
 import { icon } from './icons.js';
 import { api } from '../services/api.js';
 import { viewState } from '../stores/view-state.js';
+import { formatNumber, t } from '../utils/preferences.js';
 
 export function img(p, i, { thumb = false } = {}) {
     const src = thumb ? i.thumbUrl || i.url : i.url;
@@ -36,7 +37,7 @@ export async function hydrate({ signal } = {}) {
                 }
             } catch (err) {
                 if (err?.name !== 'AbortError' && e === viewState.epoch) {
-                    el.alt = 'Không tải được ảnh';
+                    el.alt = t('explore.imageLoadError');
                 }
             }
         }
@@ -47,19 +48,20 @@ export async function hydrate({ signal } = {}) {
 function renderScoreBar(s) {
     if (s == null) return '';
     const pct = 100 * s;
-    return `<small>Điểm xếp hạng: ${pct.toFixed(1)}/100</small><div class="bar"><span style="width:${pct}%"></span></div>`;
+    const label = formatNumber(pct, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+    return `<small>${esc(t('explore.rankScore', { score: label }))}</small><div class="bar"><span style="width:${pct}%"></span></div>`;
 }
 
 function card(p, s) {
     const loc = [p.ward, p.areaName].filter(Boolean).join(', ');
-    const thumb = p.images.length ? img(p, p.images[0], { thumb: true }) : 'Không có ảnh';
+    const thumb = p.images.length ? img(p, p.images[0], { thumb: true }) : esc(t('explore.noImage'));
     const reward = p.hasReward
-        ? `<span class="listing-reward-tag">${icon('gift', 'ico-2xs')}<span>Có hậu tạ</span></span>`
+        ? `<span class="listing-reward-tag">${icon('gift', 'ico-2xs')}<span>${esc(t('explore.hasReward'))}</span></span>`
         : '';
-    return `<a class="post-card" data-nav href="/posts/${p.id}"><div class="thumb">${thumb}</div><div class="card-body"><div class="row">${badge(p.type)}${badge(p.status)}${reward}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p><div class="info">${esc(loc)} · ${date(p.eventAt)}</div>${renderScoreBar(s)}</div></a>`;
+    return `<a class="post-card" data-nav href="/posts/${p.id}"><div class="thumb">${thumb}</div><div class="card-body"><div class="row">${badge(p.type)}${badge(p.status)}${reward}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p><div class="info">${esc(loc)} · ${esc(date(p.eventAt))}</div>${renderScoreBar(s)}</div></a>`;
 }
 
 export const cards = (rows) =>
     rows.length
         ? `<div class="grid">${rows.map((x) => card(x.post || x, x.score)).join('')}</div>`
-        : empty('Chưa có tin phù hợp.');
+        : empty(t('explore.cardEmpty'));

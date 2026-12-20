@@ -14,6 +14,7 @@ import { mountPublicProfile } from '../features/users/public-profile.js';
 import { chat } from '../features/claims/pages.js';
 import { notifications } from '../features/notifications/page.js';
 import { resolveCoreRoute } from './routes/route-table.js';
+import { t } from '../utils/preferences.js';
 import { mountAuthPage, mountRegisterCompletePage } from './routes/mount-auth.js';
 import { mountPostEditorRoute } from './routes/mount-post-editor.js';
 
@@ -80,7 +81,7 @@ function shellForPath(p) {
         const cards = '<div class="skel-card"><div class="fb-skel skel-media"></div><div class="skel-body"><div class="fb-skel skel-line"></div><div class="fb-skel skel-line skel-line--short"></div></div></div>'.repeat(3);
         return `<div class="skel-profile"><div class="fb-skel skel-media"></div><div class="skel-grid">${cards}</div></div>`;
     }
-    return '<div class="loading">Đang tải dữ liệu…</div>';
+    return `<div class="loading">${esc(t('common.loadingData'))}</div>`;
 }
 
 function requireUser(admin = false) {
@@ -89,7 +90,7 @@ function requireUser(admin = false) {
         return false;
     }
     if (admin && user.role !== 'ADMIN') {
-        app.innerHTML = empty('Bạn không có quyền quản trị.');
+        app.innerHTML = empty(t('common.noAdminAccess'));
         return false;
     }
     return true;
@@ -193,11 +194,11 @@ export async function render() {
         }
         const resolved = await resolveCoreRoute(p, { signal: controller.signal, user, requireUser, nav });
         if (resolved.handled || e !== viewState.epoch) return;
-        app.innerHTML = resolved.html || empty('Không tìm thấy trang.');
+        app.innerHTML = resolved.html || empty(t('common.notFoundPage'));
         hydrate({ signal: controller.signal }).catch(() => {});
         await mountResolvedView(p, e, resolved);
     } catch (err) {
         if (err?.name === 'AbortError' || e !== viewState.epoch) return;
-        app.innerHTML = `<div class="notice error">${esc(err.message)}</div>${btn('Thử lại', 'reload')} ${link('/', 'Trang chủ', 'secondary')}`;
+        app.innerHTML = `<div class="notice error">${esc(err.message)}</div>${btn(t('common.retry'), 'reload')} ${link('/', t('common.home'), 'secondary')}`;
     }
 }

@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { t } from '../utils/preferences.js';
 import {
     bindGlobalListeners,
     closeActiveSelectMenu,
@@ -125,7 +126,7 @@ export function enhanceSelect(select) {
 
     const syncTrigger = () => {
         const { text, isPlaceholder } = selectedDisplay(select);
-        valueEl.textContent = text || 'Chọn…';
+        valueEl.textContent = text || t('select.placeholder');
         valueEl.classList.toggle('is-placeholder', isPlaceholder);
         trigger.disabled = Boolean(select.disabled);
         const ariaLabel = select.getAttribute('aria-label');

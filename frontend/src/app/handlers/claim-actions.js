@@ -3,16 +3,16 @@ import { toast } from '../../components/toast.js';
 import { ask } from '../../components/dialog.js';
 import { openHandoverReviewModal } from '../../components/review-modal.js';
 import { embed } from '../../features/matching/embedder.js';
-import { clearSettingsCache } from '../../utils/preferences.js';
+import { clearSettingsCache, t } from '../../utils/preferences.js';
 import { nav, render } from '../router.js';
 
-const CLAIM_ACTION_TITLES = {
-    accept: 'Chấp nhận yêu cầu',
-    reject: 'Từ chối yêu cầu',
-    withdraw: 'Rút yêu cầu',
-    confirm: 'Xác nhận bàn giao thực tế',
-    dispute: 'Mở tranh chấp',
-    'cancel-intent': 'Thay đổi ý định hủy',
+const CLAIM_ACTION_KEYS = {
+    accept: 'actions.claimAccept',
+    reject: 'actions.claimReject',
+    withdraw: 'actions.claimWithdraw',
+    confirm: 'actions.claimConfirm',
+    dispute: 'actions.claimDispute',
+    'cancel-intent': 'actions.claimCancelIntent',
 };
 
 async function performLogout() {
@@ -33,23 +33,21 @@ async function performLogout() {
 }
 
 async function performClaimAction(d) {
-    const note =
-        d.action === 'confirm'
-            ? 'Chỉ xác nhận nếu bạn thực sự đã giao hoặc nhận đồ.'
-            : 'Kiểm tra trước khi xác nhận.';
-    const r = await ask(CLAIM_ACTION_TITLES[d.action], note, ['reject', 'dispute'].includes(d.action));
+    const note = t(d.action === 'confirm' ? 'actions.claimConfirmNote' : 'actions.claimDefaultNote');
+    const titleKey = CLAIM_ACTION_KEYS[d.action];
+    const r = await ask(titleKey ? t(titleKey) : d.action, note, ['reject', 'dispute'].includes(d.action));
     if (!r) return false;
     const claimRes = await post('/claims/' + d.id + '/' + d.action, {
         ...r,
         agree: d.agree === 'true',
     });
     if (d.action === 'confirm' && claimRes?.status === 'COMPLETED') {
-        toast('Bàn giao hoàn tất! Hãy đánh giá trải nghiệm của bạn.');
+        toast(t('actions.handoverCompletedToast'));
         const peerName =
             user?.id === claimRes.finderId ? claimRes.claimantName : claimRes.finderName;
         openHandoverReviewModal({
             claimId: d.id,
-            peerName: peerName || 'đối phương',
+            peerName: peerName || t('review.peerFallback'),
             autoSkipOnDismiss: true,
             onDone: () => render(),
         });
@@ -75,18 +73,18 @@ export async function dispatchDataAction(el) {
 
     let res = true;
     if (a === 'post-close') {
-        const r = await ask('Đóng tin', 'Tin đã đóng không thể mở lại.');
+        const r = await ask(t('actions.closePostTitle'), t('actions.closePostNote'));
         if (!r) return;
         await post('/posts/' + d.id + '/close', { ...r, version: Number(d.version) });
     } else if (a === 'moderate') {
-        const r = await ask('Kiểm duyệt tin', 'Kiểm tra nội dung trước khi xác nhận.', d.action !== 'APPROVE');
+        const r = await ask(t('actions.moderateTitle'), t('actions.moderateNote'), d.action !== 'APPROVE');
         if (!r) return;
         await post('/admin/posts/' + d.id + '/moderate', { ...r, version: Number(d.version), action: d.action });
     } else if (a === 'claim-action') {
         res = await performClaimAction(d);
         if (!res || res === 'handled') return;
     } else if (a === 'report-post' || a === 'report-message') {
-        const r = await ask('Báo cáo vi phạm');
+        const r = await ask(t('actions.reportTitle'));
         if (!r) return;
         await post('/reports', { ...r, [a === 'report-post' ? 'postId' : 'messageId']: d.id });
     } else if (a === 'read') {
@@ -94,20 +92,20 @@ export async function dispatchDataAction(el) {
     } else if (a === 'read-all') {
         await post('/notifications/read-all');
     } else if (a === 'user-status') {
-        const r = await ask('Thay đổi trạng thái tài khoản');
+        const r = await ask(t('actions.userStatusTitle'));
         if (!r) return;
         await api('/admin/users/' + d.id + '/status', 'PATCH', { ...r, status: d.status });
     } else if (a === 'resolve-case') {
-        const r = await ask('Giải quyết vụ việc', 'Ghi lý do và hành động đã thực hiện.');
+        const r = await ask(t('actions.resolveCaseTitle'), t('actions.resolveCaseNote'));
         if (!r) return;
         await post('/admin/' + d.kind + '/' + d.id + '/resolve', { ...r, action: d.action });
     } else if (a === 'reembed') {
-        toast('Đang trích xuất đặc trưng…');
+        toast(t('matching.extracting'));
         const b = await api(`/posts/${d.pid}/images/${d.iid}`, 'GET', undefined, true);
         await api(`/posts/${d.pid}/images/${d.iid}/embedding`, 'PUT', await embed(b));
     } else {
         return;
     }
-    toast('Thao tác thành công.');
+    toast(t('common.actionSuccess'));
     render();
 }
