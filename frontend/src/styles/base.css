@@ -779,13 +779,18 @@ dialog::backdrop {
 
 /* ==================== DARK THEME ==================== */
 :root[data-theme='dark'] {
-    --ink: #e2ebe8;
+    --ink: #ecf4f1;
+    --ink-2: #cbd5e1;
     --muted: #94a3b8;
     --green: #34d399;
     --green2: #12332c;
     --bg: #0b1412;
+    --surface-inset: #0e1917;
+    --surface-elevated: #172b26;
     --line: #1f332e;
+    --line-strong: #2b4740;
     --white: #12201d;
+    --card: #12201d;
     --red: #f87171;
     color-scheme: dark;
 }
@@ -1391,4 +1396,192 @@ input[type='password']::-ms-clear {
 
 .fb-page-head {
     margin-bottom: 20px;
+}
+
+/* ==================== DARK THEME EXTENDED (BASE) ==================== */
+:root[data-theme='dark'] .navlinks a {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .subnav {
+    background: #0f1c19;
+    border-top-color: var(--line);
+}
+:root[data-theme='dark'] .foot,
+:root[data-theme='dark'] footer {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .foot strong {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .primary,
+:root[data-theme='dark'] .btn.primary {
+    background: #0d5c4d;
+    border-color: #0d5c4d;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .primary:hover,
+:root[data-theme='dark'] .btn.primary:hover {
+    background: #10705e;
+    border-color: #10705e;
+}
+:root[data-theme='dark'] .danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .danger:hover {
+    background: rgba(239, 68, 68, 0.24);
+}
+:root[data-theme='dark'] .hero {
+    background: #10211d;
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .hero-visual {
+    background: var(--surface-inset);
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .hero-line {
+    background: var(--white);
+    border-color: var(--line);
+}
+:root[data-theme='dark'] .post-card {
+    background: var(--white);
+    border-color: var(--line);
+    color: var(--ink);
+}
+:root[data-theme='dark'] .post-card:hover {
+    border-color: rgba(52, 211, 153, 0.4);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme='dark'] .post-card h3 {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .post-card p {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .post-card .info {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .thumb,
+:root[data-theme='dark'] .post-card .thumb {
+    background: var(--surface-inset);
+    color: var(--muted);
+}
+:root[data-theme='dark'] .badge {
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #cbd5e1;
+}
+:root[data-theme='dark'] .badge.found,
+:root[data-theme='dark'] .badge.open,
+:root[data-theme='dark'] .badge.completed,
+:root[data-theme='dark'] .badge.active,
+:root[data-theme='dark'] .badge.accepted {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .badge.lost,
+:root[data-theme='dark'] .badge.rejected,
+:root[data-theme='dark'] .badge.disputed,
+:root[data-theme='dark'] .badge.locked {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .badge.pending,
+:root[data-theme='dark'] .badge.reserved,
+:root[data-theme='dark'] .badge.submitted {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .badge.resolved,
+:root[data-theme='dark'] .badge.closed,
+:root[data-theme='dark'] .badge.hidden,
+:root[data-theme='dark'] .badge.cancelled,
+:root[data-theme='dark'] .badge.dismissed,
+:root[data-theme='dark'] .badge.actioned {
+    background: rgba(148, 163, 184, 0.16);
+    border-color: rgba(148, 163, 184, 0.3);
+    color: #cbd5e1;
+}
+:root[data-theme='dark'] .notice {
+    background: rgba(16, 185, 129, 0.1);
+    border-color: rgba(52, 211, 153, 0.25);
+    color: #a7f3d0;
+}
+:root[data-theme='dark'] .notice.warn {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(251, 191, 36, 0.3);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .notice.error {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(248, 113, 113, 0.3);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] input[type='file'] {
+    background: var(--surface-inset);
+    border-color: var(--line-strong);
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] input::placeholder,
+:root[data-theme='dark'] textarea::placeholder {
+    color: #64748b;
+}
+:root[data-theme='dark'] .empty,
+:root[data-theme='dark'] .loading {
+    background: var(--white);
+    border-color: var(--line-strong);
+    color: var(--muted);
+}
+:root[data-theme='dark'] .gallery img {
+    background: var(--surface-inset);
+}
+:root[data-theme='dark'] .listrow,
+:root[data-theme='dark'] .metric,
+:root[data-theme='dark'] .tablewrap,
+:root[data-theme='dark'] .skel-card {
+    background: var(--white);
+    border-color: var(--line);
+    color: var(--ink);
+}
+:root[data-theme='dark'] .tablewrap th {
+    background: var(--surface-inset);
+    color: var(--muted);
+    border-bottom-color: var(--line);
+}
+:root[data-theme='dark'] .tablewrap td {
+    color: var(--ink-2);
+    border-bottom-color: var(--line);
+}
+:root[data-theme='dark'] .bubble {
+    background: var(--surface-elevated);
+    color: var(--ink);
+}
+:root[data-theme='dark'] .bubble.mine {
+    background: #0d5c4d;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .bar {
+    background: var(--surface-elevated);
+}
+:root[data-theme='dark'] #toast {
+    background: #1a312c;
+    border: 1px solid #2b4740;
+    color: var(--ink);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+:root[data-theme='dark'] dialog::backdrop {
+    background: rgba(3, 10, 8, 0.72);
+}
+:root[data-theme='dark'] .fb-page-ellipsis {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .fb-page-head h1 {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-page-head p {
+    color: var(--muted);
 }

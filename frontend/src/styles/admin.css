@@ -1038,3 +1038,145 @@ a.adm-kpi-card:hover {
 .adm-stat-val--orange {
     color: #ea580c;
 }
+
+/* ==================== DARK THEME EXTENDED (ADMIN) ==================== */
+:root[data-theme='dark'] .adm-status-pill {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-btn--primary {
+    background: #0d5c4d;
+    border-color: #10b981;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .adm-btn--warn {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .adm-btn--warn:hover {
+    background: rgba(245, 158, 11, 0.25);
+}
+:root[data-theme='dark'] .adm-btn--ok {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-btn--ok:hover {
+    background: rgba(16, 185, 129, 0.25);
+}
+:root[data-theme='dark'] .adm-btn--danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .adm-btn--danger:hover {
+    background: rgba(239, 68, 68, 0.24);
+}
+:root[data-theme='dark'] .adm-kpi-label,
+:root[data-theme='dark'] .adm-kpi-sub,
+:root[data-theme='dark'] .adm-row-meta,
+:root[data-theme='dark'] .adm-cell-date,
+:root[data-theme='dark'] .adm-empty-inline,
+:root[data-theme='dark'] .adm-audit-sub,
+:root[data-theme='dark'] .adm-table-empty,
+:root[data-theme='dark'] .adm-summary-label,
+:root[data-theme='dark'] .adm-case-meta,
+:root[data-theme='dark'] .adm-audit-time,
+:root[data-theme='dark'] .adm-audit-empty {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .adm-kpi-icon.is-brand,
+:root[data-theme='dark'] .adm-kpi-badge.is-brand,
+:root[data-theme='dark'] .adm-kind-pill {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-kpi-icon.is-blue {
+    background: rgba(59, 130, 246, 0.16);
+    color: #93c5fd;
+}
+:root[data-theme='dark'] .adm-kpi-icon.is-amber,
+:root[data-theme='dark'] .adm-kpi-badge.is-warn {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .adm-kpi-icon.is-emerald,
+:root[data-theme='dark'] .adm-kpi-badge {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-kpi-val.is-accent,
+:root[data-theme='dark'] .adm-legend-item--orange,
+:root[data-theme='dark'] .adm-stat-val--orange {
+    color: #fb923c;
+}
+:root[data-theme='dark'] .adm-card-link,
+:root[data-theme='dark'] .adm-legend-item--brand,
+:root[data-theme='dark'] .adm-stat-val--brand {
+    color: #34d399;
+}
+:root[data-theme='dark'] .adm-legend-item--blue {
+    color: #93c5fd;
+}
+:root[data-theme='dark'] .adm-stat-mini-grid.is-3 {
+    border-top-color: var(--line);
+}
+:root[data-theme='dark'] .adm-range-btn {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .adm-range-btn:hover:not(.is-active) {
+    background: var(--surface-elevated);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-range-btn.is-active {
+    background: #0d5c4d;
+    color: #ffffff;
+}
+:root[data-theme='dark'] .adm-user-badge-avatar {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-user-badge-avatar.is-locked {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .adm-role-pill.is-admin {
+    background: #0d5c4d;
+    color: #a7f3d0;
+}
+:root[data-theme='dark'] .adm-role-pill.is-user {
+    background: var(--surface-elevated);
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .adm-status-chip.is-active {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-status-chip.is-locked {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .adm-legend-label,
+:root[data-theme='dark'] .adm-case-reason {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .adm-row-title,
+:root[data-theme='dark'] .adm-row-title-inline,
+:root[data-theme='dark'] .adm-user-name,
+:root[data-theme='dark'] .adm-audit-title,
+:root[data-theme='dark'] .adm-case-title {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .adm-case-msg-box {
+    background: var(--surface-inset);
+    border-color: var(--line);
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .adm-case-resolution {
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-audit-dot,
+:root[data-theme='dark'] .adm-dot--brand {
+    background: #34d399;
+}
