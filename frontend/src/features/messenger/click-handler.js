@@ -1,4 +1,5 @@
 import { runChatAction } from './actions.js';
+import { t } from '../../utils/preferences.js';
 
 export function bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreMenus, renderHead, applySearch, sendOptimistic, update }) {
     root.addEventListener('click', safe(async (e) => {
@@ -19,7 +20,7 @@ export function bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreM
             const quickConv = state.cachedList.find((x) => x.id === nextCid);
             if (quickConv) renderHead(quickConv);
             const msgBox = $('#thread-messages');
-            if (msgBox) msgBox.innerHTML = '<div class="fb-msg-empty-center">Đang tải tin nhắn…</div>';
+            if (msgBox) msgBox.innerHTML = `<div class="fb-msg-empty-center">${t('messenger.loadingMessages')}</div>`;
             state.running = false;
             return update();
         }

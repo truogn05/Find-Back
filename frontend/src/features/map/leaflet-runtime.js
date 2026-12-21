@@ -1,3 +1,5 @@
+import { t } from '../../utils/preferences.js';
+
 let leaflet;
 
 export const PRESETS = [];
@@ -30,7 +32,7 @@ function loadCss(href) {
         link.onload = () => resolve();
         link.onerror = () => {
             link.remove();
-            reject(Error('Không tải được CSS bản đồ.'));
+            reject(Error(t('map.cssLoadError')));
         };
         document.head.append(link);
     });
@@ -43,7 +45,7 @@ function loadScript(src) {
         s.onload = () => resolve();
         s.onerror = () => {
             s.remove();
-            reject(Error('Không tải được thư viện bản đồ.'));
+            reject(Error(t('map.libLoadError')));
         };
         document.head.append(s);
     });
@@ -65,7 +67,7 @@ export async function library() {
                     ]);
                 }
             }
-            if (!window.L) throw Error('Không khởi tạo được thư viện bản đồ.');
+            if (!window.L) throw Error(t('map.initError'));
             return window.L;
         })().catch((e) => {
             leaflet = null;
@@ -85,6 +87,6 @@ export function attachTiles(L, map) {
 export async function searchPlaces(query) {
     const r = await fetch('/api/v1/geo/search?q=' + encodeURIComponent(query));
     const j = await r.json().catch(() => null);
-    if (!r.ok) throw Error(j?.error?.message || 'Không tìm kiếm được địa điểm.');
+    if (!r.ok) throw Error(j?.error?.message || t('map.searchError'));
     return j.data || [];
 }

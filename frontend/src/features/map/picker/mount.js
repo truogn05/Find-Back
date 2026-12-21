@@ -1,4 +1,5 @@
 import { attachTiles, library } from '../leaflet-runtime.js';
+import { t } from '../../../utils/preferences.js';
 import { createAreaPanner, createPinRenderer, VIETNAM_CENTER, VIETNAM_ZOOM } from './pin.js';
 
 function queryPickerRefs(root, el) {
@@ -44,26 +45,19 @@ function bindPickerControls(root, refs, actions) {
     if (refs.clearBtn) {
         refs.clearBtn.onclick = () => {
             actions.clearPin();
-            actions.setStatus('Đã xóa điểm ghim khỏi tin đăng.', true);
+            actions.setStatus(t('mapPicker.pinCleared'), true);
         };
     }
     if (refs.locateBtn) {
         refs.locateBtn.onclick = () => {
             if (!navigator.geolocation) {
-                actions.setStatus(
-                    'Trình duyệt không hỗ trợ định vị. Hãy bấm trực tiếp lên bản đồ.',
-                    true
-                );
+                actions.setStatus(t('mapPicker.geoUnsupported'), true);
                 return;
             }
-            actions.setStatus('Đang lấy vị trí thiết bị…', true);
+            actions.setStatus(t('mapPicker.geoLoading'), true);
             navigator.geolocation.getCurrentPosition(
                 (p) => actions.update(p.coords.latitude, p.coords.longitude, true),
-                () =>
-                    actions.setStatus(
-                        'Không lấy được vị trí thiết bị. Hãy bấm trực tiếp lên bản đồ để ghim.',
-                        true
-                    )
+                () => actions.setStatus(t('mapPicker.geoFailed'), true)
             );
         };
     }
@@ -113,7 +107,7 @@ export async function mountPicker(root) {
             const startPos = hasCoords ? [+refs.lat.value, +refs.lng.value] : VIETNAM_CENTER;
             state.map = L.map(el).setView(startPos, hasCoords ? 15 : VIETNAM_ZOOM);
             attachTiles(L, state.map, (layerName) => {
-                setStatus(`Nguồn bản đồ mặc định chậm, đã tự chuyển sang ${layerName}.`, true);
+                setStatus(t('mapPicker.fallbackTile', { layer: layerName }), true);
             });
             if (hasCoords) {
                 drawMarker(+refs.lat.value, +refs.lng.value);
@@ -126,7 +120,7 @@ export async function mountPicker(root) {
             state.resizeTimer = setTimeout(() => !state.disposed && state.map?.invalidateSize(), 180);
             return true;
         } catch (e) {
-            el.textContent = e.message + ' Bạn vẫn có thể chọn khu vực phía trên.';
+            el.textContent = t('mapPicker.fallbackAreaNote', { msg: e.message });
             setStatus(e.message, true);
             return false;
         }
@@ -134,7 +128,7 @@ export async function mountPicker(root) {
 
     const setMapOpen = async (open) => {
         if (open && refs.areaSelect && !refs.areaSelect.value) {
-            setStatus('Vui lòng chọn Tỉnh / Thành phố trước để mở bản đồ.', true);
+            setStatus(t('mapPicker.selectProvinceError'), true);
             refs.areaSelect.focus();
             open = false;
         }
@@ -142,7 +136,7 @@ export async function mountPicker(root) {
         if (refs.mapHead) refs.mapHead.classList.toggle('is-open', open);
         if (refs.locateBtn) refs.locateBtn.hidden = !open;
         if (refs.toggleBtn) refs.toggleBtn.setAttribute('aria-expanded', String(open));
-        if (refs.toggleLabel) refs.toggleLabel.textContent = open ? 'Thu gọn' : 'Mở bản đồ';
+        if (refs.toggleLabel) refs.toggleLabel.textContent = t(open ? 'mapPicker.collapse' : 'mapPicker.openMap');
         if (!open) return;
         setStatus('', false);
         const ready = await ensureMapInitialized();

@@ -1,4 +1,5 @@
 import { icon } from '../../../components/icons.js';
+import { t } from '../../../utils/preferences.js';
 import { resetWardSelect } from './address-filter.js';
 import { flyToVisibleCenter } from './markers.js';
 
@@ -7,10 +8,10 @@ function bindFillMyAddress({ els, ctx, isDisposed, matchAddress, runFetch }) {
     els.fillMyAddrBtn.onclick = async () => {
         const profileAddr = String(user?.address || '').trim();
         if (profileAddr && (await matchAddress(profileAddr))) {
-            toast('Đã điền địa chỉ từ hồ sơ của bạn.');
+            toast(t('map.addrFromProfile'));
             return runFetch(false);
         }
-        if (!navigator.geolocation) return toast('Trình duyệt không hỗ trợ lấy vị trí để điền địa chỉ.');
+        if (!navigator.geolocation) return toast(t('map.geoAddrUnsupported'));
         els.fillMyAddrBtn.disabled = true;
         navigator.geolocation.getCurrentPosition(
             async (pos) => {
@@ -24,9 +25,9 @@ function bindFillMyAddress({ els, ctx, isDisposed, matchAddress, runFetch }) {
                     const ok = await matchAddress(combined);
                     if (isDisposed()) return;
                     if (ok) {
-                        toast('Đã điền địa chỉ từ vị trí hiện tại của bạn.');
+                        toast(t('map.addrFromLoc'));
                         runFetch(false);
-                    } else toast('Không khớp được Tỉnh/TP từ vị trí hiện tại.');
+                    } else toast(t('map.addrNoMatch'));
                 } catch (err) {
                     toast(err.message);
                 } finally {
@@ -35,7 +36,7 @@ function bindFillMyAddress({ els, ctx, isDisposed, matchAddress, runFetch }) {
             },
             () => {
                 if (!isDisposed()) els.fillMyAddrBtn.disabled = false;
-                toast('Không lấy được vị trí thiết bị để điền địa chỉ.');
+                toast(t('map.geoAddrFailed'));
             }
         );
     };
@@ -159,7 +160,7 @@ export function bindMapEvents({
         els.leftPanel.classList.toggle('is-collapsed', state.sidebarCollapsed);
         els.workspaceEl.classList.toggle('is-sidebar-collapsed', state.sidebarCollapsed);
         els.toggleSidebarBtn.innerHTML = icon(state.sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose', 'ico-md');
-        const label = state.sidebarCollapsed ? 'Mở rộng danh sách' : 'Thu gọn danh sách';
+        const label = t(state.sidebarCollapsed ? 'map.expandList' : 'map.collapseList');
         els.toggleSidebarBtn.title = label;
         els.toggleSidebarBtn.setAttribute('aria-label', label);
     };
@@ -168,10 +169,10 @@ export function bindMapEvents({
         els.searchBoundsBtn.classList.toggle('is-active', state.searchInBounds);
         state.currentPage = 1;
         refreshView(false);
-        toast(state.searchInBounds ? 'Đang lọc theo khung bản đồ hiện tại' : 'Đã tắt lọc theo khung bản đồ');
+        toast(t(state.searchInBounds ? 'map.boundsOn' : 'map.boundsOff'));
     };
     root.querySelector('#map-my-loc').onclick = () => {
-        if (!navigator.geolocation) return toast('Trình duyệt không hỗ trợ định vị.');
+        if (!navigator.geolocation) return toast(t('map.geoUnsupported'));
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 if (isDisposed() || !state.map || !window.L) return;
@@ -179,11 +180,11 @@ export function bindMapEvents({
                 if (userLocationMarker) state.map.removeLayer(userLocationMarker);
                 userLocationMarker = window.L.circleMarker([lat, lng], {
                     radius: 8, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1,
-                }).addTo(state.map).bindTooltip('Vị trí của bạn', { direction: 'top' });
+                }).addTo(state.map).bindTooltip(t('map.yourLocation'), { direction: 'top' });
                 flyToVisibleCenter(state.map, [lat, lng], 14, 0.85, isPanelCoveringLeft);
-                toast('Đã định vị vị trí hiện tại của bạn.');
+                toast(t('map.locatedToast'));
             },
-            () => toast('Không lấy được vị trí thiết bị. Hãy kiểm tra quyền vị trí trên trình duyệt.')
+            () => toast(t('map.geoFailed'))
         );
     };
     els.mobileToggleBtn.onclick = () => toggleMobileView();

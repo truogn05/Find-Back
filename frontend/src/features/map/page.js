@@ -1,5 +1,6 @@
 import { initial, DEFAULT_ZOOM, MIN_ZOOM, VIETNAM_BOUNDS, library, attachTiles } from './leaflet-runtime.js';
 import { icon } from '../../components/icons.js';
+import { formatNumber, t } from '../../utils/preferences.js';
 import { MAP_PAGE_SIZE, renderMapWorkspaceMarkup, renderMapList, renderPreviewCard } from './workspace/panel-view.js';
 import { loadWardsForArea, matchAndFillAddress, applyDefaultUserLocation } from './workspace/address-filter.js';
 import { flyToVisibleCenter, renderMapMarkers, createPrecisionCircle } from './workspace/markers.js';
@@ -90,7 +91,7 @@ export async function mapPage(root, ctx) {
     const toggleMobileView = (forceShowMap) => {
         state.mobileShowingMap = typeof forceShowMap === 'boolean' ? forceShowMap : !state.mobileShowingMap;
         els.leftPanel.classList.toggle('is-mobile-hidden', state.mobileShowingMap);
-        els.mobileToggleBtn.innerHTML = `${icon(state.mobileShowingMap ? 'list' : 'map', 'ico-sm')}<span>${state.mobileShowingMap ? 'Xem danh sách' : 'Xem bản đồ'}</span>`;
+        els.mobileToggleBtn.innerHTML = `${icon(state.mobileShowingMap ? 'list' : 'map', 'ico-sm')}<span>${esc(t(state.mobileShowingMap ? 'map.viewList' : 'map.viewMap'))}</span>`;
         setTimeout(() => !state.disposed && state.map?.invalidateSize(), 150);
     };
     const selectPost = (id, scrollCard = false) => {
@@ -121,7 +122,7 @@ export async function mapPage(root, ctx) {
         const shown = visibleRows();
         renderCurrentList();
         renderMapMarkers({ map: state.map, markersLayer: state.markersLayer, markersByPostId, items: shown, selectedId: state.selectedId, shouldFitBounds, isPanelCoveringLeft, esc, onSelect: selectPost });
-        els.resultBadge.textContent = `${shown.length} tin`;
+        els.resultBadge.textContent = t('map.countBadge', { count: formatNumber(shown.length) });
         els.statLostEl.textContent = String(shown.filter((p) => p.type === 'LOST').length);
         els.statFoundEl.textContent = String(shown.filter((p) => p.type === 'FOUND').length);
     };

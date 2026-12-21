@@ -1,4 +1,5 @@
 import { shortProvince } from '../../../components/listing-card.js';
+import { t } from '../../../utils/preferences.js';
 
 export function normalizeVn(value) {
     return String(value || '')
@@ -13,7 +14,7 @@ export function normalizeVn(value) {
 }
 
 export function resetWardSelect(wardSelect) {
-    wardSelect.innerHTML = '<option value="">Tất cả Phường / Xã</option>';
+    wardSelect.innerHTML = `<option value="">${t('map.allWards')}</option>`;
     wardSelect.value = '';
     wardSelect.disabled = true;
 }
@@ -26,7 +27,7 @@ export async function loadWardsForArea({ get, esc, wardSelect, areaId, isDispose
         if (isDisposed()) return [];
         const list = Array.isArray(wards) ? wards : [];
         wardSelect.innerHTML =
-            '<option value="">Tất cả Phường / Xã</option>' +
+            `<option value="">${esc(t('map.allWards'))}</option>` +
             list.map((w) => `<option value="${esc(w.name)}">${esc(w.name)}</option>`).join('');
         wardSelect.disabled = false;
         return list;

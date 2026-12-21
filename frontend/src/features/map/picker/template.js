@@ -1,4 +1,5 @@
 import { icon } from '../../../components/icons.js';
+import { t } from '../../../utils/preferences.js';
 import { escHtml } from '../leaflet-runtime.js';
 
 function radiusOptionHtml(n, prec) {
@@ -9,25 +10,23 @@ function radiusOptionHtml(n, prec) {
 function renderMapHead(initialArea, startOpen) {
     const openCls = startOpen ? ' is-open' : '';
     const locateHidden = startOpen ? '' : ' hidden';
-    const areaText = initialArea
-        ? escHtml(initialArea)
-        : 'Chọn Tỉnh / Thành phố trước để mở bản đồ';
-    const toggleLabel = startOpen ? 'Thu gọn' : 'Mở bản đồ';
+    const areaText = initialArea ? escHtml(initialArea) : escHtml(t('mapPicker.selectProvinceFirst'));
+    const toggleLabel = t(startOpen ? 'mapPicker.collapse' : 'mapPicker.openMap');
     return `<div class="pf-map-head${openCls}" id="pf-map-head">
         <div class="pf-map-area">
             <div class="pf-map-area-ico">${icon('mapPin', 'ico-sm')}</div>
             <div class="pf-map-area-text">
-                <span class="pf-map-area-kicker">Ghim vị trí trên bản đồ (tùy chọn)</span>
+                <span class="pf-map-area-kicker">${escHtml(t('mapPicker.kicker'))}</span>
                 <strong class="pf-map-area-label" id="pf-map-area-label">${areaText}</strong>
             </div>
         </div>
         <div class="pf-map-head-actions">
             <button type="button" class="pf-gps-btn" data-locate${locateHidden}>
                 ${icon('crosshair', 'ico-xs')}
-                <span>Lấy vị trí hiện tại</span>
+                <span>${escHtml(t('mapPicker.useMyLoc'))}</span>
             </button>
             <button type="button" class="pf-map-toggle-btn" id="pf-map-toggle" aria-expanded="${String(startOpen)}">
-                <span id="pf-map-toggle-label">${toggleLabel}</span>
+                <span id="pf-map-toggle-label">${escHtml(toggleLabel)}</span>
                 ${icon('chevronDown', 'ico-xs')}
             </button>
         </div>
@@ -41,16 +40,16 @@ function renderPinSummary(hasCoords, coordsPreview, radiusOptions, prec) {
         <div class="pf-pin-summary-left">
             <div class="pf-pin-ok-ico">${icon('check', 'ico-sm')}</div>
             <div class="pf-pin-summary-text">
-                <strong>Đã ghim điểm gần đúng trên bản đồ</strong>
-                <span>Tọa độ làm tròn: <code id="pf-pin-coords">${escHtml(coordsPreview)}</code> · Không hiển thị địa chỉ nhà riêng</span>
+                <strong>${escHtml(t('mapPicker.pinnedTitle'))}</strong>
+                <span>${escHtml(t('mapPicker.coordsNoteBefore'))} <code id="pf-pin-coords">${escHtml(coordsPreview)}</code> ${escHtml(t('mapPicker.coordsNoteAfter'))}</span>
             </div>
         </div>
         <div class="pf-pin-summary-actions">
             <label class="pf-radius-box">
-                <span>Bán kính:</span>
-                <select name="precision" aria-label="Bán kính làm tròn">${opts}</select>
+                <span>${escHtml(t('mapPicker.radiusLabel'))}</span>
+                <select name="precision" aria-label="${escHtml(t('mapPicker.radiusAria'))}">${opts}</select>
             </label>
-            <button type="button" class="pf-clear-pin-btn" data-clear-location>Xóa ghim</button>
+            <button type="button" class="pf-clear-pin-btn" data-clear-location>${escHtml(t('mapPicker.clearPin'))}</button>
         </div>
     </div>`;
 }
@@ -75,9 +74,7 @@ export function locationFields(p) {
         <div class="pf-map-body" id="pf-map-body"${bodyHidden}>
             <div class="pf-map-stage">
                 <div class="pf-map-canvas" data-picker></div>
-                <div class="pf-map-tip" id="pf-map-tip"${tipHidden}>
-                    Bấm trực tiếp 1 điểm trên bản đồ để ghim vị trí gần đúng
-                </div>
+                <div class="pf-map-tip" id="pf-map-tip"${tipHidden}>${escHtml(t('mapPicker.tip'))}</div>
             </div>
             ${renderPinSummary(hasCoords, coordsPreview, radiusOptions, prec)}
         </div>

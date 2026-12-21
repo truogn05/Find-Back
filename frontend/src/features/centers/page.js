@@ -1,17 +1,18 @@
 import { button, handle, click } from '../../components/panel-events.js';
 import { esc } from '../../components/ui.js';
 import { accountShell } from '../../components/account-shell.js';
+import { t } from '../../utils/preferences.js';
 
 function renderCenterCard(c, user) {
-    const hours = esc(c.hours || '08:00 – 17:30 (T2 - T7)');
+    const hours = c.hours || t('centers.defaultHours');
     const manageBtn = user
-        ? `<div class="center-card-actions">${button('Quản lý kho', 'open:' + c.id, 'secondary')}</div>`
+        ? `<div class="center-card-actions">${button(t('centers.manageBtn'), 'open:' + c.id, 'secondary')}</div>`
         : '';
     return `<article class="center-card">
-        <span class="center-status-badge">Đang hoạt động</span>
+        <span class="center-status-badge">${esc(t('centers.statusActive'))}</span>
         <h3>${esc(c.name)}</h3>
         <p>${esc(c.address)}</p>
-        <div class="center-hours">Giờ tiếp nhận: ${hours}</div>
+        <div class="center-hours">${esc(t('centers.hoursLine', { hours }))}</div>
         ${manageBtn}
     </article>`;
 }
@@ -19,36 +20,36 @@ function renderCenterCard(c, user) {
 function renderCreateCenterPanel(user) {
     if (user?.role !== 'ADMIN') return '';
     return `<div class="account-panel">
-        <h2 class="center-panel-title">Tạo điểm tiếp nhận mới</h2>
+        <h2 class="center-panel-title">${esc(t('centers.createHeading'))}</h2>
         <form id="center" class="profile-form-grid">
-            <label>Tên điểm tiếp nhận<input name="name" required minlength="3" placeholder="Nhập điểm tiếp nhận"></label>
-            <label>Giờ hoạt động<input name="hours" placeholder="Thêm giờ hoạt động"></label>
-            <label class="full">Địa chỉ<input name="address" required minlength="5" placeholder="Nhập Số nhà, đường, phường/xã, tỉnh/thành"></label>
-            <div class="profile-form-actions"><button class="primary">Tạo điểm tiếp nhận</button></div>
+            <label>${esc(t('centers.nameLabel'))}<input name="name" required minlength="3" placeholder="${esc(t('centers.namePh'))}"></label>
+            <label>${esc(t('centers.hoursLabel'))}<input name="hours" placeholder="${esc(t('centers.hoursPh'))}"></label>
+            <label class="full">${esc(t('centers.addressLabel'))}<input name="address" required minlength="5" placeholder="${esc(t('centers.addressPh'))}"></label>
+            <div class="profile-form-actions"><button class="primary">${esc(t('centers.createBtn'))}</button></div>
         </form>
     </div>`;
 }
 
 function renderInventoryItem(i) {
-    const statusLabel = i.status === 'STORED' ? 'Đang lưu' : 'Đã xuất';
+    const statusLabel = t(i.status === 'STORED' ? 'centers.statusStored' : 'centers.statusReleased');
     const releaseBtn =
-        i.status === 'STORED' ? button('Xuất kho', 'release:' + i.id, 'secondary') : '';
-    return `<div class="listrow center-item-row"><div><strong>${esc(i.title)}</strong> · ${esc(i.shelf)} · ${statusLabel}<p>Mã tiếp nhận: ${esc(i.id)}</p></div>${releaseBtn}</div>`;
+        i.status === 'STORED' ? button(t('centers.releaseBtn'), 'release:' + i.id, 'secondary') : '';
+    return `<div class="listrow center-item-row"><div><strong>${esc(i.title)}</strong> · ${esc(i.shelf)} · ${esc(statusLabel)}<p>${esc(t('centers.intakeId', { id: i.id }))}</p></div>${releaseBtn}</div>`;
 }
 
 function renderInventoryPanel(items, user) {
-    const rowsHtml = items.map(renderInventoryItem).join('') || '<p class="muted">Kho trống.</p>';
+    const rowsHtml = items.map(renderInventoryItem).join('') || `<p class="muted">${esc(t('centers.emptyInventory'))}</p>`;
     const staffForm =
         user?.role === 'ADMIN'
-            ? '<form id="staff" class="center-staff-form"><label class="center-staff-label">Email nhân viên<input name="email" type="email" required></label><button class="primary">Cấp quyền nhân viên</button></form>'
+            ? `<form id="staff" class="center-staff-form"><label class="center-staff-label">${esc(t('centers.staffEmailLabel'))}<input name="email" type="email" required></label><button class="primary">${esc(t('centers.addStaffBtn'))}</button></form>`
             : '';
     return `<div class="account-panel">
-        <h2 class="center-panel-title">Kho đồ tiếp nhận</h2>
+        <h2 class="center-panel-title">${esc(t('centers.inventoryHeading'))}</h2>
         ${rowsHtml}
         <form id="intake" class="profile-form-grid center-intake-form">
-            <label>Mã tin nhặt được<input name="postId" required placeholder="Mã ở cuối đường dẫn chi tiết tin"></label>
-            <label>Vị trí trong kho<input name="shelf" required placeholder="Nhập vị trí trong kho"></label>
-            <div class="profile-form-actions"><button class="primary">Tiếp nhận vào kho</button></div>
+            <label>${esc(t('centers.foundPostIdLabel'))}<input name="postId" required placeholder="${esc(t('centers.foundPostIdPh'))}"></label>
+            <label>${esc(t('centers.shelfLabel'))}<input name="shelf" required placeholder="${esc(t('centers.shelfPh'))}"></label>
+            <div class="profile-form-actions"><button class="primary">${esc(t('centers.intakeBtn'))}</button></div>
         </form>
         ${staffForm}
     </div>`;
@@ -59,11 +60,11 @@ export async function centers(root, ctx) {
     const list = await get('/centers');
     const cardsHtml =
         list.map((c) => renderCenterCard(c, user)).join('') ||
-        '<p class="muted">Chưa có điểm tiếp nhận.</p>';
+        `<p class="muted">${esc(t('centers.empty'))}</p>`;
 
     const inner = `<div class="account-panel">
-        <h1>Điểm tiếp nhận &amp; Bàn giao an toàn</h1>
-        <p class="account-panel-lead">Các điểm ký gửi uy tín giúp hai bên trao trả đồ vật minh bạch.</p>
+        <h1>${esc(t('centers.title'))}</h1>
+        <p class="account-panel-lead">${esc(t('centers.lead'))}</p>
         <div class="center-grid">${cardsHtml}</div>
     </div>
     ${renderCreateCenterPanel(user)}
@@ -81,14 +82,14 @@ export async function centers(root, ctx) {
     handle(root, ctx, async (f, b) => {
         if (f.id === 'center') {
             await post('/centers', b);
-            toast('Đã tạo điểm tiếp nhận.');
+            toast(t('centers.createdToast'));
             nav('/centers');
         } else if (f.id === 'staff') {
             await post('/centers/' + active + '/members', b);
-            toast('Đã cấp quyền nhân viên.');
+            toast(t('centers.staffAddedToast'));
         } else if (f.id === 'intake') {
             await post('/centers/' + active + '/items', b);
-            toast('Đã tiếp nhận đồ vào kho.');
+            toast(t('centers.intakeToast'));
             await open(active);
         }
     });
@@ -98,7 +99,7 @@ export async function centers(root, ctx) {
         if (a === 'open') await open(id);
         if (a === 'release') {
             await post('/centers/' + active + '/items/' + id + '/release');
-            toast('Đã xuất kho.');
+            toast(t('centers.releasedToast'));
             await open(active);
         }
     });

@@ -1,54 +1,50 @@
 import { icon, initials } from '../../components/icons.js';
+import { formatDate, formatDateTime, formatTime, t } from '../../utils/preferences.js';
+import { esc } from '../../components/ui.js';
 
 export function formatShortTime(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (d.toDateString() === new Date().toDateString()) {
-        return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        return formatTime(iso);
     }
-    return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+    return formatDate(iso, { day: '2-digit', month: '2-digit' });
 }
 
 export function formatFullDateTime(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) return '';
-    return d.toLocaleString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-    });
+    return formatDateTime(iso);
 }
 
-export function avatarHtml(peer, esc) {
+export function avatarHtml(peer, escFn) {
     if (peer?.avatar_key) {
-        return `<img src="${esc(peer.avatar_key)}" alt="${esc(peer.display_name || '')}">`;
+        return `<img src="${escFn(peer.avatar_key)}" alt="${escFn(peer.display_name || '')}">`;
     }
-    return `<span>${esc(initials(peer?.display_name || 'FB'))}</span>`;
+    return `<span>${escFn(initials(peer?.display_name || 'FB'))}</span>`;
 }
 
 export function handoverSummary(h) {
     if (!h || !h.postId) return null;
-    let statusText = 'Chưa xác nhận bàn giao';
+    let statusText = t('messenger.handoverNotConfirmed');
     let statusCls = 'is-open';
     if (h.completed) {
-        statusText = 'Đã hoàn tất bàn giao (2/2)';
+        statusText = t('messenger.handoverCompleted2');
         statusCls = 'is-done';
     } else if (h.myConfirmed) {
-        statusText = 'Đã xác nhận phía bạn (1/2) · Chờ đối phương';
+        statusText = t('messenger.handoverWaitingPeer');
         statusCls = 'is-waiting';
     } else if (h.peerConfirmed) {
-        statusText = 'Đối phương đã xác nhận (1/2) · Chờ bạn xác nhận';
+        statusText = t('messenger.handoverWaitingYou');
         statusCls = 'is-waiting';
     }
     let actionHtml = '';
     if (h.canConfirm) {
-        const label = h.peerConfirmed ? 'Xác nhận hoàn tất (1/2)' : 'Hoàn tất bàn giao';
-        actionHtml = `<button type="button" class="primary fb-msg-handover-btn" data-chat-action="confirm-handover">${icon('checkCircle', 'ico-xs', '2')}<span>${label}</span></button>`;
+        const label = t(h.peerConfirmed ? 'messenger.handoverConfirm12' : 'messenger.handoverFinishBtn');
+        actionHtml = `<button type="button" class="primary fb-msg-handover-btn" data-chat-action="confirm-handover">${icon('checkCircle', 'ico-xs', '2')}<span>${esc(label)}</span></button>`;
     } else if (h.completed && h.canReview) {
-        actionHtml = `<button type="button" class="secondary fb-msg-handover-btn" data-chat-action="review-handover">${icon('star', 'ico-xs', '2')}<span>Đánh giá bàn giao</span></button>`;
+        actionHtml = `<button type="button" class="secondary fb-msg-handover-btn" data-chat-action="review-handover">${icon('star', 'ico-xs', '2')}<span>${esc(t('messenger.handoverReviewBtn'))}</span></button>`;
     }
     return { statusText, statusCls, actionHtml };
 }

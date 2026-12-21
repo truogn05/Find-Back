@@ -3,6 +3,7 @@ import { getMergedRows } from './helpers.js';
 import { renderInboxItems, renderThreadHeadMarkup, renderRightPanelMarkup, renderBanners, renderBubbleRow } from './views.js';
 import { bindMessengerForms, startMessengerSync } from './actions.js';
 import { bindMessengerClicks } from './click-handler.js';
+import { t } from '../../utils/preferences.js';
 
 function createInitialState(cid) {
     return {
@@ -77,9 +78,9 @@ export async function messenger(root, ctx, cid) {
         const grid = $('#right-media-grid');
         if (!grid) return;
         const imgs = rows.filter((m) => m.image && !m.removed_at);
-        if (!imgs.length) return (grid.innerHTML = '<p class="fb-msg-media-empty">Chưa có ảnh nào được gửi.</p>');
+        if (!imgs.length) return (grid.innerHTML = `<p class="fb-msg-media-empty">${esc(t('messenger.noMedia'))}</p>`);
         grid.innerHTML = imgs.slice().reverse().map((m) =>
-            `<button type="button" class="fb-media-thumb" data-media-open="${esc(m.image)}" title="Xem ảnh"><img data-auth-img="${esc(m.image)}" alt="Ảnh đã gửi"></button>`
+            `<button type="button" class="fb-media-thumb" data-media-open="${esc(m.image)}" title="${esc(t('messenger.viewPhotoTitle'))}"><img data-auth-img="${esc(m.image)}" alt="${esc(t('messenger.sentPhotoAlt'))}"></button>`
         ).join('');
         await hydrateImgs(grid, 'data-auth-img');
     };
@@ -95,7 +96,7 @@ export async function messenger(root, ctx, cid) {
         if (!box) return;
         box.innerHTML = merged.length
             ? merged.map((m, i) => renderBubbleRow(m, i, merged, c, user.id, esc)).join('')
-            : '<div class="fb-msg-empty-center">Chưa có tin nhắn nào. Hãy gửi lời chào để bắt đầu trao đổi!</div>';
+            : `<div class="fb-msg-empty-center">${esc(t('messenger.emptyThread'))}</div>`;
         await hydrateImgs(box, 'data-chat-image');
         applySearch();
         box.scrollTop = box.scrollHeight;
@@ -154,7 +155,7 @@ export async function messenger(root, ctx, cid) {
             $('#inbox-list').innerHTML = renderInboxItems(state.cachedList.filter((i) => (i.peer?.display_name || '').toLowerCase().includes(term)), state.active, esc);
             if (!state.active) {
                 state.activeConv = null;
-                $('#thread-head').innerHTML = '<div><strong class="fb-msg-empty-title">Chọn cuộc trò chuyện</strong><div class="fb-msg-empty-sub">Hoặc mở một tin đăng để liên hệ với người đăng.</div></div>';
+                $('#thread-head').innerHTML = `<div><strong class="fb-msg-empty-title">${esc(t('messenger.emptyHeaderTitle'))}</strong><div class="fb-msg-empty-sub">${esc(t('messenger.emptyHeaderSub'))}</div></div>`;
                 $('#thread-head').dataset.sig = '';
                 $('#pending-banner').hidden = true;
                 $('#handover-banner').hidden = true;
@@ -172,7 +173,7 @@ export async function messenger(root, ctx, cid) {
             const canChat = ['ACTIVE', 'REQUESTED'].includes(c.status) && !c.blocked;
             $('#thread-compose').hidden = !canChat;
             $('#thread-quick-chips').hidden = !canChat;
-            $('#thread-typing').textContent = c.remote?.typing_until && Date.parse(c.remote.typing_until) > Date.now() ? `${c.peer?.display_name || 'Người dùng'} đang nhập…` : '';
+            $('#thread-typing').textContent = c.remote?.typing_until && Date.parse(c.remote.typing_until) > Date.now() ? t('messenger.typing', { name: c.peer?.display_name || t('messenger.userFallback') }) : '';
             state.lastRows = Array.isArray(rows) ? rows : [];
             await renderMessages(c, state.lastRows, { updateRight: true });
             if (rows.length && (!c.own.read_at || c.own.read_at < rows.at(-1).created_at) && !document.hidden) {

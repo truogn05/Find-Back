@@ -1,6 +1,7 @@
 import { icon } from '../../components/icons.js';
 import { openHandoverReviewModal } from '../../components/review-modal.js';
 import { choose } from '../../components/dialog.js';
+import { t } from '../../utils/preferences.js';
 
 export function startMessengerSync({ ctx, controller, isDisposed, onEvent }) {
     const timer = setInterval(() => {
@@ -36,7 +37,7 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
         closeMoreMenus();
         state.replyId = el.dataset.message;
         const preview = $('#reply-preview');
-        preview.innerHTML = `<span>Đang trả lời: ${esc(el.dataset.msgBody || 'Tin nhắn')}</span><button type="button" id="cancel-reply-btn" aria-label="Hủy trả lời">${icon('x', 'ico-2xs', '2.2')}</button>`;
+        preview.innerHTML = `<span>${esc(t('messenger.replyingPrefix', { text: el.dataset.msgBody || t('messenger.msgFallback') }))}</span><button type="button" id="cancel-reply-btn" aria-label="${esc(t('messenger.cancelReplyAria'))}">${icon('x', 'ico-2xs', '2.2')}</button>`;
         preview.hidden = false;
         return $('#msg-body-input')?.focus();
     }
@@ -48,14 +49,14 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
     if (a === 'recall') {
         closeMoreMenus();
         await post('/messenger/messages/' + el.dataset.message + '/recall');
-        toast('Đã thu hồi tin nhắn.');
+        toast(t('messenger.recalledToast'));
         state.signature = '';
         return update();
     }
     const base = '/messenger/conversations/' + state.active;
     if (a === 'accept' || a === 'decline') {
         await post(base + '/decision', { status: a === 'accept' ? 'ACTIVE' : 'DECLINED' });
-        toast(a === 'accept' ? 'Đã chấp nhận cuộc trò chuyện' : 'Đã từ chối yêu cầu');
+        toast(t(a === 'accept' ? 'messenger.acceptedToast' : 'messenger.declinedToast'));
         if (a === 'accept') {
             state.inboxTab = 'all';
             root.querySelectorAll('[data-itab]').forEach((b) =>
@@ -64,11 +65,11 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
         }
     } else if (a === 'confirm-handover') {
         const ok = await choose(
-            'Xác nhận hoàn tất bàn giao',
-            'Chỉ xác nhận khi bạn và đối phương đã trực tiếp giao hoặc nhận lại món đồ.',
+            t('messenger.confirmHandoverTitle'),
+            t('messenger.confirmHandoverNote'),
             [
-                { label: 'Chưa, quay lại', value: false, cls: 'secondary' },
-                { label: 'Xác nhận hoàn tất', value: true, cls: 'primary' },
+                { label: t('messenger.confirmHandoverCancel'), value: false, cls: 'secondary' },
+                { label: t('messenger.confirmHandoverOk'), value: true, cls: 'primary' },
             ]
         );
         if (!ok) return;
@@ -76,11 +77,11 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
         state.signature = '';
         await update();
         if (updated?.handover?.completed) {
-            toast('Hoàn tất bàn giao thành công!');
+            toast(t('messenger.handoverDoneToast'));
             if (updated.handover.claimId && updated.handover.canReview) {
                 openHandoverReviewModal({
                     claimId: updated.handover.claimId,
-                    peerName: updated.peer?.display_name || 'đối phương',
+                    peerName: updated.peer?.display_name || t('review.peerFallback'),
                     autoSkipOnDismiss: true,
                     onDone: () => {
                         state.signature = '';
@@ -89,7 +90,7 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
                 });
             }
         } else {
-            toast('Đã xác nhận phía bạn (1/2), đang chờ đối phương xác nhận.');
+            toast(t('messenger.handoverHalfToast'));
         }
         return;
     } else if (a === 'review-handover') {
@@ -97,7 +98,7 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
         if (!h?.claimId) return;
         return openHandoverReviewModal({
             claimId: h.claimId,
-            peerName: state.activeConv?.peer?.display_name || 'đối phương',
+            peerName: state.activeConv?.peer?.display_name || t('review.peerFallback'),
             autoSkipOnDismiss: false,
             onDone: () => {
                 state.signature = '';
@@ -108,11 +109,11 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
         const conv = state.activeConv || (await get(base));
         const key = { pin: 'pinned', archive: 'archived', mute: 'muted' }[a];
         await api(base + '/settings', 'PATCH', { [key]: !conv.own[key] });
-        toast('Đã cập nhật cuộc trò chuyện.');
+        toast(t('messenger.convUpdatedToast'));
     } else if (a === 'block' || a === 'unblock') {
         const conv = state.activeConv || (await get(base));
         await api('/messenger/blocks/' + conv.peer.id, 'PUT', { blocked: a === 'block' });
-        toast(a === 'block' ? 'Đã chặn người dùng' : 'Đã bỏ chặn người dùng');
+        toast(t(a === 'block' ? 'messenger.blockedToast' : 'messenger.unblockedToast'));
     }
     state.signature = '';
     await update();
@@ -130,7 +131,10 @@ export function bindMessengerForms({ $, state, ctx, safe, applySearch, sendOptim
         const fd = new FormData(e.target);
         const input = $('#msg-body-input');
         if (input) {
-            input.value = `Đề xuất lịch hẹn bàn giao: ${String(fd.get('time') || '').trim()} tại ${String(fd.get('place') || '').trim()}`;
+            input.value = t('messenger.handoverProposalText', {
+                time: String(fd.get('time') || '').trim(),
+                place: String(fd.get('place') || '').trim(),
+            });
             input.focus();
         }
         e.target.reset();
@@ -147,7 +151,7 @@ export function bindMessengerForms({ $, state, ctx, safe, applySearch, sendOptim
             e.target.reset();
             state.reportTargetMid = null;
             $('#msg-report-dialog')?.close();
-            toast('Đã gửi báo cáo tới quản trị viên.');
+            toast(t('messenger.reportSentToast'));
         })
     );
     $('#inbox-search').oninput = safe(update);

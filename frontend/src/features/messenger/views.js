@@ -1,19 +1,18 @@
 import { icon } from '../../components/icons.js';
+import { t } from '../../utils/preferences.js';
 import { avatarHtml, formatFullDateTime, formatShortTime, handoverSummary } from './helpers.js';
 
 export function renderInboxItems(filtered, active, esc) {
     if (!filtered.length) {
-        return '<div class="fb-msg-inbox-empty">Không có cuộc trò chuyện nào trong mục này.</div>';
+        return `<div class="fb-msg-inbox-empty">${esc(t('messenger.inboxEmpty'))}</div>`;
     }
     return filtered
         .map((item) => {
             const isSel = active === item.id;
             const lastText = item.last?.body
                 ? item.last.body
-                : item.status === 'REQUESTED'
-                  ? 'Chờ chấp nhận'
-                  : 'Chưa có tin nhắn';
-            const peerName = item.peer?.display_name || 'Người dùng FindBack';
+                : t(item.status === 'REQUESTED' ? 'messenger.waitingAccept' : 'messenger.noMessages');
+            const peerName = item.peer?.display_name || t('messenger.findbackUser');
             const pinIco = item.own.pinned ? icon('pin', 'ico-2xs', '2') : '';
             const muteIco = item.own.muted ? icon('bellOff', 'ico-2xs', '2') : '';
             const unreadBadge = item.unread ? `<span class="fb-msg-unread">${item.unread}</span>` : '';
@@ -32,12 +31,12 @@ export function renderInboxItems(filtered, active, esc) {
 }
 
 export function renderThreadHeadMarkup(c, showRightContext, esc) {
-    const peerName = c.peer?.display_name || 'Người dùng FindBack';
+    const peerName = c.peer?.display_name || t('messenger.findbackUser');
     const statusBadge = c.blocked
-        ? '<span class="badge hidden">Đã chặn</span>'
+        ? `<span class="badge hidden">${esc(t('messenger.statusBlocked'))}</span>`
         : c.status === 'REQUESTED'
-          ? '<span class="badge pending">Chờ chấp nhận</span>'
-          : '<span class="badge open">Đang trao đổi</span>';
+          ? `<span class="badge pending">${esc(t('messenger.waitingAccept'))}</span>`
+          : `<span class="badge open">${esc(t('messenger.statusActive'))}</span>`;
     const onlineCls = c.online ? ' is-online' : '';
     return `
         <div class="fb-msg-peer">
@@ -45,14 +44,14 @@ export function renderThreadHeadMarkup(c, showRightContext, esc) {
                 <div class="fb-avatar-box fb-msg-head-avatar">${avatarHtml(c.peer, esc)}<span class="fb-online-dot${onlineCls}"></span></div>
                 <div class="fb-msg-min0">
                     <div class="fb-msg-peer-title-row"><strong class="fb-msg-peer-name">${esc(peerName)}</strong>${statusBadge}</div>
-                    <div class="fb-msg-peer-status">${c.online ? 'Đang hoạt động' : 'Ngoại tuyến'}</div>
+                    <div class="fb-msg-peer-status">${esc(t(c.online ? 'post.online' : 'post.offline'))}</div>
                 </div>
             </a>
         </div>
         <div class="fb-msg-head-actions">
-            <button type="button" id="toggle-thread-search" class="fb-icon-btn" title="Tìm trong tin nhắn">${icon('search', 'ico-sm', '1.8')}</button>
-            <a href="/users/${esc(c.peer?.id || '')}" data-nav class="fb-util-btn fb-msg-profile-btn">${icon('user', 'ico-xs', '1.8')}<span>Trang cá nhân</span></a>
-            <button type="button" id="toggle-right-panel" class="fb-icon-btn${showRightContext ? ' is-active' : ''}" title="Thông tin hội thoại">${icon('panelRight', 'ico-sm', '1.8')}</button>
+            <button type="button" id="toggle-thread-search" class="fb-icon-btn" title="${esc(t('messenger.searchInChatTitle'))}">${icon('search', 'ico-sm', '1.8')}</button>
+            <a href="/users/${esc(c.peer?.id || '')}" data-nav class="fb-util-btn fb-msg-profile-btn">${icon('user', 'ico-xs', '1.8')}<span>${esc(t('messenger.profileBtn'))}</span></a>
+            <button type="button" id="toggle-right-panel" class="fb-icon-btn${showRightContext ? ' is-active' : ''}" title="${esc(t('messenger.convInfoTitle'))}">${icon('panelRight', 'ico-sm', '1.8')}</button>
         </div>`;
 }
 
@@ -65,29 +64,29 @@ export function renderRightPanelMarkup(c, esc) {
         : '';
     const handoverCard = c.handover?.postId
         ? `<div class="fb-msg-handover-card">
-               <p class="fb-tag-heading fb-msg-tag-sm">Tin đăng &amp; bàn giao</p>
-               <a href="/posts/${esc(c.handover.postId)}" data-nav class="fb-msg-handover-title">${esc(c.handover.postTitle || 'Xem tin đăng')}</a>
+               <p class="fb-tag-heading fb-msg-tag-sm">${esc(t('messenger.handoverCardTitle'))}</p>
+               <a href="/posts/${esc(c.handover.postId)}" data-nav class="fb-msg-handover-title">${esc(c.handover.postTitle || t('messenger.viewPost'))}</a>
                <div class="fb-msg-handover-status ${hInfo.statusCls}">${icon(c.handover.completed ? 'checkCircle' : 'shieldCheck', 'ico-xs', '2')}<span>${esc(hInfo.statusText)}</span></div>
                ${handoverAction}
            </div>`
         : '';
-    const pinBadge = c.own.pinned ? '<span class="fb-manage-state is-active">Đang ghim</span>' : '';
-    const muteBadge = c.own.muted ? '<span class="fb-manage-state is-warn">Đang tắt</span>' : '';
+    const pinBadge = c.own.pinned ? `<span class="fb-manage-state is-active">${esc(t('messenger.pinnedState'))}</span>` : '';
+    const muteBadge = c.own.muted ? `<span class="fb-manage-state is-warn">${esc(t('messenger.mutedState'))}</span>` : '';
 
     return `
         <div class="fb-msg-right-profile">
             <div class="fb-avatar-box fb-msg-right-avatar">${avatarHtml(c.peer, esc)}<span class="fb-online-dot${c.online ? ' is-online' : ''}"></span></div>
             <div><h3 class="fb-msg-right-name">${esc(c.peer.display_name)}</h3>${handleHtml}</div>
-            <a href="/users/${esc(c.peer.id)}" data-nav class="fb-util-btn fb-msg-right-profile-btn">${icon('user', 'ico-xs', '2')}<span>Mở trang cá nhân</span></a>
+            <a href="/users/${esc(c.peer.id)}" data-nav class="fb-util-btn fb-msg-right-profile-btn">${icon('user', 'ico-xs', '2')}<span>${esc(t('messenger.openProfileBtn'))}</span></a>
         </div>
         ${handoverCard}
-        <div><p class="fb-tag-heading fb-msg-tag-md">File phương tiện</p><div id="right-media-grid" class="fb-media-grid"></div></div>
+        <div><p class="fb-tag-heading fb-msg-tag-md">${esc(t('messenger.mediaTitle'))}</p><div id="right-media-grid" class="fb-media-grid"></div></div>
         <div class="fb-msg-manage-section">
-            <p class="fb-tag-heading fb-msg-tag-sm">Quản lý cuộc trò chuyện</p>
-            <button type="button" class="fb-manage-btn" data-chat-action="pin"><span class="fb-manage-label">${icon('pin', 'ico-sm', '1.8')}<span>${c.own.pinned ? 'Bỏ ghim hội thoại' : 'Ghim lên đầu'}</span></span>${pinBadge}</button>
-            <button type="button" class="fb-manage-btn" data-chat-action="mute"><span class="fb-manage-label">${icon('bellOff', 'ico-sm', '1.8')}<span>${c.own.muted ? 'Bật thông báo' : 'Tắt thông báo'}</span></span>${muteBadge}</button>
-            <button type="button" class="fb-manage-btn" data-chat-action="archive"><span class="fb-manage-label">${icon('archive', 'ico-sm', '1.8')}<span>${c.own.archived ? 'Bỏ lưu trữ' : 'Lưu trữ cuộc trò chuyện'}</span></span></button>
-            <button type="button" class="fb-manage-btn is-danger" data-chat-action="${c.blocked ? 'unblock' : 'block'}"><span class="fb-manage-label">${icon('ban', 'ico-sm', '1.8')}<span>${c.blocked ? 'Bỏ chặn người dùng' : 'Chặn người dùng'}</span></span></button>
+            <p class="fb-tag-heading fb-msg-tag-sm">${esc(t('messenger.manageTitle'))}</p>
+            <button type="button" class="fb-manage-btn" data-chat-action="pin"><span class="fb-manage-label">${icon('pin', 'ico-sm', '1.8')}<span>${esc(t(c.own.pinned ? 'messenger.unpin' : 'messenger.pin'))}</span></span>${pinBadge}</button>
+            <button type="button" class="fb-manage-btn" data-chat-action="mute"><span class="fb-manage-label">${icon('bellOff', 'ico-sm', '1.8')}<span>${esc(t(c.own.muted ? 'messenger.unmute' : 'messenger.mute'))}</span></span>${muteBadge}</button>
+            <button type="button" class="fb-manage-btn" data-chat-action="archive"><span class="fb-manage-label">${icon('archive', 'ico-sm', '1.8')}<span>${esc(t(c.own.archived ? 'messenger.unarchive' : 'messenger.archive'))}</span></span></button>
+            <button type="button" class="fb-manage-btn is-danger" data-chat-action="${c.blocked ? 'unblock' : 'block'}"><span class="fb-manage-label">${icon('ban', 'ico-sm', '1.8')}<span>${esc(t(c.blocked ? 'messenger.unblock' : 'messenger.block'))}</span></span></button>
         </div>`;
 }
 
@@ -97,8 +96,8 @@ export function renderBanners(c, userId, $, esc) {
         banner.hidden = false;
         banner.innerHTML =
             c.requestedBy !== userId
-                ? `<span><strong>Yêu cầu trò chuyện mới:</strong> Chấp nhận để bắt đầu trao đổi.</span><div class="fb-msg-banner-btns"><button type="button" class="primary fb-msg-banner-btn" data-chat-action="accept">Chấp nhận</button><button type="button" class="secondary fb-msg-banner-btn" data-chat-action="decline">Từ chối</button></div>`
-                : '<span><strong>Đang chờ xác nhận:</strong> Đang chờ đối phương chấp nhận yêu cầu trò chuyện của bạn.</span>';
+                ? `<span><strong>${esc(t('messenger.pendingIncomingTitle'))}</strong> ${esc(t('messenger.pendingIncomingDesc'))}</span><div class="fb-msg-banner-btns"><button type="button" class="primary fb-msg-banner-btn" data-chat-action="accept">${esc(t('messenger.accept'))}</button><button type="button" class="secondary fb-msg-banner-btn" data-chat-action="decline">${esc(t('messenger.decline'))}</button></div>`
+                : `<span><strong>${esc(t('messenger.pendingOutgoingTitle'))}</strong> ${esc(t('messenger.pendingOutgoingDesc'))}</span>`;
     } else {
         banner.hidden = true;
     }
@@ -117,7 +116,7 @@ export function renderBanners(c, userId, $, esc) {
             : '';
         hb.hidden = false;
         hb.className = `fb-handover-banner ${hInfo.statusCls}`;
-        hb.innerHTML = `<div class="fb-handover-banner-info">${icon(c.handover.completed ? 'checkCircle' : 'shieldCheck', 'ico-sm', '2')}<div><a href="/posts/${esc(c.handover.postId)}" data-nav class="fb-handover-post-link">${esc(c.handover.postTitle || 'Tin đăng')}</a><div class="fb-handover-sub">${esc(hInfo.statusText)}</div></div></div>${hbActions}`;
+        hb.innerHTML = `<div class="fb-handover-banner-info">${icon(c.handover.completed ? 'checkCircle' : 'shieldCheck', 'ico-sm', '2')}<div><a href="/posts/${esc(c.handover.postId)}" data-nav class="fb-handover-post-link">${esc(c.handover.postTitle || t('messenger.viewPost'))}</a><div class="fb-handover-sub">${esc(hInfo.statusText)}</div></div></div>${hbActions}`;
     } else if (hb) {
         hb.hidden = true;
         hb.innerHTML = '';
@@ -129,44 +128,49 @@ export function renderBubbleRow(m, idx, merged, c, userId, esc) {
     const isLatestMine = mine && idx === merged.length - 1 && !m.removed_at;
     let receiptText = '';
     let receiptCls = '';
-    if (m._optimistic === 'sending') receiptText = 'Đang gửi…';
+    if (m._optimistic === 'sending') receiptText = t('messenger.receiptSending');
     else if (m._optimistic === 'failed') {
-        receiptText = 'Gửi thất bại';
+        receiptText = t('messenger.receiptFailed');
         receiptCls = ' class="fb-msg-receipt-failed"';
     } else if (isLatestMine) {
         receiptText =
             c?.remote?.read_at >= m.created_at
-                ? 'Đã xem'
+                ? t('messenger.receiptSeen')
                 : c?.remote?.delivered_at >= m.created_at
-                  ? 'Đã nhận'
-                  : 'Đã gửi';
+                  ? t('messenger.receiptDelivered')
+                  : t('messenger.receiptSent');
     }
     const fullTime = formatFullDateTime(m.created_at);
     const replyText = m.reply_id
-        ? merged.find((r) => r.id === m.reply_id)?.body?.slice(0, 80) || 'Tin trước đó'
+        ? merged.find((r) => r.id === m.reply_id)?.body?.slice(0, 80) || t('messenger.prevMessage')
         : '';
-    const msgPreview = m.body ? m.body.slice(0, 70) : m.image ? 'Hình ảnh đính kèm' : 'Tin nhắn';
+    const msgPreview = m.body
+        ? m.body.slice(0, 70)
+        : m.image
+          ? t('messenger.attachedImage')
+          : t('messenger.msgFallback');
     const moreMenu =
         m.removed_at || m._optimistic
             ? ''
             : `<div class="fb-msg-more-wrap">
-                   <button type="button" class="fb-msg-more-btn" data-msg-more="${esc(m.id)}" aria-label="Tùy chọn tin nhắn" aria-expanded="false">${icon('moreVertical', 'ico-xs', '2')}</button>
+                   <button type="button" class="fb-msg-more-btn" data-msg-more="${esc(m.id)}" aria-label="${esc(t('messenger.msgOptionsAria'))}" aria-expanded="false">${icon('moreVertical', 'ico-xs', '2')}</button>
                    <div class="fb-msg-more-menu" hidden role="menu">
-                       <button type="button" role="menuitem" data-message="${esc(m.id)}" data-msg-body="${esc(msgPreview)}" data-chat-action="reply">Trả lời</button>
-                       <button type="button" role="menuitem" class="${mine ? 'is-danger' : ''}" data-message="${esc(m.id)}" data-chat-action="${mine ? 'recall' : 'report'}">${mine ? 'Thu hồi' : 'Báo cáo'}</button>
+                       <button type="button" role="menuitem" data-message="${esc(m.id)}" data-msg-body="${esc(msgPreview)}" data-chat-action="reply">${esc(t('messenger.reply'))}</button>
+                       <button type="button" role="menuitem" class="${mine ? 'is-danger' : ''}" data-message="${esc(m.id)}" data-chat-action="${mine ? 'recall' : 'report'}">${esc(t(mine ? 'messenger.recall' : 'messenger.report'))}</button>
                    </div>
                </div>`;
+    const attachedAlt = esc(t('messenger.attachedAlt'));
     const imgTag = m.image
         ? m._optimistic
-            ? `<img class="fb-bubble-img" src="${esc(m.image)}" alt="Ảnh đính kèm">`
-            : `<img class="fb-bubble-img" data-chat-image="${esc(m.image)}" alt="Ảnh đính kèm">`
+            ? `<img class="fb-bubble-img" src="${esc(m.image)}" alt="${attachedAlt}">`
+            : `<img class="fb-bubble-img" data-chat-image="${esc(m.image)}" alt="${attachedAlt}">`
         : '';
     const sendingCls = m._optimistic === 'sending' ? ' is-sending' : '';
     const tooltipHtml = fullTime
         ? `<span class="fb-bubble-tooltip" role="tooltip">${esc(fullTime)}</span>`
         : '';
     const replyHtml = replyText
-        ? `<div class="fb-bubble-reply">Trả lời: ${esc(replyText)}</div>`
+        ? `<div class="fb-bubble-reply">${esc(t('messenger.replyPrefix', { text: replyText }))}</div>`
         : '';
     const bodyHtml = m.body ? `<div>${esc(m.body)}</div>` : '';
     const metaHtml = receiptText ? `<div class="fb-bubble-meta"><span${receiptCls}>${esc(receiptText)}</span></div>` : '';
