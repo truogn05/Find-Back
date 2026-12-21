@@ -1,4 +1,25 @@
 const TIME_ZONE = 'Asia/Ho_Chi_Minh';
+const COMPONENT_OPTION_KEYS = [
+    'weekday',
+    'era',
+    'year',
+    'month',
+    'day',
+    'dayPeriod',
+    'hour',
+    'minute',
+    'second',
+    'fractionalSecondDigits',
+    'timeZoneName',
+];
+
+function hasComponentOptions(options) {
+    return COMPONENT_OPTION_KEYS.some((key) => options?.[key] !== undefined);
+}
+
+function hasStyleOptions(options) {
+    return options?.dateStyle !== undefined || options?.timeStyle !== undefined;
+}
 
 export function intlLocale(loc = 'vi') {
     return loc === 'en' ? 'en-US' : 'vi-VN';
@@ -23,10 +44,12 @@ export function formatDateTime(iso, options = {}, loc) {
     if (!iso) return '—';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '—';
+    const defaults = hasComponentOptions(options)
+        ? {}
+        : { dateStyle: 'short', timeStyle: 'short' };
     return new Intl.DateTimeFormat(intlLocale(resolveLoc(loc)), {
         timeZone: TIME_ZONE,
-        dateStyle: 'short',
-        timeStyle: 'short',
+        ...defaults,
         ...options,
     }).format(d);
 }
@@ -35,9 +58,10 @@ export function formatDate(iso, options = {}, loc) {
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
+    const defaults = hasComponentOptions(options) ? {} : { dateStyle: 'short' };
     return new Intl.DateTimeFormat(intlLocale(resolveLoc(loc)), {
         timeZone: TIME_ZONE,
-        dateStyle: 'short',
+        ...defaults,
         ...options,
     }).format(d);
 }
@@ -46,10 +70,10 @@ export function formatTime(iso, options = {}, loc) {
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
+    const defaults = hasStyleOptions(options) ? {} : { hour: '2-digit', minute: '2-digit' };
     return new Intl.DateTimeFormat(intlLocale(resolveLoc(loc)), {
         timeZone: TIME_ZONE,
-        hour: '2-digit',
-        minute: '2-digit',
+        ...defaults,
         ...options,
     }).format(d);
 }
