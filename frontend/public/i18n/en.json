@@ -11,7 +11,6 @@
         "saveChanges": "Save changes",
         "edit": "Edit",
         "delete": "Delete",
-        "remove": "Remove",
         "retry": "Retry",
         "home": "Home",
         "all": "All",
@@ -64,7 +63,6 @@
         "menuInfo": "Personal Info",
         "menuSecurity": "Security & Password",
         "menuPrivacy": "Privacy",
-        "menuNotifications": "Notification Settings",
         "menuSettings": "Settings",
         "menuAdmin": "Admin Console",
         "menuInsights": "System Insights",
@@ -140,7 +138,6 @@
         "tabInfo": "Personal Info",
         "tabSecurity": "Security & Password",
         "tabPrivacy": "Privacy",
-        "tabNotifications": "Notifications",
         "tabSettings": "Settings",
         "title": "Settings",
         "lead": "Customize light/dark theme and display language.",
@@ -319,7 +316,7 @@
         "satisfaction": "Satisfaction",
         "commentLabel": "Comment (optional)",
         "commentPh": "Add your comment...",
-        "skipBtn": "Skip (default 5★)",
+        "skipBtn": "Skip (default 5 stars)",
         "submitBtn": "Submit review",
         "starAria": "{count} stars",
         "skippedToast": "Default 5-star rating recorded.",
@@ -482,9 +479,7 @@
         "draftKeepNewBtn": "Keep draft, start new",
         "draftRestored": "Draft restored; please review location and photos.",
         "draftDeleted": "Previous draft deleted.",
-        "verifyEmailFirst": "Please verify your email with OTP first.",
-        "mfaFallbackLabel": "Two-factor verification code (2FA enabled)",
-        "mfaFallbackPh": "Enter 6-digit TOTP or recovery code"
+        "verifyEmailFirst": "Please verify your email with OTP first."
     },
     "post": {
         "noLink": "Not linked",

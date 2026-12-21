@@ -11,7 +11,6 @@
         "saveChanges": "Lưu thay đổi",
         "edit": "Chỉnh sửa",
         "delete": "Xóa",
-        "remove": "Gỡ",
         "retry": "Thử lại",
         "home": "Trang chủ",
         "all": "Tất cả",
@@ -64,7 +63,6 @@
         "menuInfo": "Thông tin cá nhân",
         "menuSecurity": "Bảo mật & Mật khẩu",
         "menuPrivacy": "Quyền riêng tư",
-        "menuNotifications": "Cài đặt thông báo",
         "menuSettings": "Cài đặt",
         "menuAdmin": "Quản trị hệ thống",
         "menuInsights": "Phân tích hệ thống",
@@ -140,7 +138,6 @@
         "tabInfo": "Thông tin cá nhân",
         "tabSecurity": "Bảo mật & Mật khẩu",
         "tabPrivacy": "Quyền riêng tư",
-        "tabNotifications": "Thông báo",
         "tabSettings": "Cài đặt",
         "title": "Cài đặt",
         "lead": "Tùy chỉnh giao diện sáng/tối và ngôn ngữ hiển thị.",
@@ -319,7 +316,7 @@
         "satisfaction": "Mức độ hài lòng",
         "commentLabel": "Nhận xét (tùy chọn)",
         "commentPh": "Thêm nhận xét của bạn...",
-        "skipBtn": "Bỏ qua (mặc định 5★)",
+        "skipBtn": "Bỏ qua (mặc định 5 sao)",
         "submitBtn": "Gửi đánh giá",
         "starAria": "{count} sao",
         "skippedToast": "Đã ghi nhận đánh giá mặc định 5 sao.",
@@ -482,9 +479,7 @@
         "draftKeepNewBtn": "Giữ nháp, tạo bài mới",
         "draftRestored": "Đã khôi phục bản nháp; kiểm tra lại vị trí và ảnh.",
         "draftDeleted": "Đã xóa bản nháp cũ.",
-        "verifyEmailFirst": "Vui lòng xác thực email bằng mã OTP trước.",
-        "mfaFallbackLabel": "Mã xác thực 2 bước (tài khoản đã bật 2FA)",
-        "mfaFallbackPh": "Nhập mã TOTP 6 số hoặc mã khôi phục"
+        "verifyEmailFirst": "Vui lòng xác thực email bằng mã OTP trước."
     },
     "post": {
         "noLink": "Không liên kết",

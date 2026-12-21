@@ -1,4 +1,5 @@
 import { shortProvince } from '../../../components/listing-card.js';
+import { esc } from '../../../components/ui.js';
 import { t } from '../../../utils/preferences.js';
 
 export function normalizeVn(value) {
@@ -14,7 +15,7 @@ export function normalizeVn(value) {
 }
 
 export function resetWardSelect(wardSelect) {
-    wardSelect.innerHTML = `<option value="">${t('map.allWards')}</option>`;
+    wardSelect.innerHTML = `<option value="">${esc(t('map.allWards'))}</option>`;
     wardSelect.value = '';
     wardSelect.disabled = true;
 }
