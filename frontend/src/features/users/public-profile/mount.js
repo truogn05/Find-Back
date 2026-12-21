@@ -4,7 +4,7 @@ import { toast } from '../../../components/toast.js';
 import { header } from '../../../layouts/header.js';
 import { nav, render } from '../../../app/router.js';
 import { openHandoverReviewModal } from '../../../components/review-modal.js';
-import { writeSettingsCache } from '../../../utils/preferences.js';
+import { t, writeSettingsCache } from '../../../utils/preferences.js';
 import { renderPostsTab } from './tabs-view.js';
 import { createPublicAvatarPicker } from './avatar-picker.js';
 
@@ -18,7 +18,7 @@ export function setProfilePostsState(posts) {
 
 async function loadWardsSelect(wardSelect, areaId, initialWard = '') {
     if (!wardSelect) return;
-    const blank = '<option value="">-- Chọn Phường / Xã --</option>';
+    const blank = `<option value="">${esc(t('profile.selectWardPh'))}</option>`;
     if (!areaId) {
         wardSelect.innerHTML = blank;
         return;
@@ -48,7 +48,7 @@ async function hydrateEditDialog(dlg) {
     try {
         const areas = await get('/areas');
         provSelect.innerHTML =
-            '<option value="">-- Chọn Tỉnh / Thành phố --</option>' +
+            `<option value="">${esc(t('profile.selectProvincePh'))}</option>` +
             (areas || [])
                 .map(
                     (a) =>
@@ -90,9 +90,9 @@ function bindProfileClicks(pageEl, profileId, picker) {
         if (ev.target.closest('#profile-share-btn')) {
             try {
                 await navigator.clipboard?.writeText(`${location.origin}/users/${profileId}`);
-                toast('Đã sao chép liên kết trang cá nhân');
+                toast(t('profile.linkCopied'));
             } catch {
-                toast('Không thể sao chép tự động.');
+                toast(t('profile.copyFailed'));
             }
             return;
         }
@@ -113,7 +113,7 @@ function bindProfileClicks(pageEl, profileId, picker) {
         if (revBtn) {
             return openHandoverReviewModal({
                 claimId: revBtn.dataset.writeReview,
-                peerName: revBtn.dataset.peerName || 'đối phương',
+                peerName: revBtn.dataset.peerName || t('profile.peerFallback'),
                 autoSkipOnDismiss: false,
                 onDone: () => render(),
             });
@@ -158,7 +158,7 @@ function bindProfileForms(pageEl, profileId, getDraftAvatar) {
             writeSettingsCache(res.data?.id, { me: res.data });
             header();
             pageEl.querySelector('#profile-edit-dialog')?.close();
-            toast('Đã cập nhật trang cá nhân.');
+            toast(t('profile.profileUpdated'));
             render();
         } catch (err) {
             toast(err.message);
@@ -179,7 +179,7 @@ function bindProfileForms(pageEl, profileId, getDraftAvatar) {
                 reason: String(fd.get('reason') || '').trim(),
             });
             form.reset();
-            toast('Đã gửi báo cáo tới quản trị viên.');
+            toast(t('profile.reportSentToast'));
             render();
         } catch (err) {
             toast(err.message);

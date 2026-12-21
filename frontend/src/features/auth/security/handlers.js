@@ -1,7 +1,7 @@
 import { handle, click } from '../../../components/panel-events.js';
 import { setSession } from '../../../services/api.js';
 import { header } from '../../../layouts/header.js';
-import { clearSettingsCache, writeSettingsCache } from '../../../utils/preferences.js';
+import { clearSettingsCache, t, writeSettingsCache } from '../../../utils/preferences.js';
 
 export function wireSecurityHandlers(
     panelRoot,
@@ -15,7 +15,7 @@ export function wireSecurityHandlers(
         try {
             const updated = await api('/account/settings', 'PATCH', { twoFactorEmail: twoFa.checked });
             writeSettingsCache(ctx.user?.id, { settings: updated.data });
-            toast('Đã cập nhật trạng thái xác thực hai lớp.');
+            toast(t('auth.secTwoFaUpdated'));
         } catch (err) {
             twoFa.checked = !twoFa.checked;
             toast(err.message);
@@ -24,17 +24,17 @@ export function wireSecurityHandlers(
 
     handle(panelRoot, ctx, async (f, b) => {
         if (f.id === 'password') {
-            if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
+            if (b.password !== b.confirmPassword) throw Error(t('auth.pwMismatch'));
             await post('/account/password/change', b);
             pwApi.resetStrength();
             pwApi.closePwModal();
             if (!hasPassword) {
                 const nextSettings = { ...s, hasPassword: true };
                 writeSettingsCache(ctx.user?.id, { settings: nextSettings });
-                toast('Đã thiết lập mật khẩu thành công.');
+                toast(t('auth.secPwSet'));
                 await remount({ settings: nextSettings, sessions, mfa });
             } else {
-                toast('Đã cập nhật mật khẩu mới.');
+                toast(t('auth.secPwUpdated'));
             }
             return;
         }
@@ -48,7 +48,7 @@ export function wireSecurityHandlers(
             return pwApi.openNewPwModal();
         }
         if (f.id === 'new-password-form') {
-            if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
+            if (b.password !== b.confirmPassword) throw Error(t('auth.pwMismatch'));
             await post('/account/password/recovery-reset', {
                 resetToken: activeResetToken,
                 password: b.password,
@@ -56,7 +56,7 @@ export function wireSecurityHandlers(
             });
             activeResetToken = '';
             pwApi.closeNewPwModal();
-            return toast('Đã đặt lại mật khẩu mới.');
+            return toast(t('auth.secPwReset'));
         }
         if (f.id === 'recovery-otp-modal-form') {
             const res = await post('/account/recovery-email/verify', {
@@ -67,19 +67,19 @@ export function wireSecurityHandlers(
             recApi.clearInput();
             recApi.refreshList();
             recApi.closeRecModal();
-            return toast('Đã thêm tài khoản khôi phục.');
+            return toast(t('auth.secRecoveryAdded'));
         }
         if (f.id === 'delete-account-form' && !delApi.isConfirmDisabled()) {
             await post('/account/delete-request', {
                 password: b.password || '',
-                reason: b.reason || 'Người dùng tự xóa tài khoản',
+                reason: b.reason || t('auth.secDeleteReasonDefault'),
             });
             delApi.closeDeleteDialog();
             clearSettingsCache();
             setSession(null, null);
             ctx.user = null;
             header();
-            toast('Tài khoản của bạn đã được xóa và đăng xuất.');
+            toast(t('auth.secAccountDeleted'));
             nav('/', true);
         }
     }, { signal });
@@ -87,12 +87,12 @@ export function wireSecurityHandlers(
     click(panelRoot, ctx, async (b) => {
         if (b.dataset.v2 === 'revoke-others') {
             const others = sessions.filter((x) => !x.current);
-            if (!others.length) return toast('Không có phiên đăng nhập nào khác.');
+            if (!others.length) return toast(t('auth.secNoOtherSessions'));
             for (const x of others) await api('/account/sessions/' + x.id, 'DELETE');
-            toast('Đã đăng xuất tất cả thiết bị khác.');
+            toast(t('auth.secRevokedOthers'));
             await remount(null);
         } else if (b.dataset.v2 === 'mfa-disable') {
-            toast('Tính năng tắt MFA đang được xử lý tại xác thực hai bước.');
+            toast(t('auth.secMfaDisableNote'));
         }
     }, { signal });
 }

@@ -1,59 +1,60 @@
 import { esc } from '../../../components/ui.js';
 import { icon } from '../../../components/icons.js';
 import { avatarHtml } from './header-view.js';
+import { t } from '../../../utils/preferences.js';
 
 export function renderProfileEditDialogs(p, isOwn) {
     if (!isOwn) return '';
     return `<dialog id="profile-edit-dialog" class="fb-profile-edit-dialog">
         <div class="fb-profile-edit-head">
-            <h3 class="fb-profile-edit-title">Chỉnh sửa trang cá nhân</h3>
-            <button type="button" id="edit-profile-close" class="fb-icon-btn" aria-label="Đóng">${icon('x', 'ico-sm', '2')}</button>
+            <h3 class="fb-profile-edit-title">${esc(t('profile.editDialogTitle'))}</h3>
+            <button type="button" id="edit-profile-close" class="fb-icon-btn" aria-label="${esc(t('common.close'))}">${icon('x', 'ico-sm', '2')}</button>
         </div>
         <form id="profile-edit-form" class="fb-profile-edit-form">
             <div class="profile-avatar-card">
                 <div class="profile-avatar-box" id="edit-avatar-preview">${avatarHtml(p.avatarDataUrl, p.displayName)}</div>
                 <div class="profile-avatar-info">
-                    <strong>Ảnh đại diện</strong>
-                    <small>Ảnh đại diện sẽ được hiển thị công khai với mọi người</small>
+                    <strong>${esc(t('profile.avatarTitle'))}</strong>
+                    <small>${esc(t('profile.avatarNote'))}</small>
                 </div>
                 <div class="profile-avatar-actions">
                     <button type="button" id="edit-avatar-open" class="profile-upload-btn">
-                        ${icon('camera', 'ico-xs', '1.8')}<span>Đổi ảnh</span>
+                        ${icon('camera', 'ico-xs', '1.8')}<span>${esc(t('profile.changeAvatar'))}</span>
                     </button>
                 </div>
             </div>
-            <label>Tên hiển thị<input name="displayName" required minlength="2" maxlength="80" value="${esc(p.displayName)}"></label>
-            <label>Mô tả giới thiệu<textarea name="bio" rows="3" maxlength="500" placeholder="Giới thiệu ngắn về bạn hoặc khu vực thường xuyên hỗ trợ...">${esc(p.bio || '')}</textarea></label>
+            <label>${esc(t('profile.displayNameLabel'))}<input name="displayName" required minlength="2" maxlength="80" value="${esc(p.displayName)}"></label>
+            <label>${esc(t('profile.bioLabel'))}<textarea name="bio" rows="3" maxlength="500" placeholder="${esc(t('profile.bioPh'))}">${esc(p.bio || '')}</textarea></label>
             <div class="formgrid">
-                <label>Tỉnh / Thành phố<select name="provinceId" id="edit-province-select" data-initial="${esc(p.provinceId || '')}"><option value="">Đang tải...</option></select></label>
-                <label>Phường / Xã<select name="ward" id="edit-ward-select" data-initial="${esc(p.ward || '')}"><option value="">-- Chọn Phường / Xã --</option></select></label>
+                <label>${esc(t('profile.provinceLabel'))}<select name="provinceId" id="edit-province-select" data-initial="${esc(p.provinceId || '')}"><option value="">${esc(t('profile.loadingOption'))}</option></select></label>
+                <label>${esc(t('profile.wardLabel'))}<select name="ward" id="edit-ward-select" data-initial="${esc(p.ward || '')}"><option value="">${esc(t('profile.selectWardPh'))}</option></select></label>
             </div>
-            <label>Địa chỉ chi tiết (tùy chọn)<input name="addressDetail" maxlength="200" value="${esc(p.addressDetail || '')}" placeholder="Số nhà, đường, khu vực..."></label>
+            <label>${esc(t('profile.addressDetailLabel'))}<input name="addressDetail" maxlength="200" value="${esc(p.addressDetail || '')}" placeholder="${esc(t('profile.addressDetailPh'))}"></label>
             <div class="actions fb-dialog-actions">
-                <button type="button" id="edit-profile-cancel" class="secondary">Hủy</button>
-                <button type="submit" class="primary">Lưu thay đổi</button>
+                <button type="button" id="edit-profile-cancel" class="secondary">${esc(t('common.cancel'))}</button>
+                <button type="submit" class="primary">${esc(t('common.saveChanges'))}</button>
             </div>
         </form>
     </dialog>
     <dialog id="profile-avatar-picker-dialog" class="avatar-picker-dialog">
         <div class="avatar-picker-head">
-            <h2>Chọn ảnh đại diện</h2>
-            <button type="button" id="pap-close" class="avatar-picker-close" aria-label="Đóng">${icon('x', 'ico-sm')}</button>
+            <h2>${esc(t('profile.avatarDialogTitle'))}</h2>
+            <button type="button" id="pap-close" class="avatar-picker-close" aria-label="${esc(t('common.close'))}">${icon('x', 'ico-sm')}</button>
         </div>
         <div class="avatar-picker-body">
             <div class="avatar-picker-preview">
                 <div class="avatar-picker-preview-box" id="pap-preview-box">${avatarHtml(p.avatarDataUrl, p.displayName)}</div>
                 <div class="avatar-picker-preview-meta">
-                    <strong id="pap-preview-label">Ảnh hiện tại</strong>
-                    <small>Chọn avatar mẫu hoặc tải ảnh từ thiết bị, tối đa 2MB.</small>
+                    <strong id="pap-preview-label">${esc(t('profile.currentAvatar'))}</strong>
+                    <small>${esc(t('profile.avatarPickerNote'))}</small>
                 </div>
             </div>
             <input type="file" id="pap-file" accept="image/jpeg,image/png,image/webp" hidden>
             <div class="avatar-picker-grid" id="pap-grid"></div>
         </div>
         <div class="avatar-picker-footer">
-            <button type="button" id="pap-cancel" class="secondary">Hủy</button>
-            <button type="button" id="pap-apply" class="primary avatar-picker-save" disabled>Thay đổi</button>
+            <button type="button" id="pap-cancel" class="secondary">${esc(t('common.cancel'))}</button>
+            <button type="button" id="pap-apply" class="primary avatar-picker-save" disabled>${esc(t('profile.applyChange'))}</button>
         </div>
     </dialog>`;
 }

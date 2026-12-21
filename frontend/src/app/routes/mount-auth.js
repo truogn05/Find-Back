@@ -4,6 +4,7 @@ import { toast } from '../../components/toast.js';
 import { viewState } from '../../stores/view-state.js';
 import { googleButton, antiBot } from '../../features/auth/identity.js';
 import { mountWardPicker, groupedAreaOptions } from '../../components/ward-picker.js';
+import { syncPreferencesFromUser, t } from '../../utils/preferences.js';
 
 function bindRegisterOtpButton(e) {
     let otpTimer = null;
@@ -12,7 +13,7 @@ function bindRegisterOtpButton(e) {
 
     const startCooldown = (seconds) => {
         let left = Number(seconds) || 60;
-        otpBtn.textContent = `Gửi lại (${left}s)`;
+        otpBtn.textContent = t('auth.resendCooldown', { seconds: left });
         clearInterval(otpTimer);
         otpTimer = setInterval(() => {
             if (e !== viewState.epoch) return clearInterval(otpTimer);
@@ -21,9 +22,9 @@ function bindRegisterOtpButton(e) {
                 clearInterval(otpTimer);
                 otpTimer = null;
                 otpBtn.disabled = false;
-                otpBtn.textContent = 'Gửi lại mã';
+                otpBtn.textContent = t('auth.resendOtp');
             } else {
-                otpBtn.textContent = `Gửi lại (${left}s)`;
+                otpBtn.textContent = t('auth.resendCooldown', { seconds: left });
             }
         }, 1000);
     };
@@ -35,28 +36,28 @@ function bindRegisterOtpButton(e) {
         const email = emailInput?.value?.trim() || '';
         if (!email || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
             if (statusEl) {
-                statusEl.textContent = 'Vui lòng nhập địa chỉ email hợp lệ trước khi gửi OTP.';
+                statusEl.textContent = t('auth.emailInvalidBeforeOtp');
                 statusEl.className = 'auth-hint is-error';
             }
             return emailInput?.focus();
         }
         otpBtn.disabled = true;
-        otpBtn.textContent = 'Đang gửi…';
+        otpBtn.textContent = t('auth.sendingOtp');
         try {
             const res = await post('/auth/register-otp', { email });
             if (e !== viewState.epoch) return;
             if (statusEl) {
                 statusEl.className = 'auth-hint is-success';
                 statusEl.textContent = res.devCode
-                    ? `Mã OTP thử nghiệm (dev): ${res.devCode}`
-                    : `Đã gửi mã OTP 6 chữ số tới ${email}. Vui lòng kiểm tra hộp thư (cả mục Spam).`;
+                    ? t('auth.otpDevCode', { code: res.devCode })
+                    : t('auth.otpSent', { email });
             }
-            toast('Đã gửi mã OTP qua email.');
+            toast(t('auth.otpSentToast'));
             startCooldown(res.cooldownSeconds);
         } catch (err) {
             if (e !== viewState.epoch) return;
             otpBtn.disabled = false;
-            otpBtn.textContent = 'Gửi mã OTP';
+            otpBtn.textContent = t('auth.sendOtp');
             if (statusEl) {
                 statusEl.className = 'auth-hint is-error';
                 statusEl.textContent = err.message;
@@ -93,6 +94,7 @@ export async function mountAuthPage(p, e, setSession, nav) {
                         mfaCode: $('#app [name=mfaCode]')?.value || '',
                     });
                     setSession(r.accessToken, r.user);
+                    await syncPreferencesFromUser(r.user).catch(() => {});
                     const fallback = r.user?.role === 'ADMIN' ? '/admin' : '/';
                     nav(r.needsProfileSetup ? '/onboarding' : fallback);
                 } catch (err) {
@@ -119,13 +121,13 @@ export function mountRegisterCompletePage(e) {
         wardValue,
         wardList,
         signal: regAc.signal,
-        emptyPlaceholder: 'Chọn Tỉnh/Thành phố trước…',
+        emptyPlaceholder: t('auth.wardSelectProvFirst'),
     });
 
     get('/areas')
         .then((areas) => {
             if (e !== viewState.epoch || !areaSelect || !Array.isArray(areas)) return;
-            areaSelect.innerHTML = groupedAreaOptions(areas, '', '-- Chọn Tỉnh / Thành phố --');
+            areaSelect.innerHTML = groupedAreaOptions(areas, '', t('auth.selectProvincePh'));
         })
         .catch(() => {});
 

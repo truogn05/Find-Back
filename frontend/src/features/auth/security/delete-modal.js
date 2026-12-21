@@ -1,3 +1,5 @@
+import { t } from '../../../utils/preferences.js';
+
 export function wireDeleteDialog(panelRoot, { signal, timers, trackTimer }) {
     const openDeleteBtn = panelRoot.querySelector('#open-delete-account-btn');
     const deleteDialog = panelRoot.querySelector('#delete-account-dialog');
@@ -24,16 +26,16 @@ export function wireDeleteDialog(panelRoot, { signal, timers, trackTimer }) {
             stopCountdown();
             if (deleteConfirmBtn) {
                 deleteConfirmBtn.disabled = false;
-                deleteConfirmBtn.textContent = 'Xác nhận xóa tài khoản';
+                deleteConfirmBtn.textContent = t('auth.delConfirmReady');
             }
             if (deleteCountdownNote) {
-                deleteCountdownNote.textContent = 'Bạn đã có thể xác nhận xóa vĩnh viễn tài khoản.';
+                deleteCountdownNote.textContent = t('auth.delNoteReady');
             }
             return;
         }
-        if (deleteConfirmBtn) deleteConfirmBtn.textContent = `Xác nhận xóa (${left}s)`;
+        if (deleteConfirmBtn) deleteConfirmBtn.textContent = t('auth.delConfirmWait', { seconds: left });
         if (deleteCountdownNote) {
-            deleteCountdownNote.textContent = `Vui lòng đọc kỹ cảnh báo. Nút xác nhận sẽ mở khóa sau ${left} giây.`;
+            deleteCountdownNote.textContent = t('auth.delNoteWait', { seconds: left });
         }
     };
 

@@ -1,33 +1,34 @@
 import { handle, click } from '../../components/panel-events.js';
-import { link } from '../../components/ui.js';
+import { esc, link } from '../../components/ui.js';
+import { t } from '../../utils/preferences.js';
 import { accountFrame, passwordField } from './login-page.js';
 
 function renderForgotMarkup() {
     return accountFrame(
-        `<h1>Quên mật khẩu</h1>
-        <p class="account-description">Khôi phục bằng liên kết qua email chính hoặc mã OTP gửi tới email khôi phục dự phòng.</p>
+        `<h1>${esc(t('auth.forgotTitle'))}</h1>
+        <p class="account-description">${esc(t('auth.forgotSub'))}</p>
         <div class="settings-segment recover-segment" role="tablist">
-            <button type="button" class="settings-segment-btn recover-segment-btn is-active" data-recover-mode="primary">Email chính</button>
-            <button type="button" class="settings-segment-btn recover-segment-btn" data-recover-mode="backup">Email khôi phục (OTP)</button>
+            <button type="button" class="settings-segment-btn recover-segment-btn is-active" data-recover-mode="primary">${esc(t('auth.recoverPrimary'))}</button>
+            <button type="button" class="settings-segment-btn recover-segment-btn" data-recover-mode="backup">${esc(t('auth.recoverBackup'))}</button>
         </div>
         <form class="account-form" id="forgot-primary-form">
-            <label>Email tài khoản<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
-            <button type="submit" class="primary account-submit">Gửi liên kết đặt lại mật khẩu</button>
+            <label>${esc(t('auth.accountEmailLabel'))}<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
+            <button type="submit" class="primary account-submit">${esc(t('auth.sendResetLink'))}</button>
         </form>
         <form class="account-form" id="forgot-backup-form" hidden>
-            <label>Email khôi phục đã xác minh
+            <label>${esc(t('auth.recoveryEmailLabel'))}
                 <div class="recovery-inline-row recovery-inline-row--spaced">
                     <input id="forgot-rec-email" name="recoveryEmail" type="email" required maxlength="254" placeholder="backup@example.com" class="recovery-inline-input">
-                    <button type="button" class="secondary" id="forgot-send-rec-otp">Gửi OTP</button>
+                    <button type="button" class="secondary" id="forgot-send-rec-otp">${esc(t('auth.sendOtpShort'))}</button>
                 </div>
             </label>
             <p class="auth-hint" id="forgot-rec-hint" hidden></p>
-            <label>Mã OTP 6 chữ số<input name="otp" inputmode="numeric" pattern="\\d{6}" maxlength="6" required placeholder="Nhập 6 chữ số"></label>
-            ${passwordField('password', 'Mật khẩu mới', 'new-password')}
-            ${passwordField('confirmPassword', 'Xác nhận mật khẩu mới', 'new-password')}
-            <button type="submit" class="primary account-submit">Đổi mật khẩu mới</button>
+            <label>${esc(t('auth.otp6Label'))}<input name="otp" inputmode="numeric" pattern="\\d{6}" maxlength="6" required placeholder="${esc(t('auth.otp6Ph'))}"></label>
+            ${passwordField('password', esc(t('auth.newPwLabel')), 'new-password', 8, t('auth.newPwLabel'))}
+            ${passwordField('confirmPassword', esc(t('auth.confirmNewPwLabel')), 'new-password', 8, t('auth.confirmNewPwLabel'))}
+            <button type="submit" class="primary account-submit">${esc(t('auth.changeNewPwBtn'))}</button>
         </form>
-        <p class="account-switch">${link('/login', 'Quay lại đăng nhập')}</p>`,
+        <p class="account-switch">${link('/login', t('auth.backToLogin'))}</p>`,
         'login'
     );
 }
@@ -54,7 +55,7 @@ function bindForgotInteractions(root, ctx) {
     sendRecOtpBtn?.addEventListener('click', async () => {
         const email = (recEmailInput?.value || '').trim().toLowerCase();
         if (!email || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            toast('Vui lòng nhập email khôi phục hợp lệ.');
+            toast(t('auth.recoveryEmailInvalid'));
             recEmailInput?.focus();
             return;
         }
@@ -65,10 +66,10 @@ function bindForgotInteractions(root, ctx) {
                 recHint.hidden = false;
                 recHint.className = 'auth-hint is-success';
                 recHint.textContent = res.devCode
-                    ? `Mã OTP thử nghiệm (dev): ${res.devCode}`
-                    : `Nếu email khôi phục hợp lệ, mã OTP đã được gửi tới ${email}.`;
+                    ? t('auth.otpDevCode', { code: res.devCode })
+                    : t('auth.recoveryOtpSent', { email });
             }
-            toast('Đã gửi yêu cầu mã OTP.');
+            toast(t('auth.recoveryOtpRequested'));
         } catch (err) {
             toast(err.message);
         } finally {
@@ -78,26 +79,25 @@ function bindForgotInteractions(root, ctx) {
 
     handle(root, ctx, async (f, b) => {
         if (f.id === 'forgot-backup-form') {
-            if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
+            if (b.password !== b.confirmPassword) throw Error(t('auth.pwMismatch'));
             await post('/account/password/recovery-reset', b);
-            toast('Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
+            toast(t('auth.pwChangedRelogin'));
             nav('/login', true);
             return;
         }
         await post('/account/password/request', b);
-        f.innerHTML =
-            '<p role="status">Nếu email thuộc tài khoản hợp lệ, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra cả thư rác.</p>';
+        f.innerHTML = `<p role="status">${esc(t('auth.resetLinkSent'))}</p>`;
     });
 }
 
 function mountVerifyEmail(root, ctx, code) {
     const { post, toast, nav } = ctx;
     root.innerHTML = accountFrame(
-        '<h1>Xác thực email</h1><p>Hoàn tất xác thực địa chỉ email của tài khoản hiện có.</p><button data-v2="verify" class="primary">Xác nhận địa chỉ email</button>'
+        `<h1>${esc(t('auth.verifyEmailTitle'))}</h1><p>${esc(t('auth.verifyEmailSub'))}</p><button data-v2="verify" class="primary">${esc(t('auth.verifyEmailBtn'))}</button>`
     );
     click(root, ctx, async () => {
         await post('/account/verify', { token: code });
-        toast('Email đã được xác thực.');
+        toast(t('auth.emailVerifiedToast'));
         nav('/settings?tab=security');
     });
 }
@@ -105,18 +105,18 @@ function mountVerifyEmail(root, ctx, code) {
 function mountResetPassword(root, ctx, code) {
     const { post, toast, nav } = ctx;
     root.innerHTML = accountFrame(
-        `<h1>Đặt lại mật khẩu</h1><p class="account-description">Chọn mật khẩu mới. Liên kết chỉ sử dụng một lần và có hiệu lực 30 phút.</p>
-        <form class="account-form">${passwordField('password', 'Mật khẩu mới', 'new-password') + passwordField('confirmPassword', 'Xác nhận mật khẩu', 'new-password')}<button type="submit" class="primary account-submit">Lưu mật khẩu mới</button></form><p class="account-switch">${link('/login', 'Quay lại đăng nhập')}</p>`,
+        `<h1>${esc(t('auth.resetTitle'))}</h1><p class="account-description">${esc(t('auth.resetSub'))}</p>
+        <form class="account-form">${passwordField('password', esc(t('auth.newPwLabel')), 'new-password', 8, t('auth.newPwLabel')) + passwordField('confirmPassword', esc(t('auth.confirmPwLabel')), 'new-password', 8, t('auth.confirmPwLabel'))}<button type="submit" class="primary account-submit">${esc(t('auth.saveNewPwBtn'))}</button></form><p class="account-switch">${link('/login', t('auth.backToLogin'))}</p>`,
         'login'
     );
     handle(root, ctx, async (_f, b) => {
-        if (b.password !== b.confirmPassword) throw Error('Mật khẩu xác nhận không khớp.');
+        if (b.password !== b.confirmPassword) throw Error(t('auth.pwMismatch'));
         await post('/account/password/reset', {
             password: b.password,
             confirmPassword: b.confirmPassword,
             token: code,
         });
-        toast('Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
+        toast(t('auth.pwChangedRelogin'));
         nav('/login', true);
     });
 }

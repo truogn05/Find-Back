@@ -1,9 +1,12 @@
+import { esc } from '../../components/ui.js';
+import { getLocale, t } from '../../utils/preferences.js';
+
 function script(src) {
     return new Promise((resolve, reject) => {
         const el = document.createElement('script');
         el.src = src;
         el.onload = resolve;
-        el.onerror = () => reject(Error('Không tải được dịch vụ xác thực.'));
+        el.onerror = () => reject(Error(t('auth.authScriptError')));
         document.head.append(el);
     });
 }
@@ -15,7 +18,7 @@ let google, turnstile;
 
 export async function googleButton(el, clientId, callback, onUnconfigured) {
     if (!el) return;
-    el.innerHTML = `<div class="auth-google-slot"><button type="button" class="auth-google-btn">${GOOGLE_G_SVG}<span>Tiếp tục với Google</span></button><div class="auth-gis-overlay" aria-hidden="true"></div></div>`;
+    el.innerHTML = `<div class="auth-google-slot"><button type="button" class="auth-google-btn">${GOOGLE_G_SVG}<span>${esc(t('auth.googleContinue'))}</span></button><div class="auth-gis-overlay" aria-hidden="true"></div></div>`;
 
     const btn = el.querySelector('.auth-google-btn');
     const overlay = el.querySelector('.auth-gis-overlay');
@@ -23,9 +26,7 @@ export async function googleButton(el, clientId, callback, onUnconfigured) {
     if (!clientId) {
         overlay.remove();
         btn.addEventListener('click', () => {
-            onUnconfigured?.(
-                'Đăng nhập Google chưa được kích hoạt (thiếu GOOGLE_CLIENT_ID trong .env).'
-            );
+            onUnconfigured?.(t('auth.googleUnavailable'));
         });
         return;
     }
@@ -54,7 +55,7 @@ export async function googleButton(el, clientId, callback, onUnconfigured) {
         size: 'large',
         width,
         text: 'continue_with',
-        locale: 'vi',
+        locale: getLocale(),
     });
 
     btn.addEventListener('click', () => {

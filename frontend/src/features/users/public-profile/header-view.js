@@ -1,12 +1,11 @@
 import { user } from '../../../services/api.js';
 import { esc } from '../../../components/ui.js';
 import { icon, initials, starIcon } from '../../../components/icons.js';
+import { formatDate, formatNumber, t } from '../../../utils/preferences.js';
 
 export function formatJoined(iso) {
-    if (!iso) return 'Gần đây';
-    const d = new Date(iso);
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    return `Tháng ${m}/${d.getFullYear()}`;
+    if (!iso) return t('profile.joinedRecent');
+    return formatDate(iso, { month: 'long', year: 'numeric' });
 }
 
 export function avatarHtml(avatarUrl, name) {
@@ -37,16 +36,16 @@ function renderHeroCoverSvg() {
 function renderHeroPrimaryAction(isOwn) {
     if (isOwn) {
         return `<button type="button" id="profile-edit-btn" class="primary fb-profile-cta-btn">
-            ${icon('edit', 'ico-xs', '2')}<span>Chỉnh sửa trang cá nhân</span>
+            ${icon('edit', 'ico-xs', '2')}<span>${esc(t('profile.editProfile'))}</span>
         </button>`;
     }
     if (user) {
         return `<button type="button" id="profile-chat-btn" class="primary fb-profile-cta-btn">
-            ${icon('messageSquare', 'ico-xs', '2')}<span>Nhắn tin ngay</span>
+            ${icon('messageSquare', 'ico-xs', '2')}<span>${esc(t('profile.messageNow'))}</span>
         </button>`;
     }
     return `<a href="/login?next=${encodeURIComponent(location.pathname)}" data-nav class="primary fb-profile-cta-btn">
-        ${icon('messageSquare', 'ico-xs', '2')}<span>Đăng nhập để nhắn tin</span>
+        ${icon('messageSquare', 'ico-xs', '2')}<span>${esc(t('profile.loginToMessage'))}</span>
     </a>`;
 }
 
@@ -63,32 +62,32 @@ export function renderProfileHero(p, { isOwn, handle, repDisplay }) {
                     </div>
                     <div class="fb-profile-id-meta">
                         <div class="fb-profile-name-row"><h1>${esc(p.displayName)}</h1></div>
-                        <p class="fb-profile-id-sub">${esc(handle)} · Tham gia ${esc(formatJoined(p.joinedAt))}</p>
+                        <p class="fb-profile-id-sub">${esc(handle)} · ${esc(t('profile.joinedAt', { date: formatJoined(p.joinedAt) }))}</p>
                     </div>
                 </div>
                 <div class="fb-profile-actions">
                     ${renderHeroPrimaryAction(isOwn)}
                     <button type="button" id="profile-share-btn" class="fb-util-btn fb-profile-share-btn">
-                        ${icon('share2', 'ico-xs', '2')}<span>Chia sẻ</span>
+                        ${icon('share2', 'ico-xs', '2')}<span>${esc(t('profile.share'))}</span>
                     </button>
                 </div>
             </div>
             <div class="fb-profile-stats">
                 <div class="fb-stat-box">
                     <div class="fb-stat-val fb-stat-val-sm">${esc(p.stats.address)}</div>
-                    <span class="fb-stat-label">Địa chỉ</span>
+                    <span class="fb-stat-label">${esc(t('profile.statAddress'))}</span>
                 </div>
                 <div class="fb-stat-box">
-                    <div class="fb-stat-val is-handover">${Number(p.stats.completedHandovers)}</div>
-                    <span class="fb-stat-label">Số lần bàn giao thành công</span>
+                    <div class="fb-stat-val is-handover">${esc(formatNumber(p.stats.completedHandovers))}</div>
+                    <span class="fb-stat-label">${esc(t('profile.statHandovers'))}</span>
                 </div>
                 <div class="fb-stat-box">
                     <div class="fb-stat-val is-star">${starIcon(true, 'ico-sm')}<span>${esc(repDisplay)}</span></div>
-                    <span class="fb-stat-label">Điểm uy tín</span>
+                    <span class="fb-stat-label">${esc(t('profile.statReputation'))}</span>
                 </div>
                 <div class="fb-stat-box">
-                    <div class="fb-stat-val is-report">${Number(p.stats.reportCount)}</div>
-                    <span class="fb-stat-label">Số lần bị báo cáo</span>
+                    <div class="fb-stat-val is-report">${esc(formatNumber(p.stats.reportCount))}</div>
+                    <span class="fb-stat-label">${esc(t('profile.statReports'))}</span>
                 </div>
             </div>
         </div>
@@ -98,14 +97,14 @@ export function renderProfileHero(p, { isOwn, handle, repDisplay }) {
 export function renderProfileSidebar(p) {
     const badgesHtml = p.badges.length
         ? p.badges.map((b) => `<span class="fb-tag-pill">${esc(b)}</span>`).join('')
-        : '<span class="fb-tag-pill is-neutral">Thành viên cộng đồng</span>';
+        : `<span class="fb-tag-pill is-neutral">${esc(t('profile.communityMember'))}</span>`;
     return `<aside class="fb-profile-aside">
         <div class="fb-card">
-            <h2 class="fb-profile-side-title">Giới thiệu</h2>
-            <p class="fb-profile-bio">${esc(p.bio || 'Thành viên chưa thêm mô tả giới thiệu.')}</p>
+            <h2 class="fb-profile-side-title">${esc(t('profile.aboutTitle'))}</h2>
+            <p class="fb-profile-bio">${esc(p.bio || t('profile.noBio'))}</p>
         </div>
         <div class="fb-card">
-            <h2 class="fb-profile-side-title fb-profile-side-title-badges">Huy hiệu tin cậy</h2>
+            <h2 class="fb-profile-side-title fb-profile-side-title-badges">${esc(t('profile.badgesTitle'))}</h2>
             <div class="fb-tag-pills">${badgesHtml}</div>
         </div>
     </aside>`;

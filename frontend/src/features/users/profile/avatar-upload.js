@@ -3,7 +3,7 @@ import { esc } from '../../../components/ui.js';
 import { icon } from '../../../components/icons.js';
 import { toast } from '../../../components/toast.js';
 import { header } from '../../../layouts/header.js';
-import { writeSettingsCache } from '../../../utils/preferences.js';
+import { t, writeSettingsCache } from '../../../utils/preferences.js';
 import {
     renderAvatarMarkup,
     renderProfileAvatar,
@@ -18,7 +18,7 @@ async function compressAvatar(file) {
         const img = await new Promise((resolve, reject) => {
             const el = new Image();
             el.onload = () => resolve(el);
-            el.onerror = () => reject(new Error('Không thể đọc tệp ảnh.'));
+            el.onerror = () => reject(new Error(t('profile.avatarReadError')));
             el.src = objectUrl;
         });
         const size = 256;
@@ -37,8 +37,8 @@ async function compressAvatar(file) {
 }
 
 function buildAvatarGridHtml(items, userInitials) {
-    const uploadTile = `<button type="button" class="avatar-picker-tile avatar-picker-upload" data-avatar-action="upload" aria-label="Tải ảnh lên">${icon('upload', 'ico-md', '1.8')}<span>Tải ảnh</span></button>`;
-    const defaultTile = `<button type="button" class="avatar-picker-tile avatar-picker-default" data-avatar-value="" aria-label="Ảnh mặc định"><span class="avatar-picker-default-initials">${esc(userInitials)}</span></button>`;
+    const uploadTile = `<button type="button" class="avatar-picker-tile avatar-picker-upload" data-avatar-action="upload" aria-label="${esc(t('profile.uploadAvatarAria'))}">${icon('upload', 'ico-md', '1.8')}<span>${esc(t('profile.uploadLabel'))}</span></button>`;
+    const defaultTile = `<button type="button" class="avatar-picker-tile avatar-picker-default" data-avatar-value="" aria-label="${esc(t('profile.defaultAvatar'))}"><span class="avatar-picker-default-initials">${esc(userInitials)}</span></button>`;
     const presetTiles = items
         .map((item) => {
             const label = item.label || item.id;
@@ -70,8 +70,8 @@ export function mountAvatarPicker(root, ctx, signal) {
         if (previewBox) previewBox.innerHTML = renderAvatarMarkup(draftAvatar, getInitials());
         if (previewLabel) {
             previewLabel.textContent = !draftAvatar
-                ? 'Ảnh mặc định'
-                : presetLabels.get(draftAvatar) || 'Ảnh tải lên từ thiết bị';
+                ? t('profile.defaultAvatar')
+                : presetLabels.get(draftAvatar) || t('profile.uploadedFromDevice');
         }
         const isUpload = draftAvatar.startsWith('data:image/');
         for (const tile of grid.querySelectorAll('.avatar-picker-tile')) {
@@ -83,7 +83,7 @@ export function mountAvatarPicker(root, ctx, signal) {
         }
         if (saveBtn) {
             saveBtn.disabled = isSaving || draftAvatar === savedAvatar;
-            saveBtn.textContent = isSaving ? 'Đang lưu…' : 'Thay đổi';
+            saveBtn.textContent = isSaving ? t('profile.saving') : t('profile.applyChange');
         }
     };
 
@@ -144,7 +144,7 @@ export function mountAvatarPicker(root, ctx, signal) {
             const file = fileInput.files?.[0];
             if (!file) return;
             if (file.size > 2 * 1024 * 1024) {
-                toast('Ảnh đại diện tối đa 2MB.');
+                toast(t('profile.avatarTooLarge'));
                 fileInput.value = '';
                 return;
             }
@@ -177,7 +177,7 @@ export function mountAvatarPicker(root, ctx, signal) {
                 if (box) box.innerHTML = renderProfileAvatar(res.data);
                 syncSidebarIdentity(res.data);
                 header();
-                toast(savedAvatar ? 'Đã cập nhật ảnh đại diện.' : 'Đã khôi phục ảnh đại diện mặc định.');
+                toast(savedAvatar ? t('profile.avatarUpdated') : t('profile.avatarReset'));
                 if (dialog.open) dialog.close();
             } catch (err) {
                 toast(err.message);

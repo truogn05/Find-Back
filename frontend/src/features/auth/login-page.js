@@ -1,4 +1,6 @@
 import { esc } from '../../components/ui.js';
+import { icon } from '../../components/icons.js';
+import { t } from '../../utils/preferences.js';
 
 const ICONS = {
     shieldCheck:
@@ -19,25 +21,26 @@ const REQ_MARK = '<span class="auth-required-mark">*</span>';
 function renderSocialFooter(isReg, showSocial) {
     if (!showSocial) return '';
     const prompt = isReg
-        ? 'Đã có tài khoản? <a href="/login" data-nav>Đăng nhập ngay</a>'
-        : 'Chưa có tài khoản? <a href="/register" data-nav>Đăng ký ngay</a>';
-    return `<div class="auth-divider"><span>Hoặc tiếp tục bằng</span></div><div id="google-login"></div><div class="auth-card-footer">${prompt}</div>`;
+        ? `${esc(t('auth.hasAccount'))} <a href="/login" data-nav>${esc(t('auth.loginNow'))}</a>`
+        : `${esc(t('auth.noAccount'))} <a href="/register" data-nav>${esc(t('auth.registerNow'))}</a>`;
+    return `<div class="auth-divider"><span>${esc(t('auth.orContinueWith'))}</span></div><div id="google-login"></div><div class="auth-card-footer">${prompt}</div>`;
 }
 
 export function accountFrame(content, mode = '', { showSocial = false } = {}) {
     const isReg = mode === 'register' || mode === true;
     const isLogin = mode === 'login' || mode === false;
+    const chk = icon('check', 'ico-xs', '2');
     return `<section class="account-layout">
         <aside class="account-intro">
-            <img src="/images/findback-community.svg" alt="Minh họa cộng đồng và vị trí đồ thất lạc" width="550" height="350">
-            <h2>Cùng FindBack đưa đồ thất lạc trở về với chủ nhân</h2>
-            <p>Tìm kiếm bằng hình ảnh, kết nối qua bản đồ và trao đổi an toàn với cộng đồng.</p>
-            <div class="account-values"><span>✓ Kết nối</span><span>✓ Bảo vệ thông tin</span><span>✓ Xác minh bàn giao</span></div>
+            <img src="/images/findback-community.svg" alt="${esc(t('auth.introAlt'))}" width="550" height="350">
+            <h2>${esc(t('auth.introTitle'))}</h2>
+            <p>${esc(t('auth.introDesc'))}</p>
+            <div class="account-values"><span>${chk} ${esc(t('auth.valConnect'))}</span><span>${chk} ${esc(t('auth.valPrivacy'))}</span><span>${chk} ${esc(t('auth.valVerify'))}</span></div>
         </aside>
         <div class="auth-card">
             <div class="auth-tabs" role="tablist">
-                <a href="/login" data-nav role="tab" aria-selected="${isLogin}" class="auth-tab ${isLogin ? 'is-active' : ''}">ĐĂNG NHẬP</a>
-                <a href="/register" data-nav role="tab" aria-selected="${isReg}" class="auth-tab ${isReg ? 'is-active' : ''}">ĐĂNG KÝ</a>
+                <a href="/login" data-nav role="tab" aria-selected="${isLogin}" class="auth-tab ${isLogin ? 'is-active' : ''}">${esc(t('auth.tabLogin'))}</a>
+                <a href="/register" data-nav role="tab" aria-selected="${isReg}" class="auth-tab ${isReg ? 'is-active' : ''}">${esc(t('auth.tabRegister'))}</a>
             </div>
             <div class="auth-card-body">
                 ${content}
@@ -54,31 +57,31 @@ export function passwordField(
     min = 8,
     placeholder = title
 ) {
-    return `<div class="auth-field"><label class="auth-field-label" for="auth-${name}">${title}</label><div class="auth-input-wrap has-trailing"><span class="auth-input-icon">${ICONS.lock}</span><input id="auth-${name}" name="${name}" type="password" required minlength="${min}" maxlength="128" autocomplete="${autocomplete}" placeholder="${placeholder}"><button type="button" class="auth-eye-btn" data-toggle-pw="auth-${name}" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eyeOff}</button></div></div>`;
+    return `<div class="auth-field"><label class="auth-field-label" for="auth-${name}">${title}</label><div class="auth-input-wrap has-trailing"><span class="auth-input-icon">${ICONS.lock}</span><input id="auth-${name}" name="${name}" type="password" required minlength="${min}" maxlength="128" autocomplete="${autocomplete}" placeholder="${esc(placeholder)}"><button type="button" class="auth-eye-btn" data-toggle-pw="auth-${name}" aria-label="${esc(t('auth.togglePwAria'))}">${ICONS.eyeOff}</button></div></div>`;
 }
 
 function loginFields() {
-    return `<div class="auth-card-header"><h1>Chào mừng trở lại</h1><p>Đăng nhập để quản lý tin đăng và yêu cầu nhận đồ.</p></div><form class="auth-form" data-form="login" novalidate><div class="auth-field"><label class="auth-field-label" for="auth-identifier">Email/Username</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.mail}</span><input id="auth-identifier" name="identifier" type="text" required maxlength="254" autocomplete="username" placeholder="Nhập email hoặc tên đăng nhập của bạn"></div></div>${passwordField('password', 'Mật khẩu', 'current-password', 1, 'Nhập mật khẩu')}<div id="mfa-fallback-box"></div><div class="auth-utility-row"><label class="auth-checkbox"><input type="checkbox" name="remember"><span>Ghi nhớ đăng nhập</span></label><a href="/forgot-password" data-nav class="auth-link">Quên mật khẩu?</a></div><p class="account-error" role="alert" hidden></p><button type="submit" class="auth-cta">Đăng nhập</button></form>`;
+    return `<div class="auth-card-header"><h1>${esc(t('auth.loginTitle'))}</h1><p>${esc(t('auth.loginSub'))}</p></div><form class="auth-form" data-form="login" novalidate><div class="auth-field"><label class="auth-field-label" for="auth-identifier">${esc(t('auth.identifierLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.mail}</span><input id="auth-identifier" name="identifier" type="text" required maxlength="254" autocomplete="username" placeholder="${esc(t('auth.identifierPh'))}"></div></div>${passwordField('password', esc(t('auth.passwordLabel')), 'current-password', 1, t('auth.passwordPh'))}<div id="mfa-fallback-box"></div><div class="auth-utility-row"><label class="auth-checkbox"><input type="checkbox" name="remember"><span>${esc(t('auth.rememberMe'))}</span></label><a href="/forgot-password" data-nav class="auth-link">${esc(t('auth.forgotPassword'))}</a></div><p class="account-error" role="alert" hidden></p><button type="submit" class="auth-cta">${esc(t('auth.loginBtn'))}</button></form>`;
 }
 
 function registerFields() {
-    return `<div class="auth-card-header"><h1>Tạo tài khoản mới</h1><p>Xác thực email bằng mã OTP để tiếp tục hoàn tất thông tin tài khoản.</p></div><form class="auth-form" data-form="register" novalidate><div class="auth-field"><label class="auth-field-label" for="auth-reg-email">Email</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.mail}</span><input id="auth-reg-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="Nhập email của bạn"></div></div><div class="auth-field"><label class="auth-field-label" for="auth-otp">Mã xác nhận OTP qua email</label><div class="auth-otp-row"><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.shield}</span><input id="auth-otp" name="otpCode" type="text" inputmode="numeric" pattern="\\d{6}" maxlength="6" minlength="6" required autocomplete="one-time-code" placeholder="Nhập mã 6 chữ số OTP"></div><button type="button" class="auth-otp-btn" id="send-register-otp">Gửi mã OTP</button></div><div class="auth-hint" id="otp-status">Nhấn "Gửi mã OTP" để nhận mã xác thực qua email của bạn.</div></div><div id="turnstile-box"></div><p class="account-error" role="alert" hidden></p><button type="submit" class="auth-cta">Tiếp tục</button></form>`;
+    return `<div class="auth-card-header"><h1>${esc(t('auth.registerTitle'))}</h1><p>${esc(t('auth.registerSub'))}</p></div><form class="auth-form" data-form="register" novalidate><div class="auth-field"><label class="auth-field-label" for="auth-reg-email">${esc(t('auth.emailLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.mail}</span><input id="auth-reg-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="${esc(t('auth.emailPh'))}"></div></div><div class="auth-field"><label class="auth-field-label" for="auth-otp">${esc(t('auth.otpLabel'))}</label><div class="auth-otp-row"><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.shield}</span><input id="auth-otp" name="otpCode" type="text" inputmode="numeric" pattern="\\d{6}" maxlength="6" minlength="6" required autocomplete="one-time-code" placeholder="${esc(t('auth.otpPh'))}"></div><button type="button" class="auth-otp-btn" id="send-register-otp">${esc(t('auth.sendOtp'))}</button></div><div class="auth-hint" id="otp-status">${esc(t('auth.otpHintIdle'))}</div></div><div id="turnstile-box"></div><p class="account-error" role="alert" hidden></p><button type="submit" class="auth-cta">${esc(t('auth.continueBtn'))}</button></form>`;
 }
 
 function registerLocationFields(today) {
     return `<div class="onboarding-grid-2">
-        <div class="auth-field"><label class="auth-field-label" for="reg-birth">Ngày sinh ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.calendar}</span><input id="reg-birth" name="birthDate" type="date" required max="${today}" value="2000-01-01" autocomplete="bday"></div></div>
-        <div class="auth-field"><label class="auth-field-label" for="reg-province-select">Tỉnh / Thành phố ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><select id="reg-province-select" name="provinceId" required><option value="">-- Chọn Tỉnh / Thành phố --</option></select></div></div>
+        <div class="auth-field"><label class="auth-field-label" for="reg-birth">${esc(t('auth.birthDateLabel'))} ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.calendar}</span><input id="reg-birth" name="birthDate" type="date" required max="${today}" value="2000-01-01" autocomplete="bday"></div></div>
+        <div class="auth-field"><label class="auth-field-label" for="reg-province-select">${esc(t('auth.provinceLabel'))} ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><select id="reg-province-select" name="provinceId" required><option value="">${esc(t('auth.selectProvincePh'))}</option></select></div></div>
     </div>
-    <div class="auth-field ward-picker"><label class="auth-field-label" for="reg-ward-search">Phường / Xã ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><input id="reg-ward-search" type="text" required autocomplete="off" placeholder="Chọn Tỉnh/Thành phố trước…" disabled></div><input type="hidden" name="ward" id="reg-ward-value"><div class="ward-picker-list" id="reg-ward-list" hidden role="listbox" aria-label="Danh sách xã phường"></div></div>`;
+    <div class="auth-field ward-picker"><label class="auth-field-label" for="reg-ward-search">${esc(t('auth.wardLabel'))} ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><input id="reg-ward-search" type="text" required autocomplete="off" placeholder="${esc(t('auth.wardSelectProvFirst'))}" disabled></div><input type="hidden" name="ward" id="reg-ward-value"><div class="ward-picker-list" id="reg-ward-list" hidden role="listbox" aria-label="${esc(t('auth.wardListAria'))}"></div></div>`;
 }
 
 function registerOptionalFields() {
-    return `<div class="onboarding-section-title">Thông tin tùy chọn</div>
-    <div class="auth-field"><label class="auth-field-label" for="reg-address-detail">Địa chỉ chi tiết (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><input id="reg-address-detail" name="addressDetail" type="text" maxlength="200" placeholder="Số nhà, tên đường, ngõ/xóm…"></div></div>
+    return `<div class="onboarding-section-title">${esc(t('auth.optionalSection'))}</div>
+    <div class="auth-field"><label class="auth-field-label" for="reg-address-detail">${esc(t('auth.addressDetailLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><input id="reg-address-detail" name="addressDetail" type="text" maxlength="200" placeholder="${esc(t('auth.addressDetailPh'))}"></div></div>
     <div class="onboarding-grid-2">
-        <div class="auth-field"><label class="auth-field-label" for="reg-gender">Giới tính (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><select id="reg-gender" name="gender"><option value="">Chưa chọn</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></div></div>
-        <div class="auth-field"><label class="auth-field-label" for="reg-phone">Số điện thoại (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.phone}</span><input id="reg-phone" name="phone" type="tel" maxlength="20" placeholder="Ví dụ: 0912345678"></div></div>
+        <div class="auth-field"><label class="auth-field-label" for="reg-gender">${esc(t('auth.genderLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><select id="reg-gender" name="gender"><option value="">${esc(t('auth.genderUnset'))}</option><option value="MALE">${esc(t('auth.genderMale'))}</option><option value="FEMALE">${esc(t('auth.genderFemale'))}</option><option value="OTHER">${esc(t('auth.genderOther'))}</option></select></div></div>
+        <div class="auth-field"><label class="auth-field-label" for="reg-phone">${esc(t('auth.phoneLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.phone}</span><input id="reg-phone" name="phone" type="tel" maxlength="20" placeholder="${esc(t('auth.phonePh'))}"></div></div>
     </div>`;
 }
 
@@ -93,35 +96,35 @@ export function registerComplete(email = '') {
 
     const pwField = passwordField(
         'password',
-        'Mật khẩu ' + REQ_MARK,
+        esc(t('auth.passwordLabel')) + ' ' + REQ_MARK,
         'new-password',
         8,
-        'Tạo mật khẩu (tối thiểu 8 ký tự)'
+        t('auth.newPwPh')
     );
     const confirmPwField = passwordField(
         'confirmPassword',
-        'Xác nhận mật khẩu ' + REQ_MARK,
+        esc(t('auth.confirmPwLabel')) + ' ' + REQ_MARK,
         'new-password',
         8,
-        'Nhập lại mật khẩu'
+        t('auth.confirmPwPh')
     );
 
     return `<div class="onboarding-wrap"><section class="onboarding-card">
-        <div class="onboarding-badge">${ICONS.shieldCheck}<span>Email đã xác thực: ${esc(email)}</span></div>
-        <h1>Hoàn tất thông tin tài khoản</h1>
-        <p>Thiết lập mật khẩu và thông tin cá nhân để hoàn tất đăng ký tài khoản FindBack.</p>
+        <div class="onboarding-badge">${ICONS.shieldCheck}<span>${esc(t('auth.verifiedEmailBadge', { email }))}</span></div>
+        <h1>${esc(t('auth.regCompleteTitle'))}</h1>
+        <p>${esc(t('auth.regCompleteSub'))}</p>
         <form class="auth-form" data-form="register-complete" novalidate>
             ${pwField}
             ${confirmPwField}
             <div class="onboarding-grid-2">
-                <div class="auth-field"><label class="auth-field-label" for="reg-display-name">Tên hiển thị ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><input id="reg-display-name" name="displayName" required minlength="2" maxlength="80" value="${esc(suggestedName)}" placeholder="Ví dụ: Nguyễn Minh An"></div></div>
-                <div class="auth-field"><label class="auth-field-label" for="reg-username">Tên đăng nhập ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.at}</span><input id="reg-username" name="username" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(suggestedUsername)}" placeholder="Ví dụ: minh.an2026"></div></div>
+                <div class="auth-field"><label class="auth-field-label" for="reg-display-name">${esc(t('auth.displayNameLabel'))} ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><input id="reg-display-name" name="displayName" required minlength="2" maxlength="80" value="${esc(suggestedName)}" placeholder="${esc(t('auth.displayNamePh'))}"></div></div>
+                <div class="auth-field"><label class="auth-field-label" for="reg-username">${esc(t('auth.usernameLabel'))} ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.at}</span><input id="reg-username" name="username" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(suggestedUsername)}" placeholder="${esc(t('auth.usernamePh'))}"></div></div>
             </div>
-            <div class="auth-hint auth-hint--tight">Tên đăng nhập gồm 3–30 ký tự (a-z, 0-9, ., _, -), dùng thay email khi đăng nhập.</div>
+            <div class="auth-hint auth-hint--tight">${esc(t('auth.usernameHint'))}</div>
             ${registerLocationFields(today)}
             ${registerOptionalFields()}
             <p class="account-error" role="alert" hidden></p>
-            <button type="submit" class="auth-cta">Hoàn tất đăng ký</button>
+            <button type="submit" class="auth-cta">${esc(t('auth.completeRegBtn'))}</button>
         </form>
     </section></div>`;
 }
@@ -141,25 +144,27 @@ export function onboarding(u) {
             .replace(/[^a-z0-9._-]/g, '')
             .slice(0, 24);
     const suggestedName =
-        u?.displayName && u.displayName !== 'Thành viên' ? u.displayName : suggestedUsername || '';
+        u?.displayName && u.displayName !== 'Thành viên' && u.displayName !== 'Member'
+            ? u.displayName
+            : suggestedUsername || '';
     const g = u?.gender;
 
     return `<div class="onboarding-wrap"><section class="onboarding-card">
-        <div class="onboarding-badge">${ICONS.shieldCheck}<span>Email đã xác thực: ${esc(u?.email || '')}</span></div>
-        <h1>Hoàn thiện thông tin tài khoản</h1>
-        <p>Điền thông tin cơ bản để cộng đồng nhận diện bạn và hỗ trợ đăng nhập thuận tiện hơn.</p>
+        <div class="onboarding-badge">${ICONS.shieldCheck}<span>${esc(t('auth.verifiedEmailBadge', { email: u?.email || '' }))}</span></div>
+        <h1>${esc(t('auth.onboardingTitle'))}</h1>
+        <p>${esc(t('auth.onboardingSub'))}</p>
         <form class="auth-form" data-form="onboarding" novalidate>
-            <div class="auth-field"><label class="auth-field-label" for="ob-display-name">Tên hiển thị ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><input id="ob-display-name" name="displayName" required minlength="2" maxlength="80" value="${esc(suggestedName)}" placeholder="Ví dụ: Nguyễn Minh An"></div></div>
-            <div class="auth-field"><label class="auth-field-label" for="ob-username">Tên đăng nhập ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.at}</span><input id="ob-username" name="username" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(suggestedUsername)}" placeholder="Ví dụ: minh.an2026"></div><div class="auth-hint">Có thể dùng tên đăng nhập này thay email khi đăng nhập (3–30 ký tự: a-z, 0-9, ., _, -).</div></div>
-            <div class="onboarding-section-title">Thông tin tùy chọn</div>
+            <div class="auth-field"><label class="auth-field-label" for="ob-display-name">${esc(t('auth.displayNameLabel'))} ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><input id="ob-display-name" name="displayName" required minlength="2" maxlength="80" value="${esc(suggestedName)}" placeholder="${esc(t('auth.displayNamePh'))}"></div></div>
+            <div class="auth-field"><label class="auth-field-label" for="ob-username">${esc(t('auth.usernameLabel'))} ${REQ_MARK}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.at}</span><input id="ob-username" name="username" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" value="${esc(suggestedUsername)}" placeholder="${esc(t('auth.usernamePh'))}"></div><div class="auth-hint">${esc(t('auth.usernameHintOnboarding'))}</div></div>
+            <div class="onboarding-section-title">${esc(t('auth.optionalSection'))}</div>
             <div class="onboarding-grid-2">
-                <div class="auth-field"><label class="auth-field-label" for="ob-gender">Giới tính (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><select id="ob-gender" name="gender"><option value="">Chưa chọn</option><option value="MALE"${g === 'MALE' ? ' selected' : ''}>Nam</option><option value="FEMALE"${g === 'FEMALE' ? ' selected' : ''}>Nữ</option><option value="OTHER"${g === 'OTHER' ? ' selected' : ''}>Khác</option></select></div></div>
-                <div class="auth-field"><label class="auth-field-label" for="ob-phone">Số điện thoại (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.phone}</span><input id="ob-phone" name="phone" type="tel" maxlength="20" value="${esc(u?.phone || '')}" placeholder="Ví dụ: 0912345678"></div></div>
+                <div class="auth-field"><label class="auth-field-label" for="ob-gender">${esc(t('auth.genderLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.user}</span><select id="ob-gender" name="gender"><option value="">${esc(t('auth.genderUnset'))}</option><option value="MALE"${g === 'MALE' ? ' selected' : ''}>${esc(t('auth.genderMale'))}</option><option value="FEMALE"${g === 'FEMALE' ? ' selected' : ''}>${esc(t('auth.genderFemale'))}</option><option value="OTHER"${g === 'OTHER' ? ' selected' : ''}>${esc(t('auth.genderOther'))}</option></select></div></div>
+                <div class="auth-field"><label class="auth-field-label" for="ob-phone">${esc(t('auth.phoneLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.phone}</span><input id="ob-phone" name="phone" type="tel" maxlength="20" value="${esc(u?.phone || '')}" placeholder="${esc(t('auth.phonePh'))}"></div></div>
             </div>
-            <div class="auth-field"><label class="auth-field-label" for="ob-address">Địa chỉ / Khu vực thường hoạt động (Tùy chọn)</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><input id="ob-address" name="address" maxlength="200" value="${esc(u?.address || '')}" placeholder="Ví dụ: Hai Bà Trưng, Hà Nội"></div></div>
+            <div class="auth-field"><label class="auth-field-label" for="ob-address">${esc(t('auth.obAddressLabel'))}</label><div class="auth-input-wrap"><span class="auth-input-icon">${ICONS.pin}</span><input id="ob-address" name="address" maxlength="200" value="${esc(u?.address || '')}" placeholder="${esc(t('auth.obAddressPh'))}"></div></div>
             <p class="account-error" role="alert" hidden></p>
-            <button type="submit" class="auth-cta">Hoàn tất và bắt đầu</button>
+            <button type="submit" class="auth-cta">${esc(t('auth.obCompleteBtn'))}</button>
         </form>
-        <div class="onboarding-skip-row"><a href="/" data-nav class="auth-link">Bổ sung sau, vào trang chủ</a></div>
+        <div class="onboarding-skip-row"><a href="/" data-nav class="auth-link">${esc(t('auth.obSkip'))}</a></div>
     </section></div>`;
 }

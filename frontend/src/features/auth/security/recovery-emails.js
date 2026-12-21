@@ -1,4 +1,4 @@
-import { writeSettingsCache } from '../../../utils/preferences.js';
+import { t, writeSettingsCache } from '../../../utils/preferences.js';
 import { renderRecoveryListHtml, startCooldown } from './panel-view.js';
 
 export function wireRecoveryEmails(panelRoot, { ctx, api, post, toast, s, getRecoveryEmails, setRecoveryEmails, syncForgotOptions, signal, trackTimer }) {
@@ -35,8 +35,8 @@ export function wireRecoveryEmails(panelRoot, { ctx, api, post, toast, s, getRec
             recModalHint.hidden = false;
             recModalHint.className = 'auth-hint is-success';
             recModalHint.textContent = res.devCode
-                ? `Mã OTP thử nghiệm (dev): ${res.devCode}`
-                : `Đã gửi mã OTP tới ${email}.`;
+                ? t('auth.otpDevCode', { code: res.devCode })
+                : t('auth.recOtpSent', { email });
         }
         return res;
     };
@@ -44,7 +44,7 @@ export function wireRecoveryEmails(panelRoot, { ctx, api, post, toast, s, getRec
     recAddBtn?.addEventListener('click', async () => {
         const email = (recEmailInput?.value || '').trim().toLowerCase();
         if (!email || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            toast('Vui lòng nhập email khôi phục hợp lệ.');
+            toast(t('auth.recoveryEmailInvalid'));
             return recEmailInput?.focus();
         }
         recAddBtn.disabled = true;
@@ -52,8 +52,8 @@ export function wireRecoveryEmails(panelRoot, { ctx, api, post, toast, s, getRec
             const res = await sendOtp(email);
             recModalForm?.reset();
             if (recOtpModal?.isConnected && !recOtpModal.open) recOtpModal.showModal();
-            startCooldown(recModalResend, 'Gửi lại', res.cooldownSeconds || 60, trackTimer);
-            toast('Đã gửi mã OTP xác nhận.');
+            startCooldown(recModalResend, t('auth.recResendLabel'), res.cooldownSeconds || 60, trackTimer);
+            toast(t('auth.recOtpSentToast'));
         } catch (err) {
             toast(err.message);
         } finally {
@@ -66,8 +66,8 @@ export function wireRecoveryEmails(panelRoot, { ctx, api, post, toast, s, getRec
         recModalResend.disabled = true;
         try {
             const res = await sendOtp(pendingEmail);
-            startCooldown(recModalResend, 'Gửi lại', res.cooldownSeconds || 60, trackTimer);
-            toast('Đã gửi lại mã OTP.');
+            startCooldown(recModalResend, t('auth.recResendLabel'), res.cooldownSeconds || 60, trackTimer);
+            toast(t('auth.recOtpResentToast'));
         } catch (err) {
             recModalResend.disabled = false;
             toast(err.message);
@@ -85,7 +85,7 @@ export function wireRecoveryEmails(panelRoot, { ctx, api, post, toast, s, getRec
             const res = await api('/account/recovery-emails/' + rmBtn.dataset.removeRecovery, 'DELETE');
             setRecoveryEmails(Array.isArray(res.data?.recoveryEmails) ? res.data.recoveryEmails : []);
             refreshList();
-            toast('Đã xóa tài khoản khôi phục.');
+            toast(t('auth.secRecoveryRemoved'));
         } catch (err) {
             toast(err.message);
             rmBtn.disabled = false;

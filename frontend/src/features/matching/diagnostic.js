@@ -1,11 +1,12 @@
 import { embed } from './embedder.js';
+import { t } from '../../utils/preferences.js';
 const form = document.querySelector('#check'),
     out = document.querySelector('#out');
 form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('button');
     btn.disabled = true;
-    out.textContent = 'Đang tải và suy luận thật…';
+    out.textContent = t('diagnostic.running');
     try {
         const a = document.querySelector('#a').files[0],
             b = document.querySelector('#b').files[0],
@@ -26,13 +27,13 @@ form.addEventListener('submit', async (e) => {
                 secondRunMs: Math.round(t2 - t1),
                 cosine: cos,
                 visualScore: (cos + 1) / 2,
-                notice: 'Chỉ kiểm tra khả năng chạy; không chứng minh chất lượng nhận diện.',
+                notice: t('diagnostic.notice'),
             },
             null,
             2
         );
     } catch (e) {
-        out.textContent = 'FAIL_REAL_INFERENCE: ' + e.message;
+        out.textContent = t('diagnostic.failed', { message: e.message });
     } finally {
         btn.disabled = false;
     }
