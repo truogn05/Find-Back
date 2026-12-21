@@ -1,40 +1,41 @@
 import { api } from '../../../services/api.js';
 import { esc, numberedPager } from '../../../components/ui.js';
 import { icon } from '../../../components/icons.js';
+import { formatNumber, t } from '../../../utils/preferences.js';
 import { auditTagLabel, formatDateTime } from './shared.js';
 
 function renderAuditShell() {
     return `<div class="adm-page">
-        <div class="adm-head"><div><h1>Nhật ký hệ thống</h1><p>Lưu vết toàn bộ thao tác phân quyền, khóa/xóa tài khoản và xử lý báo cáo của quản trị viên.</p></div></div>
+        <div class="adm-head"><div><h1>${esc(t('admin.auditTitle'))}</h1><p>${esc(t('admin.auditSub'))}</p></div></div>
         <div class="explore-layout">
             <aside class="explore-sidebar">
                 <div class="explore-sidebar-head">
-                    <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>Bộ lọc nhật ký</span></h2>
-                    <button type="button" class="explore-reset-btn" id="adm-audit-reset">Xóa lọc</button>
+                    <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>${esc(t('admin.filterAudit'))}</span></h2>
+                    <button type="button" class="explore-reset-btn" id="adm-audit-reset">${esc(t('admin.clearFilters'))}</button>
                 </div>
                 <div class="explore-filter-group explore-filter-group--first">
-                    <span class="explore-filter-label">Từ khóa</span>
-                    <div class="explore-search-input-wrap">${icon('search', 'ico-sm')}<input id="adm-a-q" type="text" placeholder="Hành động, lý do, người thực hiện..."></div>
+                    <span class="explore-filter-label">${esc(t('admin.keywordLabel'))}</span>
+                    <div class="explore-search-input-wrap">${icon('search', 'ico-sm')}<input id="adm-a-q" type="text" placeholder="${esc(t('admin.searchAuditPh'))}"></div>
                 </div>
                 <div class="explore-filter-group">
-                    <span class="explore-filter-label">Nhóm đối tượng</span>
-                    <select id="adm-a-type" aria-label="Nhóm đối tượng">
-                        <option value="">Tất cả nhóm</option>
-                        <option value="USER">Tài khoản &amp; Phân quyền</option>
-                        <option value="USER_REPORT">Báo cáo người dùng</option>
-                        <option value="reports">Báo cáo bài đăng</option>
-                        <option value="disputes">Tranh chấp bàn giao</option>
-                        <option value="POST">Bài đăng</option>
+                    <span class="explore-filter-label">${esc(t('admin.targetGroupLabel'))}</span>
+                    <select id="adm-a-type" aria-label="${esc(t('admin.targetGroupLabel'))}">
+                        <option value="">${esc(t('admin.targetAll'))}</option>
+                        <option value="USER">${esc(t('admin.targetUser'))}</option>
+                        <option value="USER_REPORT">${esc(t('admin.targetUserReport'))}</option>
+                        <option value="reports">${esc(t('admin.targetReports'))}</option>
+                        <option value="disputes">${esc(t('admin.targetDisputes'))}</option>
+                        <option value="POST">${esc(t('admin.targetPost'))}</option>
                     </select>
                 </div>
                 <div class="explore-filter-group">
-                    <span class="explore-filter-label">Khoảng thời gian</span>
-                    <div class="explore-date-stack"><label>Từ ngày<input id="adm-a-from" type="date"></label><label>Đến ngày<input id="adm-a-to" type="date"></label></div>
+                    <span class="explore-filter-label">${esc(t('admin.dateRangeLabel'))}</span>
+                    <div class="explore-date-stack"><label>${esc(t('admin.dateFrom'))}<input id="adm-a-from" type="date"></label><label>${esc(t('admin.dateTo'))}<input id="adm-a-to" type="date"></label></div>
                 </div>
             </aside>
             <section class="adm-content-col">
                 <div class="adm-table-card">
-                    <div class="adm-table-meta"><span id="adm-a-count">Đang tải nhật ký…</span></div>
+                    <div class="adm-table-meta"><span id="adm-a-count">${esc(t('admin.loadingAudit'))}</span></div>
                     <div id="adm-a-list"></div>
                 </div>
                 <div id="adm-a-pager"></div>
@@ -44,13 +45,14 @@ function renderAuditShell() {
 }
 
 function renderAuditRow(a) {
+    const actor = a.actor_email || a.actor_name || t('admin.systemActor');
     return `<div class="adm-audit-full-row">
         <div class="adm-audit-full-body">
             <div class="adm-audit-head-line">
                 <span class="adm-kind-pill">${esc(auditTagLabel(a.target_type, a.action))}</span>
                 <strong class="adm-row-title-inline">${esc(a.reason || a.action)}</strong>
             </div>
-            <small class="adm-row-meta">Thực hiện bởi: ${esc(a.actor_email || a.actor_name || 'Hệ thống')} · Thao tác: ${esc(a.action)}</small>
+            <small class="adm-row-meta">${esc(t('admin.auditMeta', { actor, action: a.action }))}</small>
         </div>
         <span class="adm-audit-time">${esc(formatDateTime(a.created_at))}</span>
     </div>`;
@@ -82,11 +84,11 @@ export async function mountAudit(root, ctx) {
         if (disposed) return;
         const rows = res.data || [];
         const meta = res.meta || { page: 1, totalPages: 1, total: rows.length };
-        if (countEl) countEl.textContent = `Hiển thị ${rows.length} / ${meta.total} bản ghi nhật ký`;
+        if (countEl) countEl.textContent = t('admin.auditCount', { shown: formatNumber(rows.length), total: formatNumber(meta.total) });
         if (listEl) {
             listEl.innerHTML = rows.length
                 ? rows.map(renderAuditRow).join('')
-                : '<div class="adm-audit-empty">Không có bản ghi nhật ký nào phù hợp.</div>';
+                : `<div class="adm-audit-empty">${esc(t('admin.emptyAuditFiltered'))}</div>`;
         }
         if (pagerEl) {
             pagerEl.innerHTML = numberedPager({ page: meta.page || 1, totalPages: meta.totalPages || 1, attr: 'data-a-page' });

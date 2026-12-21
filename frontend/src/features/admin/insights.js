@@ -1,6 +1,7 @@
 import { loadChartJs, exportAnalyticsCsv } from './charts.js';
 import { renderInsightsKpis, renderInsightsShell, renderTechStats } from './insights/view.js';
 import { renderInsightsCharts } from './insights/charts-render.js';
+import { t } from '../../utils/preferences.js';
 
 function destroyCharts(charts) {
     for (const k of Object.keys(charts)) {
@@ -59,7 +60,7 @@ export async function insights(root, ctx) {
         }
         if (ev.target.closest('#adm-export-csv') && currentData) {
             exportAnalyticsCsv(currentData);
-            toast(`Đã xuất file báo cáo CSV (${currentRange})`);
+            toast(t('admin.csvExported', { range: currentRange }));
         }
     };
     root.addEventListener('click', onClick);

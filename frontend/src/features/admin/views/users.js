@@ -2,41 +2,42 @@ import { post, api, user as currentUser } from '../../../services/api.js';
 import { esc, numberedPager } from '../../../components/ui.js';
 import { icon, initials } from '../../../components/icons.js';
 import { ask } from '../../../components/dialog.js';
+import { formatNumber, t } from '../../../utils/preferences.js';
 import { formatShortDate, userModalMarkup, deleteModalMarkup } from './shared.js';
 
 function renderUsersShell() {
     return `<div class="adm-page">
         <div class="adm-head">
-            <div><h1>Quản lý tài khoản</h1><p>Thêm mới, phân quyền quản trị, xem trang cá nhân, khóa hoặc xóa tài khoản vi phạm.</p></div>
+            <div><h1>${esc(t('admin.usersTitle'))}</h1><p>${esc(t('admin.usersSub'))}</p></div>
             <div class="adm-head-actions">
-                <button type="button" id="adm-add-user-btn" class="adm-btn adm-btn--primary">${icon('plus', 'ico-sm', '2.2')}<span>Thêm tài khoản mới</span></button>
+                <button type="button" id="adm-add-user-btn" class="adm-btn adm-btn--primary">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('admin.addNewUserBtn'))}</span></button>
             </div>
         </div>
         <div class="explore-layout">
             <aside class="explore-sidebar">
                 <div class="explore-sidebar-head">
-                    <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>Bộ lọc tài khoản</span></h2>
-                    <button type="button" class="explore-reset-btn" id="adm-users-reset">Xóa lọc</button>
+                    <h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>${esc(t('admin.filterUsers'))}</span></h2>
+                    <button type="button" class="explore-reset-btn" id="adm-users-reset">${esc(t('admin.clearFilters'))}</button>
                 </div>
                 <div class="explore-filter-group explore-filter-group--first">
-                    <span class="explore-filter-label">Từ khóa</span>
-                    <div class="explore-search-input-wrap">${icon('search', 'ico-sm')}<input id="adm-u-q" type="text" placeholder="Tên, email hoặc @username..."></div>
+                    <span class="explore-filter-label">${esc(t('admin.keywordLabel'))}</span>
+                    <div class="explore-search-input-wrap">${icon('search', 'ico-sm')}<input id="adm-u-q" type="text" placeholder="${esc(t('admin.searchUserPh'))}"></div>
                 </div>
                 <div class="explore-filter-group">
-                    <span class="explore-filter-label">Vai trò</span>
-                    <select id="adm-u-role" aria-label="Lọc theo vai trò"><option value="">Tất cả vai trò</option><option value="ADMIN">Quản trị viên</option><option value="USER">Thành viên</option></select>
+                    <span class="explore-filter-label">${esc(t('admin.roleLabel'))}</span>
+                    <select id="adm-u-role" aria-label="${esc(t('admin.filterRoleAria'))}"><option value="">${esc(t('admin.allRoles'))}</option><option value="ADMIN">${esc(t('admin.roleAdmin'))}</option><option value="USER">${esc(t('admin.roleUser'))}</option></select>
                 </div>
                 <div class="explore-filter-group">
-                    <span class="explore-filter-label">Trạng thái</span>
-                    <select id="adm-u-status" aria-label="Lọc theo trạng thái"><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="LOCKED">Đã khóa</option></select>
+                    <span class="explore-filter-label">${esc(t('admin.colStatus'))}</span>
+                    <select id="adm-u-status" aria-label="${esc(t('admin.filterStatusAria'))}"><option value="">${esc(t('admin.allStatuses'))}</option><option value="ACTIVE">${esc(t('admin.statusActive'))}</option><option value="LOCKED">${esc(t('admin.statusLocked'))}</option></select>
                 </div>
             </aside>
             <section class="adm-content-col">
                 <div class="adm-table-card">
-                    <div class="adm-table-meta"><span id="adm-u-count">Đang tải danh sách tài khoản…</span></div>
+                    <div class="adm-table-meta"><span id="adm-u-count">${esc(t('admin.loadingUsers'))}</span></div>
                     <div class="adm-table-wrap">
                         <table class="adm-table">
-                            <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tham gia</th><th class="adm-text-right">Thao tác</th></tr></thead>
+                            <thead><tr><th>${esc(t('admin.colUser'))}</th><th>${esc(t('admin.colRole'))}</th><th>${esc(t('admin.colStatus'))}</th><th>${esc(t('admin.colJoined'))}</th><th class="adm-text-right">${esc(t('admin.colActions'))}</th></tr></thead>
                             <tbody id="adm-u-tbody"></tbody>
                         </table>
                     </div>
@@ -62,27 +63,27 @@ function renderUserRow(u) {
             <div class="adm-user-badge-avatar${isLocked ? ' is-locked' : ''}">${avatarHtml}</div>
             <div class="adm-min-0"><strong class="adm-user-name">${esc(u.display_name)}</strong><small class="adm-row-meta">${subPrefix}${esc(u.email || '')}</small></div>
         </div></td>
-        <td><span class="adm-role-pill ${isAdmin ? 'is-admin' : 'is-user'}">${isAdmin ? 'Quản trị viên' : 'Thành viên'}</span></td>
-        <td><span class="adm-status-chip ${isLocked ? 'is-locked' : 'is-active'}"><span class="adm-dot adm-dot--xs ${dotClass}"></span><span>${isLocked ? 'Đã khóa' : 'Hoạt động'}</span></span></td>
+        <td><span class="adm-role-pill ${isAdmin ? 'is-admin' : 'is-user'}">${esc(isAdmin ? t('admin.roleAdmin') : t('admin.roleUser'))}</span></td>
+        <td><span class="adm-status-chip ${isLocked ? 'is-locked' : 'is-active'}"><span class="adm-dot adm-dot--xs ${dotClass}"></span><span>${esc(isLocked ? t('admin.statusLocked') : t('admin.statusActiveShort'))}</span></span></td>
         <td class="adm-cell-date">${esc(formatShortDate(u.created_at))}</td>
         <td class="adm-text-right"><div class="adm-row-actions">
-            <a href="/users/${esc(u.id)}" data-nav class="adm-btn adm-btn--sm" title="Xem trang cá nhân">Xem TCN</a>
-            <button type="button" class="adm-btn adm-btn--sm" data-u-edit="${esc(u.id)}">Phân quyền</button>
-            <button type="button" class="adm-btn adm-btn--sm ${lockCls}" data-u-lock="${esc(u.id)}" ${isAdmin ? 'disabled' : ''}>${isLocked ? 'Mở khóa' : 'Khóa'}</button>
-            <button type="button" class="adm-btn adm-btn--sm adm-btn--danger" data-u-del="${esc(u.id)}" ${isSelf || isAdmin ? 'disabled' : ''} title="Xóa tài khoản" aria-label="Xóa tài khoản">${icon('trash', 'ico-xs', '1.8')}</button>
+            <a href="/users/${esc(u.id)}" data-nav class="adm-btn adm-btn--sm" title="${esc(t('admin.viewProfileTitle'))}">${esc(t('admin.viewProfileShort'))}</a>
+            <button type="button" class="adm-btn adm-btn--sm" data-u-edit="${esc(u.id)}">${esc(t('admin.editRoleBtn'))}</button>
+            <button type="button" class="adm-btn adm-btn--sm ${lockCls}" data-u-lock="${esc(u.id)}" ${isAdmin ? 'disabled' : ''}>${esc(isLocked ? t('admin.unlockBtn') : t('admin.lockBtn'))}</button>
+            <button type="button" class="adm-btn adm-btn--sm adm-btn--danger" data-u-del="${esc(u.id)}" ${isSelf || isAdmin ? 'disabled' : ''} title="${esc(t('admin.deleteUserAria'))}" aria-label="${esc(t('admin.deleteUserAria'))}">${icon('trash', 'ico-xs', '1.8')}</button>
         </div></td>
     </tr>`;
 }
 
 function openUserModal(root, userDlg, userForm, target) {
     if (!target) {
-        root.querySelector('#adm-ufm-title').textContent = 'Thêm tài khoản mới';
+        root.querySelector('#adm-ufm-title').textContent = t('admin.addUserTitle');
         userForm?.reset();
         root.querySelector('#adm-ufm-id').value = '';
         root.querySelector('#adm-ufm-pw-wrap').hidden = false;
         root.querySelector('#adm-ufm-pw').required = true;
     } else {
-        root.querySelector('#adm-ufm-title').textContent = `Phân quyền & Sửa: ${target.display_name}`;
+        root.querySelector('#adm-ufm-title').textContent = t('admin.editUserTitle', { name: target.display_name });
         root.querySelector('#adm-ufm-id').value = target.id;
         root.querySelector('#adm-ufm-name').value = target.display_name || '';
         root.querySelector('#adm-ufm-handle').value = target.username || '';
@@ -133,11 +134,11 @@ function bindUserEvents(root, { toast, fetchUsers, getRows, getPage }) {
             const target = getRows().find((x) => x.id === lockBtn.dataset.uLock);
             if (!target) return;
             const nextStatus = target.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
-            const r = await ask(nextStatus === 'LOCKED' ? 'Khóa tài khoản' : 'Mở khóa tài khoản', `Nhập lý do ${nextStatus === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${target.display_name}.`);
+            const r = await ask(t(nextStatus === 'LOCKED' ? 'admin.lockTitle' : 'admin.unlockTitle'), t(nextStatus === 'LOCKED' ? 'admin.lockReasonPrompt' : 'admin.unlockReasonPrompt', { name: target.display_name }));
             if (!r) return;
             try {
                 await api(`/admin/users/${target.id}/status`, 'PATCH', { ...r, status: nextStatus });
-                toast(nextStatus === 'LOCKED' ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.');
+                toast(t(nextStatus === 'LOCKED' ? 'admin.userLocked' : 'admin.userUnlocked'));
                 await fetchUsers(getPage());
             } catch (err) { toast(err.message); }
             return;
@@ -147,7 +148,7 @@ function bindUserEvents(root, { toast, fetchUsers, getRows, getPage }) {
             const target = getRows().find((x) => x.id === delBtn.dataset.uDel);
             if (!target) return;
             pendingDeleteUser = target;
-            root.querySelector('#adm-del-desc').textContent = `Bạn có chắc muốn xóa tài khoản "${target.display_name}" (${target.email}) khỏi hệ thống?`;
+            root.querySelector('#adm-del-desc').textContent = t('admin.deleteUserConfirmDesc', { name: target.display_name, email: target.email });
             return delDlg?.showModal();
         }
         const confirmBtn = ev.target.closest('#adm-del-confirm');
@@ -157,7 +158,7 @@ function bindUserEvents(root, { toast, fetchUsers, getRows, getPage }) {
                 await api(`/admin/users/${pendingDeleteUser.id}`, 'DELETE');
                 delDlg?.close();
                 pendingDeleteUser = null;
-                toast('Đã xóa tài khoản.');
+                toast(t('admin.userDeleted'));
                 await fetchUsers(getPage());
             } catch (err) { toast(err.message); } finally { confirmBtn.disabled = false; }
             return;
@@ -188,11 +189,11 @@ function bindUserEvents(root, { toast, fetchUsers, getRows, getPage }) {
             };
             if (uid) {
                 await api(`/admin/users/${uid}`, 'PATCH', payload);
-                toast('Đã cập nhật thông tin & phân quyền tài khoản.');
+                toast(t('admin.userUpdated'));
             } else {
                 payload.password = String(fd.get('password') || '');
                 await post('/admin/users', payload);
-                toast('Đã tạo tài khoản mới.');
+                toast(t('admin.userCreated'));
             }
             userDlg?.close();
             await fetchUsers(getPage());
@@ -226,11 +227,11 @@ export async function mountUsers(root, ctx) {
         if (disposed) return;
         currentRows = res.data || [];
         const meta = res.meta || { page: 1, totalPages: 1, total: currentRows.length };
-        if (countEl) countEl.textContent = `Hiển thị ${currentRows.length} / ${meta.total} tài khoản`;
+        if (countEl) countEl.textContent = t('admin.usersCount', { shown: formatNumber(currentRows.length), total: formatNumber(meta.total) });
         if (tbody) {
             tbody.innerHTML = currentRows.length
                 ? currentRows.map(renderUserRow).join('')
-                : '<tr><td colspan="5" class="adm-table-empty">Không tìm thấy tài khoản nào phù hợp.</td></tr>';
+                : `<tr><td colspan="5" class="adm-table-empty">${esc(t('admin.emptyUsers'))}</td></tr>`;
         }
         if (pagerEl) {
             pagerEl.innerHTML = numberedPager({ page: meta.page || 1, totalPages: meta.totalPages || 1, attr: 'data-u-page' });

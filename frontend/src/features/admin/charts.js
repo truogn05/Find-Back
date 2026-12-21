@@ -1,3 +1,5 @@
+import { t } from '../../utils/preferences.js';
+
 const CHART_JS_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
 
 let chartLoader = null;
@@ -10,11 +12,11 @@ export function loadChartJs() {
         el.src = CHART_JS_URL;
         el.onload = () => {
             if (window.Chart) resolve(window.Chart);
-            else reject(new Error('Không khởi tạo được thư viện biểu đồ.'));
+            else reject(new Error(t('admin.chartLibInitErr')));
         };
         el.onerror = () => {
             chartLoader = null;
-            reject(new Error('Không tải được thư viện biểu đồ Chart.js.'));
+            reject(new Error(t('admin.chartLibLoadErr')));
         };
         document.head.appendChild(el);
     });
@@ -31,7 +33,12 @@ export function exportAnalyticsCsv(data) {
     const handovers = Array.isArray(series.handovers) ? series.handovers : labels.map(() => 0);
 
     const rows = [
-        ['Moc thoi gian', 'Bai dang moi', 'Nguoi dung moi', 'Ban giao thanh cong'],
+        [
+            t('admin.csvColTime'),
+            t('admin.csvColPosts'),
+            t('admin.csvColUsers'),
+            t('admin.csvColHandovers'),
+        ],
         ...labels.map((lbl, i) => [lbl, posts[i] ?? 0, users[i] ?? 0, handovers[i] ?? 0]),
     ];
     const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');

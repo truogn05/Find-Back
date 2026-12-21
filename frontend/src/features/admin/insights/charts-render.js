@@ -1,4 +1,4 @@
-import { getTheme } from '../../../utils/preferences.js';
+import { getTheme, t, tCategory } from '../../../utils/preferences.js';
 
 function chartPalette() {
     const isDark = getTheme() === 'dark';
@@ -25,7 +25,7 @@ function createTrendChart(Chart, canvas, series, range, pal) {
             labels: series.labels,
             datasets: [
                 {
-                    label: 'Bài đăng mới',
+                    label: t('admin.legendNewPosts'),
                     data: series.posts,
                     borderColor: pal.brand,
                     backgroundColor: gradBrand,
@@ -35,7 +35,7 @@ function createTrendChart(Chart, canvas, series, range, pal) {
                     pointRadius,
                 },
                 {
-                    label: 'Người dùng mới',
+                    label: t('admin.legendNewUsers'),
                     data: series.users,
                     borderColor: '#3B82F6',
                     backgroundColor: 'transparent',
@@ -44,7 +44,7 @@ function createTrendChart(Chart, canvas, series, range, pal) {
                     pointRadius: Math.max(1.5, pointRadius - 0.5),
                 },
                 {
-                    label: 'Bàn giao thành công',
+                    label: t('admin.legendHandovers'),
                     data: series.handovers,
                     borderColor: '#F97316',
                     backgroundColor: 'transparent',
@@ -88,10 +88,10 @@ function createCategoryChart(Chart, canvas, categories, pal) {
     return new Chart(canvas, {
         type: 'bar',
         data: {
-            labels: cats.map((c) => c.name),
+            labels: cats.map((c) => tCategory(c.name)),
             datasets: [
                 {
-                    label: 'Số tin đăng',
+                    label: t('admin.catCountLabel'),
                     data: cats.map((c) => Number(c.count || 0)),
                     backgroundColor: pal.brand,
                     hoverBackgroundColor: '#F97316',
@@ -126,7 +126,7 @@ function createRatioChart(Chart, canvas, ratio, pal) {
     return new Chart(canvas, {
         type: 'doughnut',
         data: {
-            labels: ['Tin mất đồ', 'Tin nhặt được'],
+            labels: [t('admin.ratioLost'), t('admin.ratioFound')],
             datasets: [
                 {
                     data: Array.isArray(ratio) ? ratio : [0, 0],
