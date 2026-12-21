@@ -150,7 +150,7 @@
         "themeLightToast": "Light mode enabled.",
         "language": "Language",
         "langDesc": "Applies to all fixed UI elements across FindBack.",
-        "langVi": "Tiếng Việt",
+        "langVi": "Vietnamese",
         "langEn": "English",
         "localeSwitched": "Switched language to English.",
         "localeLoadError": "Unable to load language file. Please try again.",
