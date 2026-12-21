@@ -56,8 +56,9 @@ export function renderWardOptions({
         : wards;
     const limited = matches.slice(0, 60);
     const parts = [];
-    if (allowUnknown && (!norm || 'không rõ'.includes(norm) || 'khong ro'.includes(norm))) {
-        const isUnknownSelected = searchValue.trim() === 'Không rõ' && !wardValue.value;
+    if (allowUnknown && (!norm || 'không rõ'.includes(norm) || 'khong ro'.includes(norm) || 'unknown'.includes(norm))) {
+        const unknownLabel = t('ward.unknownShort');
+        const isUnknownSelected = (searchValue.trim() === unknownLabel || searchValue.trim() === 'Không rõ') && !wardValue.value;
         parts.push(
             `<button type="button" class="ward-picker-option pf-ward-unknown${isUnknownSelected ? ' is-selected' : ''}" data-ward-unknown="1">${esc(t('ward.unknownOption'))}</button>`
         );
@@ -137,7 +138,7 @@ export function mountWardPicker({
             wardSearch.disabled = !isEditable();
             setReadyPlaceholder();
             if (preserveCurrent && wardValue.value) {
-                const isUnknown = resolveAllowUnknown() && wardValue.value === 'Không rõ';
+                const isUnknown = resolveAllowUnknown() && (wardValue.value === 'Không rõ' || wardValue.value === t('ward.unknownShort'));
                 if (!isUnknown && !wards.some((w) => w.name === wardValue.value)) {
                     wardValue.value = '';
                     wardSearch.value = '';
@@ -204,9 +205,9 @@ function bindWardPickerEvents({
             if (!wardValue) return;
             const trimmed = wardSearch.value.trim();
             const wards = getWards();
-            const isUnknown = resolveAllowUnknown() && trimmed === 'Không rõ';
+            const isUnknown = resolveAllowUnknown() && (trimmed === 'Không rõ' || trimmed === t('ward.unknownShort'));
             const exact = wards.find((w) => w.name === trimmed);
-            wardValue.value = isUnknown ? 'Không rõ' : exact ? exact.name : '';
+            wardValue.value = isUnknown ? t('ward.unknownShort') : exact ? exact.name : '';
             showList();
             onWardChange?.(wardValue.value);
         },
@@ -219,7 +220,7 @@ function bindWardPickerEvents({
             if (unknownBtn && wardValue && wardSearch) {
                 ev.preventDefault();
                 wardValue.value = '';
-                wardSearch.value = 'Không rõ';
+                wardSearch.value = t('ward.unknownShort');
                 wardList.hidden = true;
                 onWardChange?.('', true);
                 return;

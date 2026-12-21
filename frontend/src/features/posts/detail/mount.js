@@ -1,6 +1,7 @@
 import { get, post, user } from '../../../services/api.js';
 import { toast } from '../../../components/toast.js';
 import { nav } from '../../../app/router.js';
+import { t } from '../../../utils/preferences.js';
 import {
     hydrateMiniMap,
     hydrateRelated,
@@ -49,7 +50,7 @@ async function startFoundChat(btnEl, pid, postTitle) {
         const c = await post('/messenger/conversations', { postId: pid });
         sessionStorage.setItem(
             'fb_prefill_chat:' + c.id,
-            `Chào bạn, mình đã nhặt được món đồ giống tin "${postTitle}" của bạn!`
+            t('post.foundPrefill', { title: postTitle })
         );
         nav('/messenger/' + c.id);
     } catch (err) {
@@ -72,9 +73,9 @@ function bindClickActions(pageEl, pid, postTitle, gallery) {
         if (ev.target.closest('#detail-share-btn')) {
             try {
                 await navigator.clipboard?.writeText(window.location.href);
-                toast('Đã sao chép liên kết tin đăng');
+                toast(t('post.linkCopied'));
             } catch {
-                toast('Không thể sao chép tự động, vui lòng chép từ thanh địa chỉ.');
+                toast(t('post.copyFallback'));
             }
             return;
         }
@@ -109,7 +110,7 @@ function bindDetailForms(pageEl, pid) {
             };
             const r = await post('/claims', payload);
             pageEl.querySelector('#detail-claim-dialog')?.close();
-            toast('Đã gửi yêu cầu nhận lại đồ!');
+            toast(t('post.claimSentToast'));
             nav('/claims/' + r.id);
         } catch (err) {
             toast(err.message);
@@ -129,7 +130,7 @@ function bindDetailForms(pageEl, pid) {
             await post('/reports', { postId: pid, reason: cat ? `[${cat}] ${reasonText}` : reasonText });
             pageEl.querySelector('#detail-report-dialog')?.close();
             form.reset();
-            toast('Cảm ơn bạn, báo cáo đã được gửi tới quản trị viên.');
+            toast(t('post.reportSentToast'));
         } catch (err) {
             toast(err.message);
         } finally {

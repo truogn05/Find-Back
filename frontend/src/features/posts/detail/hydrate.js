@@ -3,6 +3,7 @@ import { esc } from '../../../components/ui.js';
 import { toast } from '../../../components/toast.js';
 import { library as loadLeaflet, attachTiles } from '../../map/leaflet-runtime.js';
 import { formatPhoneDisplay, relativeTime } from '../../../utils/format.js';
+import { t } from '../../../utils/preferences.js';
 
 export function hydrateMiniMap(mapBox, isDisposed, onMap) {
     const lat = Number(mapBox.dataset.lat);
@@ -51,11 +52,12 @@ function renderRelatedCard(r) {
     const isFound = r.type === 'FOUND';
     const thumb = r.images?.length
         ? `<img src="${esc(r.images[0].url)}" alt="${esc(r.title)}" loading="lazy">`
-        : '<div class="fb-related-no-img">Không có ảnh</div>';
+        : `<div class="fb-related-no-img">${esc(t('explore.noImage'))}</div>`;
+    const typeText = t(isFound ? 'post.typeFoundUpper' : 'post.typeLostUpper');
     return `<a href="/posts/${esc(r.id)}" data-nav class="fb-related-card">
         <div class="fb-related-thumb">
             ${thumb}
-            <span class="fb-pill-type fb-related-badge ${isFound ? 'is-found' : 'is-lost'}">${isFound ? 'NHẶT ĐƯỢC' : 'MẤT ĐỒ'}</span>
+            <span class="fb-pill-type fb-related-badge ${isFound ? 'is-found' : 'is-lost'}">${esc(typeText)}</span>
         </div>
         <div class="fb-related-body">
             <h3>${esc(r.title)}</h3>
@@ -69,7 +71,7 @@ export function hydrateRelated(relGrid, pid, isDisposed, get) {
         .then((items) => {
             if (isDisposed() || !relGrid.isConnected) return;
             if (!Array.isArray(items) || !items.length) {
-                relGrid.innerHTML = '<p class="fb-related-empty">Chưa có tin liên quan phù hợp.</p>';
+                relGrid.innerHTML = `<p class="fb-related-empty">${esc(t('post.relatedEmpty'))}</p>`;
                 return;
             }
             relGrid.innerHTML = items.slice(0, 4).map(renderRelatedCard).join('');
@@ -83,9 +85,9 @@ export async function copyPhoneNumber(phoneBtn) {
     const num = phoneBtn.dataset.phone || '';
     try {
         await navigator.clipboard?.writeText(num);
-        toast(`Đã sao chép số điện thoại ${formatPhoneDisplay(num)}`);
+        toast(t('post.copiedPhone', { phone: formatPhoneDisplay(num) }));
     } catch {
-        toast(`Số điện thoại: ${formatPhoneDisplay(num)}`);
+        toast(t('post.phoneToast', { phone: formatPhoneDisplay(num) }));
     }
 }
 
@@ -95,8 +97,8 @@ export async function togglePostSave(saveBtn, pageEl, pid, user, nav) {
         const res = await post(`/posts/${pid}/save`, {});
         saveBtn.classList.toggle('is-saved', !!res.saved);
         const lbl = pageEl.querySelector('#detail-save-label');
-        if (lbl) lbl.textContent = res.saved ? 'Đã lưu' : 'Lưu tin';
-        toast(res.saved ? 'Đã lưu tin vào danh sách theo dõi' : 'Đã bỏ lưu tin');
+        if (lbl) lbl.textContent = t(res.saved ? 'post.saved' : 'post.savePost');
+        toast(t(res.saved ? 'post.savedToast' : 'post.unsavedToast'));
     } catch (err) {
         toast(err.message);
     }

@@ -68,7 +68,7 @@ export async function handlePostOrImageSearch(f, a, b) {
               : '';
     if (!eventAt) throw Error(t('postFormMsg.requireDateTime'));
     const wardSearchVal = f.querySelector('#ward-search')?.value.trim() || '';
-    if (wardSearchVal && !b.ward && !(b.type === 'LOST' && wardSearchVal === 'Không rõ')) {
+    if (wardSearchVal && !b.ward && !(b.type === 'LOST' && (wardSearchVal === 'Không rõ' || wardSearchVal === t('ward.unknownShort')))) {
         throw Error(t('postFormMsg.requireValidWard'));
     }
 

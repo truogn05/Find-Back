@@ -1,6 +1,7 @@
 import { get, user, setApiCache } from '../../../services/api.js';
 import { opts, esc } from '../../../components/ui.js';
 import { formatPhoneDisplay } from '../../../utils/format.js';
+import { t, tCategory } from '../../../utils/preferences.js';
 
 export async function loadDetail(pid, signal) {
     const [p, ownLost] = await Promise.all([
@@ -15,10 +16,10 @@ export async function loadDetail(pid, signal) {
 
 function buildTags(p) {
     return [
-        { label: p.categoryName, neutral: false },
+        { label: tCategory(p.categoryName), neutral: false },
         p.ward ? { label: p.ward, neutral: false } : null,
         p.areaName ? { label: p.areaName, neutral: true } : null,
-        p.type === 'LOST' && p.hasReward ? { label: 'Có hậu tạ', neutral: false } : null,
+        p.type === 'LOST' && p.hasReward ? { label: t('explore.hasReward'), neutral: false } : null,
     ].filter(Boolean);
 }
 
@@ -44,7 +45,7 @@ export function buildDetailContext(p, ownLost, pid) {
         ? opts(
               ownLost.map((x) => ({ id: x.id, name: x.title })),
               '',
-              'Không liên kết'
+              t('post.noLink')
           )
         : '';
 
@@ -60,11 +61,11 @@ export function buildDetailContext(p, ownLost, pid) {
         canClaim,
         canReportFound,
         canReembed,
-        areaText: [p.ward, p.areaName].filter(Boolean).join(', ') || 'Chưa cập nhật',
+        areaText: [p.ward, p.areaName].filter(Boolean).join(', ') || t('common.notUpdated'),
         joinedYear: p.authorCreatedAt
             ? new Date(p.authorCreatedAt).getFullYear()
             : new Date().getFullYear(),
-        authorHandle: p.authorUsername ? `@${p.authorUsername}` : '@thanhvien',
+        authorHandle: p.authorUsername ? `@${p.authorUsername}` : t('post.memberHandleFallback'),
         effectivePhone,
         phoneDisplay: formatPhoneDisplay(effectivePhone),
         hasImages: Array.isArray(p.images) && p.images.length > 0,

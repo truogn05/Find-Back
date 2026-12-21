@@ -1,5 +1,6 @@
 import { esc } from '../../../components/ui.js';
 import { icon } from '../../../components/icons.js';
+import { t } from '../../../utils/preferences.js';
 
 const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -31,7 +32,7 @@ export function createImageController(refs, signal, onChange) {
             .map((file, idx) => {
                 const url = URL.createObjectURL(file);
                 previewUrls.push(url);
-                return `<div class="pf-preview-item"><img src="${url}" alt="${esc(file.name)}"><button type="button" class="pf-preview-rm" data-remove-img="${idx}" aria-label="Xóa ảnh">${icon('x', 'ico-xs')}</button></div>`;
+                return `<div class="pf-preview-item"><img src="${url}" alt="${esc(file.name)}"><button type="button" class="pf-preview-rm" data-remove-img="${idx}" aria-label="${esc(t('postForm.removeImgAria'))}">${icon('x', 'ico-xs')}</button></div>`;
             })
             .join('');
         onChange();

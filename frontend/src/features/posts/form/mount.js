@@ -1,4 +1,5 @@
 import { mountWardPicker } from '../../../components/ward-picker.js';
+import { t } from '../../../utils/preferences.js';
 import { createImageController, MAX_IMAGES } from './image-controller.js';
 
 function queryPostFormRefs(root, form) {
@@ -38,7 +39,7 @@ function queryPostFormRefs(root, form) {
 function updateProgress(refs, addedCount) {
     const kept = refs.keepChecks.filter((c) => c.checked).length;
     const totalPhotos = Math.min(MAX_IMAGES, kept + addedCount);
-    if (refs.photoCountEl) refs.photoCountEl.textContent = `${totalPhotos} / ${MAX_IMAGES} ảnh`;
+    if (refs.photoCountEl) refs.photoCountEl.textContent = t('postForm.photoCount', { count: totalPhotos, max: MAX_IMAGES });
     if (refs.titleCount && refs.titleInput) refs.titleCount.textContent = `${refs.titleInput.value.length} / 120`;
     let score = 15;
     if (refs.categoryInput?.value) score += 15;
@@ -50,10 +51,9 @@ function updateProgress(refs, addedCount) {
     if (refs.progressPct) refs.progressPct.textContent = `${score}%`;
     if (refs.progressBar) refs.progressBar.style.width = `${score}%`;
     if (refs.progressHint) {
-        refs.progressHint.textContent =
-            score >= 85
-                ? 'Tuyệt vời! Tin đăng đã đầy đủ thông tin để AI đối chiếu chính xác.'
-                : 'Bổ sung đầy đủ danh mục, khu vực, ảnh hoặc ghim bản đồ để tìm lại nhanh hơn.';
+        refs.progressHint.textContent = t(
+            score >= 85 ? 'postForm.progressHintGood' : 'postForm.progressHintMore'
+        );
     }
 }
 
@@ -65,7 +65,7 @@ function createSyncHelpers(root, refs, getCount) {
     const syncRewardVisual = () => {
         const active = Boolean(refs.rewardInput?.checked);
         refs.rewardWrap?.classList.toggle('is-checked', active);
-        if (refs.rewardStatus) refs.rewardStatus.textContent = active ? 'Có hậu tạ' : 'Không hậu tạ';
+        if (refs.rewardStatus) refs.rewardStatus.textContent = t(active ? 'postForm.rewardOn' : 'postForm.rewardOff');
     };
     const syncTypeAndReward = () => {
         const typeVal = refs.typeInput?.value === 'FOUND' ? 'FOUND' : 'LOST';
@@ -74,7 +74,7 @@ function createSyncHelpers(root, refs, getCount) {
             btn.classList.toggle('is-active-lost', c === 'LOST' && typeVal === 'LOST');
             btn.classList.toggle('is-active-found', c === 'FOUND' && typeVal === 'FOUND');
         }
-        if (typeVal === 'FOUND' && refs.searchInput.value.trim() === 'Không rõ' && !refs.hiddenWardInput.value) {
+        if (typeVal === 'FOUND' && (refs.searchInput.value.trim() === 'Không rõ' || refs.searchInput.value.trim() === t('ward.unknownShort')) && !refs.hiddenWardInput.value) {
             refs.searchInput.value = '';
         }
         if (refs.rewardWrap) {
@@ -84,10 +84,9 @@ function createSyncHelpers(root, refs, getCount) {
         }
         if (refs.photoHintEl) {
             refs.photoHintEl.classList.toggle('is-required', typeVal === 'FOUND');
-            refs.photoHintEl.textContent =
-                typeVal === 'FOUND'
-                    ? 'Bắt buộc có ít nhất 1 ảnh chụp món đồ nhặt được.'
-                    : 'Khuyên dùng ít nhất 1 ảnh rõ đồ vật để AI tự động tìm đối ứng.';
+            refs.photoHintEl.textContent = t(
+                typeVal === 'FOUND' ? 'postForm.photoHintFound' : 'postForm.photoHintLost'
+            );
         }
         root.__refreshPinAppearance?.();
     };
@@ -96,7 +95,7 @@ function createSyncHelpers(root, refs, getCount) {
         syncAreaLabel: () => {
             if (!refs.mapAreaLabel) return;
             const text = [refs.hiddenWardInput.value.trim(), getProvinceName()].filter(Boolean).join(', ');
-            refs.mapAreaLabel.textContent = text || 'Chọn Tỉnh / Thành phố trước để mở bản đồ';
+            refs.mapAreaLabel.textContent = text || t('mapPicker.selectProvinceFirst');
         },
         syncRewardVisual,
         syncTypeAndReward,
@@ -166,7 +165,7 @@ export function mountPostForm(root) {
         wardList: refs.listEl,
         signal,
         allowUnknown: () => refs.typeInput?.value === 'LOST',
-        emptyPlaceholder: 'Chọn Tỉnh/Thành trước, sau đó gõ để tìm…',
+        emptyPlaceholder: t('postForm.wardPh'),
         onLoaded: () => { sync.syncAreaLabel(); sync.syncProgress(); },
         onWardChange: (ward) => {
             sync.syncAreaLabel();
