@@ -8,6 +8,10 @@ import {
     ensureFallbackPost,
     member,
 } from './messenger.service.mjs';
+import {
+    listConversationViews,
+    sortAndDedupeConversations,
+} from './messenger-list.service.mjs';
 import { confirmHandoverService } from './messenger-handover.service.mjs';
 import {
     getMessageImageService,
@@ -109,19 +113,17 @@ export async function listConversations({ d, u, q }) {
             u.id
         ),
     ]);
-    const views = await Promise.all(rows.map((c) => conversationView(d, c, u.id)));
+    const views = await listConversationViews(d, rows, u.id);
     const tab = q.get('tab');
     const out = views.filter((x) => {
         if (tab === 'archived') return Boolean(x.own.archived);
         if (tab === 'pending') return !x.own.archived && x.status === 'REQUESTED';
-        if (tab === 'all') return !x.own.archived && x.status === 'ACTIVE';
-        return q.get('archived') === '1' ? x.own.archived : !x.own.archived;
+        if (tab === 'all') {
+            return !x.own.archived && (x.status === 'ACTIVE' || x.status === 'REQUESTED');
+        }
+        return q.get('archived') === '1' ? Boolean(x.own.archived) : !x.own.archived;
     });
-    return out.sort(
-        (a, b) =>
-            b.own.pinned - a.own.pinned ||
-            (b.last?.created_at || '').localeCompare(a.last?.created_at || '')
-    );
+    return sortAndDedupeConversations(out);
 }
 
 export const getConversation = async ({ d, u, p }) =>

@@ -2,6 +2,17 @@ import { icon } from '../../components/icons.js';
 import { t } from '../../utils/preferences.js';
 import { avatarHtml, formatFullDateTime, formatShortTime, handoverSummary } from './helpers.js';
 
+const WAVE_STICKER_TOKEN = '[sticker:wave]';
+
+export function renderEmptyThreadMarkup(c, esc) {
+    const canGreet = c && ['ACTIVE', 'REQUESTED'].includes(c.status) && !c.blocked;
+    const suggestions = canGreet
+        ? `<button type="button" class="fb-msg-wave-btn" data-quick="${WAVE_STICKER_TOKEN}">${icon('handWave', 'ico-lg', '1.75')}<span>${esc(t('messenger.waveLabel'))}</span></button>
+           <button type="button" class="fb-msg-greet-chip" data-quick="${esc(t('messenger.greetSuggestText'))}">${esc(t('messenger.greetSuggestLabel'))}</button>`
+        : '';
+    return `<div class="fb-msg-empty-state"><p class="fb-msg-empty-center">${esc(t('messenger.emptyThread'))}</p>${suggestions}</div>`;
+}
+
 export function renderInboxItems(filtered, active, esc) {
     if (!filtered.length) {
         return `<div class="fb-msg-inbox-empty">${esc(t('messenger.inboxEmpty'))}</div>`;
@@ -10,7 +21,9 @@ export function renderInboxItems(filtered, active, esc) {
         .map((item) => {
             const isSel = active === item.id;
             const lastText = item.last?.body
-                ? item.last.body
+                ? item.last.body === WAVE_STICKER_TOKEN
+                    ? t('messenger.waveStickerPreview')
+                    : item.last.body
                 : t(item.status === 'REQUESTED' ? 'messenger.waitingAccept' : 'messenger.noMessages');
             const peerName = item.peer?.display_name || t('messenger.findbackUser');
             const pinIco = item.own.pinned ? icon('pin', 'ico-2xs', '2') : '';
@@ -172,7 +185,11 @@ export function renderBubbleRow(m, idx, merged, c, userId, esc) {
     const replyHtml = replyText
         ? `<div class="fb-bubble-reply">${esc(t('messenger.replyPrefix', { text: replyText }))}</div>`
         : '';
-    const bodyHtml = m.body ? `<div>${esc(m.body)}</div>` : '';
+    const bodyHtml = m.body
+        ? m.body === WAVE_STICKER_TOKEN && !m.removed_at
+            ? `<div class="fb-sticker-wave">${icon('handWave', 'ico-lg', '1.75')}<span>${esc(t('messenger.waveBubbleText'))}</span></div>`
+            : `<div>${esc(m.body)}</div>`
+        : '';
     const metaHtml = receiptText ? `<div class="fb-bubble-meta"><span${receiptCls}>${esc(receiptText)}</span></div>` : '';
     return `<div class="fb-bubble-row${mine ? ' is-mine' : ''}">
         <div class="fb-bubble-col">

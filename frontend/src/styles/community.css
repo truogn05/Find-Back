@@ -2046,6 +2046,62 @@ main.is-messenger {
     color: #94a3b8;
     font-size: 13px;
 }
+.fb-msg-empty-state {
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 16px;
+    text-align: center;
+}
+.fb-msg-empty-state .fb-msg-empty-center {
+    margin: 0;
+}
+.fb-msg-wave-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-radius: 14px;
+    border: 1px solid #cfe7dc;
+    background: #edf8f2;
+    color: #0d5c4d;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        transform 0.15s ease;
+}
+.fb-msg-wave-btn:hover {
+    background: #dcf2e6;
+    transform: translateY(-1px);
+}
+.fb-msg-greet-chip {
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid #dfe5e1;
+    background: #ffffff;
+    color: #0f2924;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+}
+.fb-msg-greet-chip:hover {
+    background: #edf8f2;
+    border-color: #cfe7dc;
+    color: #0d5c4d;
+}
+.fb-sticker-wave {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+}
 .fb-msg-empty-title {
     font-size: 15px;
 }
@@ -2498,6 +2554,24 @@ main.is-messenger {
 :root[data-theme='dark'] .fb-thread-search-bar {
     background: var(--white);
     border-bottom-color: var(--line);
+}
+:root[data-theme='dark'] .fb-msg-wave-btn {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-msg-wave-btn:hover {
+    background: rgba(16, 185, 129, 0.22);
+}
+:root[data-theme='dark'] .fb-msg-greet-chip {
+    background: var(--white);
+    border-color: var(--line);
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-msg-greet-chip:hover {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
 }
 :root[data-theme='dark'] .fb-bubble-row.is-mine .fb-bubble {
     background: #0d5c4d;

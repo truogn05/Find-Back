@@ -119,7 +119,7 @@ export async function runChatAction(el, state, { ctx, root, $, esc, closeMoreMen
     await update();
 }
 
-export function bindMessengerForms({ $, state, ctx, safe, applySearch, sendOptimistic, update }) {
+export function bindMessengerForms({ $, state, ctx, safe, applySearch, renderInbox, sendOptimistic }) {
     const { post, toast } = ctx;
     let lastTyping = 0;
 
@@ -154,7 +154,7 @@ export function bindMessengerForms({ $, state, ctx, safe, applySearch, sendOptim
             toast(t('messenger.reportSentToast'));
         })
     );
-    $('#inbox-search').oninput = safe(update);
+    $('#inbox-search').oninput = () => renderInbox();
     $('#thread-search-input').oninput = applySearch;
     $('#thread-compose').oninput = () => {
         if (state.active && Date.now() - lastTyping > 3500) {

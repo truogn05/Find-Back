@@ -736,11 +736,7 @@ header {
 }
 
 .account-sidebar {
-    position: sticky;
-    top: 84px;
-    max-height: calc(100vh - 104px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    position: static;
     background: #ffffff;
     border: 1px solid #e5ece9;
     border-radius: 18px;

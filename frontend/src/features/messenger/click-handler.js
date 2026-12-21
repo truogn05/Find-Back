@@ -1,7 +1,7 @@
 import { runChatAction } from './actions.js';
 import { t } from '../../utils/preferences.js';
 
-export function bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreMenus, renderHead, applySearch, sendOptimistic, update }) {
+export function bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreMenus, renderHead, applySearch, refreshInbox, sendOptimistic, update }) {
     root.addEventListener('click', safe(async (e) => {
         const convLink = e.target.closest('[data-open-conv]');
         if (convLink && !e.ctrlKey && !e.metaKey && e.button === 0) {
@@ -45,7 +45,7 @@ export function bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreM
         if (tabBtn) {
             state.inboxTab = tabBtn.dataset.itab;
             root.querySelectorAll('[data-itab]').forEach((b) => b.classList.toggle('is-active', b.dataset.itab === state.inboxTab));
-            return update();
+            return refreshInbox();
         }
         if (e.target.closest('#toggle-thread-search')) {
             const bar = $('#thread-search-bar');

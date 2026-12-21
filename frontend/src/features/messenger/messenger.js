@@ -1,6 +1,6 @@
 import { renderMessengerShell } from './shell.js';
 import { getMergedRows } from './helpers.js';
-import { renderInboxItems, renderThreadHeadMarkup, renderRightPanelMarkup, renderBanners, renderBubbleRow } from './views.js';
+import { renderInboxItems, renderThreadHeadMarkup, renderRightPanelMarkup, renderBanners, renderBubbleRow, renderEmptyThreadMarkup } from './views.js';
 import { bindMessengerForms, startMessengerSync } from './actions.js';
 import { bindMessengerClicks } from './click-handler.js';
 import { t } from '../../utils/preferences.js';
@@ -10,6 +10,7 @@ function createInitialState(cid) {
         disposed: false,
         active: cid || '',
         inboxTab: 'all',
+        inboxLoaded: false,
         showRightContext: true,
         signature: '',
         replyId: null,
@@ -64,6 +65,27 @@ export async function messenger(root, ctx, cid) {
             wrap.querySelector('[data-msg-more]')?.setAttribute('aria-expanded', 'false');
         });
     };
+    const renderInbox = () => {
+        const el = $('#inbox-list');
+        if (!el) return;
+        const term = ($('#inbox-search')?.value || '').trim().toLowerCase();
+        const filtered = state.cachedList.filter((i) =>
+            (i.peer?.display_name || '').toLowerCase().includes(term)
+        );
+        const html = renderInboxItems(filtered, state.active, esc);
+        if (el.dataset.sig !== html) {
+            el.innerHTML = html;
+            el.dataset.sig = html;
+        }
+    };
+    const refreshInbox = async () => {
+        const reqTab = state.inboxTab;
+        const list = await get('/messenger/conversations?tab=' + encodeURIComponent(reqTab));
+        if (state.disposed || reqTab !== state.inboxTab) return;
+        state.inboxLoaded = true;
+        state.cachedList = Array.isArray(list) ? list : [];
+        renderInbox();
+    };
     const renderHead = (c) => {
         const html = renderThreadHeadMarkup(c, state.showRightContext, esc);
         const el = $('#thread-head');
@@ -96,7 +118,7 @@ export async function messenger(root, ctx, cid) {
         if (!box) return;
         box.innerHTML = merged.length
             ? merged.map((m, i) => renderBubbleRow(m, i, merged, c, user.id, esc)).join('')
-            : `<div class="fb-msg-empty-center">${esc(t('messenger.emptyThread'))}</div>`;
+            : renderEmptyThreadMarkup(c, esc);
         await hydrateImgs(box, 'data-chat-image');
         applySearch();
         box.scrollTop = box.scrollHeight;
@@ -143,16 +165,18 @@ export async function messenger(root, ctx, cid) {
         state.running = true;
         try {
             const targetActive = state.active;
-            const [list, [c, rows]] = await Promise.all([
-                get('/messenger/conversations?tab=' + encodeURIComponent(state.inboxTab)),
-                targetActive
-                    ? Promise.all([get('/messenger/conversations/' + targetActive), get('/messenger/conversations/' + targetActive + '/messages')])
-                    : Promise.resolve([null, null]),
-            ]);
+            if (!state.inboxLoaded) {
+                const inboxEl = $('#inbox-list');
+                if (inboxEl && !inboxEl.dataset.sig) {
+                    inboxEl.innerHTML = `<div class="fb-msg-inbox-empty">${esc(t('messenger.loadingInbox'))}</div>`;
+                }
+            }
+            const inboxTask = refreshInbox();
+            const threadTask = targetActive
+                ? Promise.all([get('/messenger/conversations/' + targetActive), get('/messenger/conversations/' + targetActive + '/messages')])
+                : Promise.resolve([null, null]);
+            const [, [c, rows]] = await Promise.all([inboxTask, threadTask]);
             if (state.disposed) return;
-            state.cachedList = Array.isArray(list) ? list : [];
-            const term = ($('#inbox-search')?.value || '').trim().toLowerCase();
-            $('#inbox-list').innerHTML = renderInboxItems(state.cachedList.filter((i) => (i.peer?.display_name || '').toLowerCase().includes(term)), state.active, esc);
             if (!state.active) {
                 state.activeConv = null;
                 $('#thread-head').innerHTML = `<div><strong class="fb-msg-empty-title">${esc(t('messenger.emptyHeaderTitle'))}</strong><div class="fb-msg-empty-sub">${esc(t('messenger.emptyHeaderSub'))}</div></div>`;
@@ -185,8 +209,8 @@ export async function messenger(root, ctx, cid) {
         }
     }
 
-    bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreMenus, renderHead, applySearch, sendOptimistic, update });
-    bindMessengerForms({ $, state, ctx, safe, applySearch, sendOptimistic, update });
+    bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreMenus, renderHead, applySearch, refreshInbox, sendOptimistic, update });
+    bindMessengerForms({ $, state, ctx, safe, applySearch, renderInbox, sendOptimistic });
     const onDocKeydown = (ev) => ev.key === 'Escape' && closeMoreMenus();
     document.addEventListener('keydown', onDocKeydown);
 
