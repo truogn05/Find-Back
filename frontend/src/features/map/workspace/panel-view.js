@@ -1,4 +1,5 @@
-import { icon, categoryIcon } from '../../../components/icons.js';
+import { icon } from '../../../components/icons.js';
+import { renderCategoryFallback } from '../../../components/category-fallback.js';
 import { shortProvince } from '../../../components/listing-card.js';
 import { numberedPager } from '../../../components/ui.js';
 import { formatDate, formatNumber, t, tCategory } from '../../../utils/preferences.js';
@@ -99,7 +100,7 @@ function renderMapPostCard(p, selectedId, esc) {
     const locText = [p.ward, shortProvince(p.area_name)].filter(Boolean).join(' · ') || t('common.nationwide');
     const thumb = p.thumb_url
         ? `<img src="${esc(p.thumb_url)}" alt="${esc(p.title)}">`
-        : categoryIcon(p.category_name, 'ico-lg');
+        : renderCategoryFallback(p.category_name, { size: 'sm' });
     const rewardPill = p.has_reward
         ? `<span class="map-reward-pill">${icon('gift', 'ico-2xs')}<span>${esc(t('map.chipReward'))}</span></span>`
         : '';
@@ -142,7 +143,7 @@ export function renderPreviewCard(p, radiusM, esc) {
     const dt = formatMapDate(p.event_at);
     const thumb = p.thumb_url
         ? `<img src="${esc(p.thumb_url)}" alt="${esc(p.title)}">`
-        : categoryIcon(p.category_name, 'ico-lg');
+        : renderCategoryFallback(p.category_name, { size: 'sm' });
     const rewardPill = p.has_reward
         ? `<span class="map-reward-pill">${icon('gift', 'ico-2xs')}<span>${esc(t('map.chipReward'))}</span></span>`
         : '';

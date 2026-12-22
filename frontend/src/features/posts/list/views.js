@@ -31,7 +31,8 @@ export function buildPublicApiParams(q) {
     if (q.get('categoryIds')) p.set('categoryIds', q.get('categoryIds'));
     else if (q.get('categoryId')) p.set('categoryId', q.get('categoryId'));
     if (q.get('hasReward') === '1') p.set('hasReward', '1');
-    if (q.get('sort') === 'reward') p.set('sort', 'reward');
+    const sortVal = q.get('sort');
+    if (sortVal === 'reward' || sortVal === 'oldest') p.set('sort', sortVal);
     return p;
 }
 
@@ -60,7 +61,8 @@ function renderAreaOptions(areas, initArea) {
 export function renderExploreMarkup({ posts, meta, cats, areas, q, isSkeleton = false }) {
     const initType = q.get('type') || '';
     const initCats = new Set((q.get('categoryIds') || q.get('categoryId') || '').split(',').map((x) => x.trim()).filter(Boolean));
-    const initSort = q.get('sort') === 'reward' ? 'reward' : 'newest';
+    const rawSort = q.get('sort');
+    const initSort = rawSort === 'reward' || rawSort === 'oldest' ? rawSort : 'newest';
     const totalCount = isSkeleton
         ? t('explore.updating')
         : t('explore.countPosts', { count: formatNumber(meta?.total ?? posts.length ?? 0) });
@@ -75,7 +77,10 @@ export function renderExploreMarkup({ posts, meta, cats, areas, q, isSkeleton = 
 
     return `<div class="explore-head">
         <div><h1>${esc(t('explore.title'))}</h1><p id="explore-total-wrap">${esc(t('explore.showingPrefix', { count: totalCount }))}</p></div>
-        <div class="explore-sort"><span>${esc(t('explore.sortLabel'))}</span><select id="explore-sort" aria-label="${esc(t('explore.sortAria'))}"><option value="newest"${initSort === 'newest' ? ' selected' : ''}>${esc(t('explore.sortNewest'))}</option><option value="reward"${initSort === 'reward' ? ' selected' : ''}>${esc(t('explore.sortReward'))}</option></select></div>
+        <div class="explore-head-actions">
+            <div class="explore-sort"><span>${esc(t('explore.sortLabel'))}</span><select id="explore-sort" aria-label="${esc(t('explore.sortAria'))}"><option value="newest"${initSort === 'newest' ? ' selected' : ''}>${esc(t('explore.sortNewest'))}</option><option value="oldest"${initSort === 'oldest' ? ' selected' : ''}>${esc(t('explore.sortOldest'))}</option><option value="reward"${initSort === 'reward' ? ' selected' : ''}>${esc(t('explore.sortReward'))}</option></select></div>
+            <a href="/posts/search" data-nav class="explore-adv-btn">${icon('sparkles', 'ico-sm', '1.9')}<span>${esc(t('explore.advancedSearchBtn'))}</span></a>
+        </div>
     </div>
     <div class="explore-layout">
         <aside class="explore-sidebar" id="explore-sidebar">

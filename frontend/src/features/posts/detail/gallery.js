@@ -1,5 +1,6 @@
 import { btn, esc, names } from '../../../components/ui.js';
 import { icon } from '../../../components/icons.js';
+import { renderCategoryFallback } from '../../../components/category-fallback.js';
 import { t, tCategory } from '../../../utils/preferences.js';
 
 export function renderTopbar(p, ctx) {
@@ -37,7 +38,7 @@ export function renderTopbar(p, ctx) {
 
 function renderMainPhoto(p, ctx) {
     if (!ctx.hasImages) {
-        return `<div class="fb-gallery-empty">${esc(t('post.noImages'))}</div>`;
+        return renderCategoryFallback(p.categoryName, { size: 'lg', extraClass: 'fb-gallery-fallback' });
     }
     const srcAttr = ctx.isPrivateGallery
         ? `data-private="${esc(p.images[0].url)}"`

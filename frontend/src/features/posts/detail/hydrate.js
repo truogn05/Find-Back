@@ -1,6 +1,7 @@
 import { post } from '../../../services/api.js';
 import { esc } from '../../../components/ui.js';
 import { toast } from '../../../components/toast.js';
+import { renderCategoryFallback } from '../../../components/category-fallback.js';
 import { library as loadLeaflet, attachTiles } from '../../map/leaflet-runtime.js';
 import { formatPhoneDisplay, relativeTime } from '../../../utils/format.js';
 import { t } from '../../../utils/preferences.js';
@@ -52,7 +53,7 @@ function renderRelatedCard(r) {
     const isFound = r.type === 'FOUND';
     const thumb = r.images?.length
         ? `<img src="${esc(r.images[0].url)}" alt="${esc(r.title)}" loading="lazy">`
-        : `<div class="fb-related-no-img">${esc(t('explore.noImage'))}</div>`;
+        : renderCategoryFallback(r.categoryName, { size: 'sm' });
     const typeText = t(isFound ? 'post.typeFoundUpper' : 'post.typeLostUpper');
     return `<a href="/posts/${esc(r.id)}" data-nav class="fb-related-card">
         <div class="fb-related-thumb">

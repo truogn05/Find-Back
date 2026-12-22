@@ -63,7 +63,9 @@ export function mountExplore(root) {
         else if (catIds.length > 1) urlParams.set('categoryIds', catIds.join(','));
         if (areaSelect?.value) urlParams.set('areaId', areaSelect.value);
         if (rewardCheck?.checked) urlParams.set('hasReward', '1');
-        if (sortSelect?.value === 'reward') urlParams.set('sort', 'reward');
+        if (sortSelect?.value === 'reward' || sortSelect?.value === 'oldest') {
+            urlParams.set('sort', sortSelect.value);
+        }
         if (targetPage > 1) urlParams.set('page', String(targetPage));
         const apiParams = buildPublicApiParams(urlParams);
         apiParams.set('page', String(targetPage));
