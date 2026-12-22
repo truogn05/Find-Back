@@ -4629,6 +4629,118 @@ dialog.password-modal::backdrop {
     width: 100%;
 }
 
+.pf-btn-row-2 .pf-submit-btn {
+    height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+
+.pf-delete-btn {
+    height: 40px;
+    border-radius: 11px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+.pf-delete-btn:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+.pf-delete-btn.is-full {
+    width: 100%;
+}
+:root[data-theme='dark'] .pf-delete-btn {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.4);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .pf-delete-btn:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+.fb-owner-menu-wrap {
+    position: relative;
+}
+.fb-util-icon-btn {
+    padding: 0;
+    width: 36px;
+    justify-content: center;
+}
+.fb-owner-dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 170px;
+    background: #ffffff;
+    border: 1px solid #e5ece9;
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 14px 28px rgba(15, 41, 36, 0.14);
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.fb-owner-menu-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    text-align: left;
+    text-decoration: none !important;
+    cursor: pointer;
+}
+.fb-owner-menu-item:hover {
+    background: #edf8f2;
+    color: #0d5c4d;
+}
+.fb-owner-menu-item.is-danger {
+    color: #b91c1c;
+}
+.fb-owner-menu-item.is-danger:hover {
+    background: #fef2f2;
+    color: #dc2626;
+}
+:root[data-theme='dark'] .fb-owner-dropdown {
+    background: #12201d;
+    border-color: #29423c;
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+}
+:root[data-theme='dark'] .fb-owner-menu-item {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .fb-owner-menu-item:hover {
+    background: #172b26;
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .fb-owner-menu-item.is-danger {
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .fb-owner-menu-item.is-danger:hover {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fecaca;
+}
+
 :root[data-theme='dark'] .pf-page-head h1,
 :root[data-theme='dark'] .pf-card-head h2,
 :root[data-theme='dark'] .pf-type-copy strong,

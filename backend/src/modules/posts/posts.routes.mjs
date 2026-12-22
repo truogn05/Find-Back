@@ -13,6 +13,7 @@ import {
     createPost,
     updatePost,
     closePost,
+    deletePost,
     moderatePost,
 } from './posts.controller.mjs';
 import { registerMatching } from '../matching/matching.routes.mjs';
@@ -32,6 +33,7 @@ export function register(route) {
     route('POST', '/posts', 'user', createPost);
     route('PATCH', '/posts/:pid', 'user', updatePost);
     route('POST', '/posts/:pid/close', 'user', closePost);
+    route('DELETE', '/posts/:pid', 'user', deletePost);
     registerMatching(route);
     route('POST', '/admin/posts/:pid/moderate', 'admin', moderatePost);
 }

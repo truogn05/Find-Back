@@ -405,6 +405,62 @@ async function listPosts(d, u, q, mode) {
     };
 }
 
+async function queueCleanupKey(d, storageKey) {
+    if (!storageKey) return;
+    await d.run(
+        'INSERT INTO cleanup_jobs(id,storage_key,next_attempt_at) VALUES(?,?,?) ON CONFLICT(storage_key) DO NOTHING',
+        id(),
+        storageKey,
+        now()
+    );
+}
+
+async function deletePostCascade(d, pid) {
+    const imgs = await d.all('SELECT storage_key FROM post_images WHERE post_id=?', pid);
+    for (const img of imgs) await queueCleanupKey(d, img.storage_key);
+    await d.run('DELETE FROM post_images WHERE post_id=?', pid);
+
+    const convs = await d.all('SELECT id FROM conversations WHERE post_id=?', pid);
+    for (const c of convs) {
+        const msgs = await d.all(
+            'SELECT id, storage_key FROM chat_messages WHERE conversation_id=?',
+            c.id
+        );
+        for (const m of msgs) {
+            await d.run('DELETE FROM chat_reports WHERE message_id=?', m.id);
+            await queueCleanupKey(d, m.storage_key);
+        }
+        await d.run('UPDATE chat_messages SET reply_id=NULL WHERE conversation_id=?', c.id);
+        await d.run('DELETE FROM chat_messages WHERE conversation_id=?', c.id);
+        await d.run('DELETE FROM conversation_members WHERE conversation_id=?', c.id);
+        await d.run('DELETE FROM conversations WHERE id=?', c.id);
+    }
+
+    const foundClaims = await d.all('SELECT id, status FROM claims WHERE found_post_id=?', pid);
+    if (foundClaims.some((c) => c.status === 'COMPLETED')) {
+        conflict('Không thể xóa tin đã hoàn tất bàn giao.');
+    }
+    for (const cl of foundClaims) {
+        await d.run(
+            'DELETE FROM reports WHERE message_id IN (SELECT id FROM messages WHERE claim_id=?)',
+            cl.id
+        );
+        await d.run('DELETE FROM messages WHERE claim_id=?', cl.id);
+        await d.run('DELETE FROM disputes WHERE claim_id=?', cl.id);
+        await d.run('DELETE FROM appointments WHERE claim_id=?', cl.id);
+        await d.run('DELETE FROM handover_codes WHERE claim_id=?', cl.id);
+        await d.run('DELETE FROM reviews WHERE claim_id=?', cl.id);
+    }
+    await d.run('DELETE FROM claims WHERE found_post_id=?', pid);
+    await d.run('UPDATE claims SET lost_post_id=NULL WHERE lost_post_id=?', pid);
+
+    await d.run('DELETE FROM saved_posts WHERE post_id=?', pid);
+    await d.run('DELETE FROM post_locations WHERE post_id=?', pid);
+    await d.run('DELETE FROM center_items WHERE post_id=?', pid);
+    await d.run('DELETE FROM reports WHERE post_id=?', pid);
+    await d.run('DELETE FROM posts WHERE id=?', pid);
+}
+
 export {
     ACTIVE,
     publicStatuses,
@@ -418,4 +474,5 @@ export {
     filterPosts,
     addImages,
     listPosts,
+    deletePostCascade,
 };

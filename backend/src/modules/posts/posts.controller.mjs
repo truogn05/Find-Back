@@ -15,6 +15,7 @@ import {
     statePost,
     addImages,
     listPosts,
+    deletePostCascade,
 } from './posts.service.mjs';
 import { listAreaWardsCached, listAreasCached, listCategoriesCached } from './posts-catalog.service.mjs';
 import { notice } from '../notifications/notification.service.mjs';
@@ -186,6 +187,16 @@ export async function closePost({ d, u, b, p }) {
     await d.run('UPDATE posts SET close_reason=? WHERE id=?', reason(b), x.id);
     await statePost(d, x.id, 'CLOSED');
     return postView(d, await getPost(d, x.id), u);
+}
+
+export async function deletePost({ d, u, p }) {
+    const x = await getPost(d, p.pid);
+    owner(x, u);
+    if (['RESERVED', 'RESOLVED'].includes(x.status) || (await active(d, x.id))) {
+        conflict('Không thể xóa tin đang bàn giao hoặc có yêu cầu nhận đồ đang hoạt động.');
+    }
+    await deletePostCascade(d, x.id);
+    return { deleted: true, id: x.id };
 }
 
 export async function moderatePost({ d, u, b, p, requestId }) {

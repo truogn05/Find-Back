@@ -28,6 +28,7 @@ export function buildDetailContext(p, ownLost, pid) {
     const adm = user?.role === 'ADMIN';
     const isActiveStatus = ['OPEN', 'RESERVED'].includes(p.status);
     const canEditOrClose = own && ['OPEN', 'PENDING', 'REJECTED'].includes(p.status);
+    const canDelete = own && !['RESERVED', 'RESOLVED'].includes(p.status);
     const canViewMatches = own && p.status === 'OPEN';
     const canModeratePending = adm && p.status === 'PENDING';
     const canHide = adm && !['RESERVED', 'HIDDEN'].includes(p.status);
@@ -54,6 +55,7 @@ export function buildDetailContext(p, ownLost, pid) {
         own,
         adm,
         canEditOrClose,
+        canDelete,
         canViewMatches,
         canModeratePending,
         canHide,

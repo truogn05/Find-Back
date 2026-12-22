@@ -1,5 +1,6 @@
-import { get, post, user } from '../../../services/api.js';
+import { api, get, post, user } from '../../../services/api.js';
 import { toast } from '../../../components/toast.js';
+import { choose } from '../../../components/dialog.js';
 import { nav } from '../../../app/router.js';
 import { t } from '../../../utils/preferences.js';
 import {
@@ -60,8 +61,45 @@ async function startFoundChat(btnEl, pid, postTitle) {
     }
 }
 
+function closeOwnerMenu(pageEl) {
+    const menu = pageEl.querySelector('#detail-owner-menu');
+    const menuBtn = pageEl.querySelector('#detail-owner-menu-btn');
+    if (menu) menu.hidden = true;
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+}
+
+async function confirmAndDeletePost(pid) {
+    const picked = await choose(t('post.deleteConfirmTitle'), t('post.deleteConfirmNote'), [
+        { value: 'cancel', label: t('common.cancel'), cls: 'secondary' },
+        { value: 'delete', label: t('post.deleteConfirmBtn'), cls: 'danger' },
+    ]);
+    if (picked !== 'delete') return;
+    try {
+        await api('/posts/' + pid, 'DELETE');
+        toast(t('post.deletedToast'));
+        nav('/me/posts', true);
+    } catch (err) {
+        toast(err.message);
+    }
+}
+
 function bindClickActions(pageEl, pid, postTitle, gallery) {
     pageEl.addEventListener('click', async (ev) => {
+        const menuBtn = ev.target.closest('#detail-owner-menu-btn');
+        if (menuBtn) {
+            ev.stopPropagation();
+            const menu = pageEl.querySelector('#detail-owner-menu');
+            if (!menu) return;
+            const nextHidden = !menu.hidden;
+            menu.hidden = nextHidden;
+            menuBtn.setAttribute('aria-expanded', String(!nextHidden));
+            return;
+        }
+        if (ev.target.closest('#detail-delete-post-btn')) {
+            closeOwnerMenu(pageEl);
+            return confirmAndDeletePost(pid);
+        }
+        if (ev.target.closest('#detail-owner-menu a')) closeOwnerMenu(pageEl);
         const thumbBtn = ev.target.closest('[data-photo-idx]');
         if (thumbBtn) return gallery.setPhoto(Number(thumbBtn.dataset.photoIdx));
         if (ev.target.closest('#detail-prev-photo')) return gallery.step(-1);
@@ -146,6 +184,14 @@ export function mountDetail(root, pid) {
     let mapInstance = null;
     const isDisposed = () => disposed;
 
+    const ac = new AbortController();
+    document.addEventListener(
+        'click',
+        (ev) => {
+            if (!ev.target.closest('#detail-owner-menu-wrap')) closeOwnerMenu(pageEl);
+        },
+        { signal: ac.signal }
+    );
     bindClickActions(pageEl, pid, pageEl.dataset.postTitle || '', createGalleryController(pageEl));
     bindDetailForms(pageEl, pid);
     post(`/posts/${pid}/view`, {}).catch(() => {});
@@ -157,6 +203,7 @@ export function mountDetail(root, pid) {
 
     return () => {
         disposed = true;
+        ac.abort();
         try { mapInstance?.remove(); } catch {}
         mapInstance = null;
     };

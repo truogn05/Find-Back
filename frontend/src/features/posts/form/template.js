@@ -160,9 +160,9 @@ function renderContactAndPublishAside(ctx) {
     const { isEdit, initContactName, initContactPhone, initContactNote, initHideContact } = ctx;
     const hideClass = initHideContact ? ' is-hidden-contact' : '';
     const hideChecked = initHideContact ? ' checked' : '';
-    const submitActions = isEdit
-        ? `<button type="button" class="pf-cancel-btn is-full" id="post-cancel-btn">${esc(t('common.cancel'))}</button>`
-        : `<div class="pf-btn-row-2"><button type="button" class="pf-draft-btn" id="post-save-draft-btn">${esc(t('postForm.saveDraft'))}</button><button type="button" class="pf-cancel-btn" id="post-cancel-btn">${esc(t('common.cancel'))}</button></div>`;
+    const submitStack = isEdit
+        ? `<div class="pf-btn-row-2"><button type="submit" class="pf-submit-btn">${icon('send', 'ico-sm')}<span>${esc(t('common.save'))}</span></button><button type="button" class="pf-cancel-btn" id="post-cancel-btn">${esc(t('common.cancel'))}</button></div><button type="button" class="pf-delete-btn is-full" id="post-delete-btn">${icon('trash', 'ico-sm', '1.9')}<span>${esc(t('postForm.deleteBtn'))}</span></button>`
+        : `<button type="submit" class="pf-submit-btn">${icon('send', 'ico-sm')}<span>${esc(t('postForm.submitNew'))}</span></button><div class="pf-btn-row-2"><button type="button" class="pf-draft-btn" id="post-save-draft-btn">${esc(t('postForm.saveDraft'))}</button><button type="button" class="pf-cancel-btn" id="post-cancel-btn">${esc(t('common.cancel'))}</button></div>`;
 
     return `<aside class="pf-aside">
         ${renderImagesCard(ctx.p)}
@@ -188,8 +188,7 @@ function renderContactAndPublishAside(ctx) {
                 <p class="pf-progress-hint" id="pf-progress-hint">${esc(t('postForm.progressHintInit'))}</p>
             </div>
             <div class="pf-submit-stack">
-                <button type="submit" class="pf-submit-btn">${icon('send', 'ico-sm')}<span>${esc(t(isEdit ? 'postForm.submitEdit' : 'postForm.submitNew'))}</span></button>
-                ${submitActions}
+                ${submitStack}
             </div>
         </section>
     </aside>`;
@@ -197,7 +196,7 @@ function renderContactAndPublishAside(ctx) {
 
 export function renderPostFormMarkup(ctx) {
     const { p, isEdit } = ctx;
-    const title = t(isEdit ? 'postForm.badgeEdit' : 'postForm.titleNew');
+    const title = t(isEdit ? 'postForm.titleEdit' : 'postForm.titleNew');
     return `<div class="pf-page">
         <div class="pf-page-head">
             <span class="pf-badge"><span class="pf-badge-dot"></span>${esc(t(isEdit ? 'postForm.badgeEdit' : 'postForm.badgeNew'))}</span>

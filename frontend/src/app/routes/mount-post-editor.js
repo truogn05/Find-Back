@@ -1,4 +1,5 @@
 import { $ } from '../../utils/dom.js';
+import { api } from '../../services/api.js';
 import { fm } from '../../components/ui.js';
 import { toast } from '../../components/toast.js';
 import { choose } from '../../components/dialog.js';
@@ -196,6 +197,30 @@ export async function mountPostEditorRoute(app, p, e, user, nav) {
     let removeUnload = null;
     if (p !== '/new') {
         if (cancelBtn && f?.dataset.id) cancelBtn.onclick = () => nav('/posts/' + f.dataset.id);
+        const delBtn = $('#post-delete-btn');
+        if (delBtn && f?.dataset.id) {
+            delBtn.onclick = async () => {
+                const picked = await choose(
+                    t('post.deleteConfirmTitle'),
+                    t('post.deleteConfirmNote'),
+                    [
+                        { value: 'cancel', label: t('common.cancel'), cls: 'secondary' },
+                        { value: 'delete', label: t('post.deleteConfirmBtn'), cls: 'danger' },
+                    ]
+                );
+                if (picked !== 'delete') return;
+                delBtn.disabled = true;
+                try {
+                    await api('/posts/' + f.dataset.id, 'DELETE');
+                    toast(t('post.deletedToast'));
+                    nav('/me/posts', true, { skipGuard: true });
+                } catch (err) {
+                    toast(err.message);
+                } finally {
+                    delBtn.disabled = false;
+                }
+            };
+        }
     } else if (f) {
         removeUnload = wireDraftLifecycle(app, f, user, e, nav);
     }

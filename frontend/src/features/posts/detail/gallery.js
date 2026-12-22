@@ -3,6 +3,31 @@ import { icon } from '../../../components/icons.js';
 import { renderCategoryFallback } from '../../../components/category-fallback.js';
 import { t, tCategory } from '../../../utils/preferences.js';
 
+function renderOwnerMenu(ctx) {
+    if (!ctx.own || (!ctx.canEditOrClose && !ctx.canDelete)) return '';
+    const editItem = ctx.canEditOrClose
+        ? `<a href="/posts/${esc(ctx.pid)}/edit" data-nav class="fb-owner-menu-item" role="menuitem">
+               ${icon('edit', 'ico-sm', '1.8')}
+               <span>${esc(t('common.edit'))}</span>
+           </a>`
+        : '';
+    const deleteItem = ctx.canDelete
+        ? `<button type="button" id="detail-delete-post-btn" class="fb-owner-menu-item is-danger" role="menuitem">
+               ${icon('trash', 'ico-sm', '1.8')}
+               <span>${esc(t('post.deletePost'))}</span>
+           </button>`
+        : '';
+    return `<div class="fb-owner-menu-wrap" id="detail-owner-menu-wrap">
+        <button type="button" id="detail-owner-menu-btn" class="fb-util-btn fb-util-icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('post.ownerMenuAria'))}" title="${esc(t('post.ownerMenuAria'))}">
+            ${icon('moreVertical', 'ico-sm', '1.9')}
+        </button>
+        <div class="fb-owner-dropdown" id="detail-owner-menu" hidden role="menu">
+            ${editItem}
+            ${deleteItem}
+        </div>
+    </div>`;
+}
+
 export function renderTopbar(p, ctx) {
     const reportBtn = !ctx.own
         ? `<button type="button" id="detail-report-btn" class="fb-util-btn is-danger">
@@ -32,6 +57,7 @@ export function renderTopbar(p, ctx) {
                     <span>${esc(t('post.share'))}</span>
                 </button>
                 ${reportBtn}
+                ${renderOwnerMenu(ctx)}
             </div>
         </div>`;
 }
