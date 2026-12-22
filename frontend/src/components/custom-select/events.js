@@ -62,13 +62,18 @@ export function bindGlobalListeners() {
         true
     );
 
-    document.addEventListener('keydown', (ev) => {
-        if (!activeState) return;
-        if (ev.key === 'Escape') {
-            ev.preventDefault();
-            closeActiveSelectMenu({ focusTrigger: true });
-        }
-    });
+    document.addEventListener(
+        'keydown',
+        (ev) => {
+            if (!activeState) return;
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeActiveSelectMenu({ focusTrigger: true });
+            }
+        },
+        true
+    );
 
     window.addEventListener(
         'resize',

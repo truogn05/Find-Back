@@ -73,7 +73,8 @@ function bindOpenTrigger(select, trigger, syncTrigger) {
 
         bindGlobalListeners();
         const { menu, searchInput, list } = buildMenu(select, syncTrigger, closeActiveSelectMenu);
-        document.body.appendChild(menu);
+        const host = trigger.closest('dialog[open]') || document.body;
+        host.appendChild(menu);
         positionMenu(menu, trigger);
 
         trigger.classList.add('is-open');
@@ -98,6 +99,14 @@ function bindOpenTrigger(select, trigger, syncTrigger) {
             ev.preventDefault();
             openMenu();
         }
+    });
+    select.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        openMenu();
+    });
+    select.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        openMenu();
     });
 }
 
