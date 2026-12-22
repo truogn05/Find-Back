@@ -27,7 +27,7 @@ function renderHeroPins() {
     }).join('');
 }
 
-function homeSkeletonCards(count = 6) {
+export function homeSkeletonCards(count = 8) {
     return Array.from(
         { length: count },
         () => '<div class="skel-card"><div class="fb-skel skel-media"></div><div class="skel-body"><div class="fb-skel skel-line"></div><div class="fb-skel skel-line skel-line--short"></div><div class="fb-skel skel-line skel-line--sm"></div></div></div>'
@@ -44,7 +44,7 @@ function renderHeroVisual() {
             </svg>
             <div class="home-map-pins">${renderHeroPins()}</div>
             <div class="home-scanner-stack">
-                <a class="home-scanner-card" data-nav href="/image-search" aria-label="${esc(t('home.aiSearchAria'))}">
+                <a class="home-scanner-card" data-nav href="/posts/search" aria-label="${esc(t('home.aiSearchAria'))}">
                     <div class="home-scanner-frame">${icon('scanBox', 'ico-lg', '1.5')}<span class="home-scan-line" aria-hidden="true"></span></div>
                     <span class="home-scanner-label">${esc(t('home.aiMatchLabel'))}</span>
                     <span class="home-scanner-score">${esc(t('home.aiMatchScore'))}</span>
@@ -59,11 +59,12 @@ function renderHeroVisual() {
     </div>`;
 }
 
-export function renderHomeMarkup({ cats, areas, posts, isSkeleton = false }) {
-    const areaOpts = areas.map((a) => `<option value="${esc(a.name)}">${esc(shortProvince(a.name))}</option>`).join('');
+export function renderHomeMarkup({ cats, areas, posts, total = null, isSkeleton = false }) {
+    const areaOpts = areas.map((a) => `<option value="${esc(a.id)}">${esc(shortProvince(a.name))}</option>`).join('');
     const catPills = cats.map((cat) => `<button type="button" class="home-category-pill" data-home-cat="${esc(cat.id)}">${categoryIcon(cat.name, 'ico-xs')}<span>${esc(tCategory(cat.name))}</span></button>`).join('');
-    const gridHtml = isSkeleton ? homeSkeletonCards(6) : posts.map(renderListingCard).join('');
-    const countText = isSkeleton ? '…' : t('home.countBadge', { count: formatNumber(posts.length) });
+    const visiblePosts = posts.slice(0, 8);
+    const gridHtml = isSkeleton ? homeSkeletonCards(8) : visiblePosts.map(renderListingCard).join('');
+    const countText = isSkeleton ? '…' : t('home.countBadge', { count: formatNumber(total ?? visiblePosts.length) });
 
     return `<div class="home-page">
         <section class="home-hero"><div class="home-container home-hero-inner"><div class="home-hero-grid">
@@ -81,12 +82,12 @@ export function renderHomeMarkup({ cats, areas, posts, isSkeleton = false }) {
                         <div class="home-search-field home-search-field--keyword"><span class="home-search-icon">${icon('search', 'ico-sm')}</span><input id="home-keyword-input" class="home-search-input" type="text" placeholder="${esc(t('home.keywordPh'))}" aria-label="${esc(t('home.keywordAria'))}"></div>
                         <span class="home-search-divider" aria-hidden="true"></span>
                         <div class="home-search-field home-search-field--location"><span class="home-search-icon">${icon('mapPin', 'ico-sm')}</span><select id="home-location-input" class="home-search-input" aria-label="${esc(t('home.locationAria'))}"><option value="">${esc(t('common.nationwide'))}</option>${areaOpts}</select></div>
-                        <a class="home-ai-search-btn" data-nav href="/image-search">${icon('scanFrame', 'ico-sm')}<span>${esc(t('home.aiSearchBtn'))}</span></a>
+                        <a class="home-ai-search-btn" data-nav href="/posts/search">${icon('scanFrame', 'ico-sm')}<span>${esc(t('home.aiSearchBtn'))}</span></a>
                         <button type="submit" class="home-search-submit">${esc(t('home.searchSubmit'))}</button>
                     </form>
                 </div>
                 <div class="home-cta-row">
-                    <button type="button" class="home-btn-primary" id="home-scroll-lost">${icon('search', 'ico-sm', '2')}<span>${esc(t('home.ctaFindNow'))}</span></button>
+                    <a class="home-btn-primary" data-nav href="/posts">${icon('search', 'ico-sm', '2')}<span>${esc(t('home.ctaFindNow'))}</span></a>
                     <a class="home-btn-outline-orange" data-nav href="/new?type=FOUND">${icon('plus', 'ico-sm', '2')}<span>${esc(t('home.ctaIFound'))}</span></a>
                 </div>
                 <div class="guest-benefits">
@@ -109,8 +110,6 @@ export function renderHomeMarkup({ cats, areas, posts, isSkeleton = false }) {
                             <button type="button" class="home-qfilter-btn is-active" data-home-qfilter="ALL">${esc(t('home.qfAll'))}</button>
                             <button type="button" class="home-qfilter-btn" data-home-qfilter="LOST">${esc(t('home.qfLost'))}</button>
                             <button type="button" class="home-qfilter-btn" data-home-qfilter="FOUND">${esc(t('home.qfFound'))}</button>
-                            <button type="button" class="home-qfilter-btn" data-home-qfilter="Hà Nội">${esc(t('home.qfHanoi'))}</button>
-                            <button type="button" class="home-qfilter-btn" data-home-qfilter="Hồ Chí Minh">${esc(t('home.qfHcm'))}</button>
                         </div>
                     </div>
                     <a href="/posts" data-nav class="home-view-all-link"><span>${esc(t('home.viewAll'))}</span>${icon('arrowRight', 'ico-sm', '2')}</a>

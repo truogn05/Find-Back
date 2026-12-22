@@ -118,6 +118,6 @@ export function renderPublicHeaderMarkup(u) {
         : '';
     const rightEnd = u
         ? `${bellDropdownMarkup(u)}<a href="/new" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('header.postItem'))}</span></a>${userDropdownMarkup(u)}`
-        : `${link('/login', t('header.login'), 'nav-login-link')}<a href="/new?type=LOST" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('header.postLost'))}</span></a>`;
+        : link('/login', t('header.login'), 'nav-login-link');
     return `<div class="shell nav"><div class="header-left"><a href="/" data-nav class="brand"><span class="logo" aria-hidden="true"><img src="/logo.svg" alt="" class="brand-logo-img"></span>FindBack</a><nav class="navlinks">${navPill('/posts', 'compass', t('header.explore'))}${navPill('/map', 'mapPin', t('header.map'))}${authLinks}</nav></div><div class="navend">${rightEnd}</div></div>`;
 }

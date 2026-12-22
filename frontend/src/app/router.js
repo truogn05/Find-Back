@@ -55,7 +55,7 @@ function prefetchForHref(href) {
         prefetchApi('/posts?limit=24&page=1');
     } else if (clean === '/') {
         catalogs().catch(() => {});
-        prefetchApi('/posts?limit=24');
+        prefetchApi('/posts?limit=8');
     } else if (clean === '/me/posts' && user) {
         catalogs().catch(() => {});
         prefetchApi('/me/posts?limit=24&page=1');
@@ -163,7 +163,7 @@ function startPollingForRoute(p, e) {
 }
 
 function mountResolvedView(p, e, resolved) {
-    if (p === '/') viewState.cleanup = mountHome(app);
+    if (p === '/') viewState.cleanup = mountHome(app, { nav });
     else if (p === '/posts') viewState.cleanup = mountExplore(app);
     else if (p === '/posts/search') viewState.cleanup = mountAdvancedSearch(app, { nav });
     else if (resolved.detailPid) viewState.cleanup = mountDetail(app, resolved.detailPid);
