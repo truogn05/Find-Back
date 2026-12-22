@@ -4,6 +4,7 @@ import { icon, initials } from '../../../components/icons.js';
 import { ask } from '../../../components/dialog.js';
 import { formatNumber, t } from '../../../utils/preferences.js';
 import { formatShortDate, userModalMarkup, deleteModalMarkup } from './shared.js';
+import { roleModalMarkup, createRoleModalController } from './role-modal.js';
 
 function renderUsersShell() {
     return `<div class="adm-page">
@@ -45,7 +46,7 @@ function renderUsersShell() {
                 <div id="adm-u-pager"></div>
             </section>
         </div>
-    </div>${userModalMarkup()}${deleteModalMarkup()}`;
+    </div>${userModalMarkup()}${roleModalMarkup()}${deleteModalMarkup()}`;
 }
 
 function renderUserRow(u) {
@@ -75,27 +76,16 @@ function renderUserRow(u) {
     </tr>`;
 }
 
-function openUserModal(root, userDlg, userForm, target) {
-    if (!target) {
-        root.querySelector('#adm-ufm-title').textContent = t('admin.addUserTitle');
-        userForm?.reset();
-        root.querySelector('#adm-ufm-id').value = '';
-        root.querySelector('#adm-ufm-pw-wrap').hidden = false;
-        root.querySelector('#adm-ufm-pw').required = true;
-    } else {
-        root.querySelector('#adm-ufm-title').textContent = t('admin.editUserTitle', { name: target.display_name });
-        root.querySelector('#adm-ufm-id').value = target.id;
-        root.querySelector('#adm-ufm-name').value = target.display_name || '';
-        root.querySelector('#adm-ufm-handle').value = target.username || '';
-        root.querySelector('#adm-ufm-email').value = target.email || '';
-        root.querySelector('#adm-ufm-role').value = target.role || 'USER';
-        root.querySelector('#adm-ufm-pw-wrap').hidden = true;
-        root.querySelector('#adm-ufm-pw').required = false;
-    }
+function openCreateUserModal(root, userDlg, userForm) {
+    root.querySelector('#adm-ufm-title').textContent = t('admin.addUserTitle');
+    userForm?.reset();
+    root.querySelector('#adm-ufm-id').value = '';
+    root.querySelector('#adm-ufm-pw-wrap').hidden = false;
+    root.querySelector('#adm-ufm-pw').required = true;
     userDlg?.showModal();
 }
 
-function bindUserEvents(root, { toast, fetchUsers, getRows, getPage }) {
+function bindUserEvents(root, { toast, fetchUsers, getRows, getPage, roleModal }) {
     const qInput = root.querySelector('#adm-u-q');
     const roleSelect = root.querySelector('#adm-u-role');
     const statusSelect = root.querySelector('#adm-u-status');
@@ -122,11 +112,11 @@ function bindUserEvents(root, { toast, fetchUsers, getRows, getPage }) {
             if (statusSelect) statusSelect.value = '';
             return fetchUsers(1).catch((e) => toast(e.message));
         }
-        if (ev.target.closest('#adm-add-user-btn')) return openUserModal(root, userDlg, userForm, null);
+        if (ev.target.closest('#adm-add-user-btn')) return openCreateUserModal(root, userDlg, userForm);
         const editBtn = ev.target.closest('[data-u-edit]');
         if (editBtn) {
             const target = getRows().find((x) => x.id === editBtn.dataset.uEdit);
-            if (target) openUserModal(root, userDlg, userForm, target);
+            if (target) roleModal.open(target);
             return;
         }
         const lockBtn = ev.target.closest('[data-u-lock]');
@@ -244,7 +234,8 @@ export async function mountUsers(root, ctx) {
         }
     }
 
-    const stopEvents = bindUserEvents(root, { toast, fetchUsers, getRows: () => currentRows, getPage: () => currentPage });
+    const roleModal = createRoleModalController(root, { api, toast, onSaved: () => fetchUsers(currentPage) });
+    const stopEvents = bindUserEvents(root, { toast, fetchUsers, getRows: () => currentRows, getPage: () => currentPage, roleModal });
     try { await fetchUsers(1); } catch (err) { if (!disposed) toast(err.message); }
     return () => { disposed = true; stopEvents(); };
 }

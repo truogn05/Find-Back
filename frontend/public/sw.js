@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v33';
+const CACHE = 'findback-shell-v34';
 const SHELL = [
     '/',
     '/style.css',
@@ -30,6 +30,7 @@ const SHELL = [
     '/src/features/admin/insights.js',
     '/src/features/admin/navigation.js',
     '/src/features/admin/pages.js',
+    '/src/features/admin/views/role-modal.js',
     '/src/features/auth/account.js',
     '/src/features/auth/identity.js',
     '/src/features/auth/login-page.js',

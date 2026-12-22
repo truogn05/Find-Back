@@ -1180,3 +1180,370 @@ a.adm-kpi-card:hover {
 :root[data-theme='dark'] .adm-dot--brand {
     background: #34d399;
 }
+
+/* ==================== ROLE PERMISSIONS MODAL (SOLID COLORS ONLY) ==================== */
+.adm-role-dialog {
+    width: min(500px, calc(100vw - 24px));
+    padding: 0;
+    border-radius: 22px;
+    overflow: hidden;
+}
+.adm-rm-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 22px 24px 16px;
+    border-bottom: 1px solid #eef2f0;
+}
+.adm-rm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    background: #edf8f2;
+    border: 1px solid #b7e2cc;
+    color: #0d5c4d;
+    font-size: 11px;
+    font-weight: 700;
+}
+.adm-rm-head h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: #0f2924;
+}
+.adm-rm-sub {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #64748b;
+}
+.adm-rm-body {
+    padding: 18px 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.adm-rm-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.adm-rm-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+.adm-rm-section-title--strong {
+    color: #1e293b;
+}
+.adm-rm-section-title--strong svg {
+    color: #0d5c4d;
+}
+.adm-rm-hint {
+    font-size: 11px;
+    font-weight: 600;
+    color: #94a3b8;
+}
+.adm-rm-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.adm-rm-status.is-active {
+    background: #ecfdf5;
+    border: 1px solid #b7e2cc;
+    color: #047857;
+}
+.adm-rm-status.is-locked {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+}
+.adm-rm-account-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    border: 1px solid #e5ece9;
+    background: #f8faf9;
+}
+.adm-rm-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: #0d5c4d;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+.adm-rm-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.adm-rm-account-info {
+    min-width: 0;
+    flex: 1;
+}
+.adm-rm-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.adm-rm-name-row strong {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f2924;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.adm-rm-lock-ico {
+    color: #94a3b8;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+.adm-rm-meta {
+    margin-top: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 12px;
+    color: #64748b;
+}
+.adm-rm-sep {
+    color: #cbd5e1;
+}
+.adm-rm-role-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.adm-rm-role-card {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    text-align: left;
+    transition:
+        border-color 0.15s ease,
+        background-color 0.15s ease;
+}
+.adm-rm-role-card:hover {
+    border-color: #0d5c4d;
+    background: #f8faf9;
+}
+.adm-rm-role-card.is-selected {
+    border-color: #0d5c4d;
+    background: #ecfdf5;
+    box-shadow: 0 0 0 1px #0d5c4d;
+}
+.adm-rm-role-ico {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: #f1f5f9;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.adm-rm-role-card.is-selected .adm-rm-role-ico {
+    background: #0d5c4d;
+    color: #ffffff;
+}
+.adm-rm-role-copy {
+    min-width: 0;
+    flex: 1;
+}
+.adm-rm-role-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.adm-rm-role-top strong {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0f2924;
+}
+.adm-rm-role-tag {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+}
+.adm-rm-role-tag.is-default {
+    background: #f1f5f9;
+    color: #475569;
+}
+.adm-rm-role-tag.is-admin {
+    background: #fef3c7;
+    color: #b45309;
+}
+.adm-rm-role-copy small {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #64748b;
+}
+.adm-rm-radio {
+    width: 20px;
+    height: 20px;
+    margin-top: 4px;
+    border-radius: 999px;
+    border: 2px solid #cbd5e1;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.adm-rm-radio-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #ffffff;
+    transform: scale(0);
+    opacity: 0;
+    transition:
+        transform 0.14s ease,
+        opacity 0.14s ease;
+}
+.adm-rm-role-card.is-selected .adm-rm-radio {
+    border-color: #0d5c4d;
+    background: #0d5c4d;
+}
+.adm-rm-role-card.is-selected .adm-rm-radio-dot {
+    transform: scale(1);
+    opacity: 1;
+}
+.adm-rm-change {
+    margin-top: 12px;
+    padding: 10px 13px;
+    border-radius: 12px;
+    border: 1px solid #b7e2cc;
+    background: #edf8f2;
+    color: #0d5c4d;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.adm-rm-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 24px;
+    border-top: 1px solid #eef2f0;
+    background: #f8faf9;
+}
+
+/* Dark Mode */
+:root[data-theme='dark'] .adm-rm-head,
+:root[data-theme='dark'] .adm-rm-foot {
+    border-color: #1f332e;
+}
+:root[data-theme='dark'] .adm-rm-foot {
+    background: #0e1917;
+}
+:root[data-theme='dark'] .adm-rm-head h3,
+:root[data-theme='dark'] .adm-rm-name-row strong,
+:root[data-theme='dark'] .adm-rm-role-top strong {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .adm-rm-sub,
+:root[data-theme='dark'] .adm-rm-section-title,
+:root[data-theme='dark'] .adm-rm-meta,
+:root[data-theme='dark'] .adm-rm-role-copy small {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .adm-rm-section-title--strong {
+    color: var(--ink-2);
+}
+:root[data-theme='dark'] .adm-rm-section-title--strong svg {
+    color: #34d399;
+}
+:root[data-theme='dark'] .adm-rm-badge,
+:root[data-theme='dark'] .adm-rm-status.is-active,
+:root[data-theme='dark'] .adm-rm-change {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.36);
+    color: #6ee7b7;
+}
+:root[data-theme='dark'] .adm-rm-status.is-locked {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.36);
+    color: #fca5a5;
+}
+:root[data-theme='dark'] .adm-rm-account-card,
+:root[data-theme='dark'] .adm-rm-role-card {
+    background: #0e1917;
+    border-color: #1f332e;
+}
+:root[data-theme='dark'] .adm-rm-role-card:hover {
+    border-color: #10b981;
+    background: #142622;
+}
+:root[data-theme='dark'] .adm-rm-role-card.is-selected {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.14);
+    box-shadow: 0 0 0 1px #10b981;
+}
+:root[data-theme='dark'] .adm-rm-role-ico {
+    background: #172b26;
+    color: #94a3b8;
+}
+:root[data-theme='dark'] .adm-rm-role-card.is-selected .adm-rm-role-ico {
+    background: #10b981;
+    color: #052e16;
+}
+:root[data-theme='dark'] .adm-rm-role-tag.is-default {
+    background: #172b26;
+    color: #cbd5e1;
+}
+:root[data-theme='dark'] .adm-rm-role-tag.is-admin {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .adm-rm-radio {
+    border-color: #35544c;
+    background: #0b1412;
+}
+:root[data-theme='dark'] .adm-rm-role-card.is-selected .adm-rm-radio {
+    border-color: #10b981;
+    background: #10b981;
+}
+:root[data-theme='dark'] .adm-rm-role-card.is-selected .adm-rm-radio-dot {
+    background: #052e16;
+}

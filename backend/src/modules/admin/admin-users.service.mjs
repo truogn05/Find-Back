@@ -132,27 +132,13 @@ export async function createAdminUserService({ d, u, b, requestId }) {
 
 export async function updateAdminUserService({ d, u, b, p, requestId }) {
     const target = need(await d.get('SELECT * FROM users WHERE id=?', uuid(p.uid)));
-    const { displayName, rawUsername, email, role } = validateUserIdentity(b, target);
+    const role = choice(b.role ?? target.role, ['USER', 'ADMIN']);
     if (target.id === u.id && role !== 'ADMIN') {
         conflict('Không thể tự hạ quyền quản trị viên của chính mình.');
     }
-    await assertUniqueIdentity(d, email, rawUsername, target.id);
 
     const stamp = now();
-    await d.run(
-        'UPDATE users SET display_name=?,username=?,email=?,role=?,updated_at=? WHERE id=?',
-        displayName,
-        rawUsername,
-        email,
-        role,
-        stamp,
-        target.id
-    );
-    await d.run(
-        'INSERT INTO user_usernames(user_id,username) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET username=excluded.username',
-        target.id,
-        rawUsername
-    );
+    await d.run('UPDATE users SET role=?,updated_at=? WHERE id=?', role, stamp, target.id);
     invalidateAuthCache({ userId: target.id });
     await audit(
         d,
@@ -160,7 +146,7 @@ export async function updateAdminUserService({ d, u, b, p, requestId }) {
         'UPDATE_USER',
         'USER',
         target.id,
-        `Cập nhật thông tin & vai trò ${role} cho @${rawUsername}`,
+        `Phân quyền ${role} cho @${target.username || target.email}`,
         requestId
     );
     return { ok: true };
