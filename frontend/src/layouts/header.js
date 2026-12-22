@@ -135,9 +135,13 @@ export function header(overrideUser = null, { forceBell = false } = {}) {
             if (ud) ud.hidden = true;
             return hydrateAdminOpenBadge(forceBell);
         }
-        host.querySelectorAll('.navlinks a[data-nav]').forEach((a) =>
-            a.classList.toggle('is-active', a.getAttribute('href') === location.pathname)
-        );
+        host.querySelectorAll('.navlinks a[data-nav]').forEach((a) => {
+            const href = a.getAttribute('href');
+            const isExploreGroup =
+                href === '/posts' &&
+                (location.pathname === '/posts' || location.pathname === '/posts/search');
+            a.classList.toggle('is-active', href === location.pathname || isExploreGroup);
+        });
         const bd = $('#header-bell-dropdown');
         const ud = $('#header-user-dropdown');
         if (bd) bd.hidden = true;

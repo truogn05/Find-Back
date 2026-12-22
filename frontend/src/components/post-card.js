@@ -1,5 +1,6 @@
 import { esc, date, badge, empty } from './ui.js';
 import { icon } from './icons.js';
+import { renderCategoryFallback } from './category-fallback.js';
 import { api } from '../services/api.js';
 import { viewState } from '../stores/view-state.js';
 import { formatNumber, t } from '../utils/preferences.js';
@@ -54,7 +55,9 @@ function renderScoreBar(s) {
 
 function card(p, s) {
     const loc = [p.ward, p.areaName].filter(Boolean).join(', ');
-    const thumb = p.images.length ? img(p, p.images[0], { thumb: true }) : esc(t('explore.noImage'));
+    const thumb = p.images.length
+        ? img(p, p.images[0], { thumb: true })
+        : renderCategoryFallback(p.categoryName, { size: 'card' });
     const reward = p.hasReward
         ? `<span class="listing-reward-tag">${icon('gift', 'ico-2xs')}<span>${esc(t('explore.hasReward'))}</span></span>`
         : '';

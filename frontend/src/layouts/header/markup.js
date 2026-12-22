@@ -16,7 +16,10 @@ function renderAvatarContent(u) {
 }
 
 function navPill(path, icoName, label) {
-    const active = location.pathname === path ? ' is-active' : '';
+    const isExploreGroup =
+        path === '/posts' &&
+        (location.pathname === '/posts' || location.pathname === '/posts/search');
+    const active = location.pathname === path || isExploreGroup ? ' is-active' : '';
     return `<a href="${path}" data-nav class="nav-pill${active}">${icon(icoName, 'ico-xs')}<span>${esc(label)}</span></a>`;
 }
 
