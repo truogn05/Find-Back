@@ -2976,6 +2976,26 @@ dialog.delete-warning-dialog::backdrop {
     background: #172b26;
     color: #f8fafc;
 }
+:root[data-theme='dark'] .nav-bell-head,
+:root[data-theme='dark'] .nav-bell-item,
+:root[data-theme='dark'] .nav-bell-item p {
+    color: var(--ink);
+}
+:root[data-theme='dark'] .nav-bell-item:hover p {
+    color: #f8fafc;
+}
+:root[data-theme='dark'] .nav-bell-item small,
+:root[data-theme='dark'] .nav-bell-empty {
+    color: var(--muted);
+}
+:root[data-theme='dark'] .nav-bell-read-all,
+:root[data-theme='dark'] .nav-bell-all-link {
+    color: #34d399;
+}
+:root[data-theme='dark'] .nav-bell-read-all:hover,
+:root[data-theme='dark'] .nav-bell-all-link:hover {
+    color: #6ee7b7;
+}
 
 :root[data-theme='dark'] .account-nav-item.is-active {
     background: #173b32;
