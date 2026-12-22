@@ -5,7 +5,8 @@ import { getPendingRegistration } from '../../features/auth/registration-state.j
 import { detail } from '../../features/posts/detail.js';
 import { publicProfile } from '../../features/users/public-profile.js';
 import { postForm } from '../../features/posts/form.js';
-import { matches, search } from '../../features/matching/pages.js';
+import { matches } from '../../features/matching/pages.js';
+import { advancedSearchPage } from '../../features/matching/advanced-search.js';
 import { claimDetail } from '../../features/claims/pages.js';
 import { notifications } from '../../features/notifications/page.js';
 import { adminHome, adminList, caseDetail } from '../../features/admin/pages.js';
@@ -16,6 +17,7 @@ export async function resolveCoreRoute(p, { signal, user, requireUser, nav }) {
     let m;
     if (p === '/') return { html: await home({ signal }) };
     if (p === '/posts') return { html: await listPosts('public', { signal }) };
+    if (p === '/posts/search') return { html: await advancedSearchPage({ signal }) };
     if (p === '/login' || p === '/register') return { html: auth(p === '/register') };
     if (p === '/register/complete') {
         const pendingReg = getPendingRegistration();
@@ -42,7 +44,6 @@ export async function resolveCoreRoute(p, { signal, user, requireUser, nav }) {
     if ((m = p.match(/^\/users\/([^/]+)$/))) {
         return { html: await publicProfile(m[1], { signal }), profileUid: m[1] };
     }
-    if (p === '/image-search') return requireUser() ? { html: await search() } : { handled: true };
     if (p === '/me/posts') {
         return requireUser() ? { html: await listPosts('own', { signal }) } : { handled: true };
     }

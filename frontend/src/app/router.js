@@ -8,6 +8,7 @@ import { header } from '../layouts/header.js';
 import { isV2, publicV2, mountV2 } from '../features/index.js';
 import { homeShell, mountHome } from '../pages/home.js';
 import { exploreShell, mountExplore } from '../features/posts/list.js';
+import { mountAdvancedSearch } from '../features/matching/advanced-search.js';
 import { catalogs } from '../features/posts/catalogs.js';
 import { mountDetail } from '../features/posts/detail.js';
 import { mountPublicProfile } from '../features/users/public-profile.js';
@@ -103,6 +104,10 @@ function handleRedirects() {
         history.replaceState({}, '', `/settings?tab=${legacyTabs[p]}`);
         p = '/settings';
     }
+    if (p === '/image-search') {
+        history.replaceState({}, '', '/posts/search');
+        p = '/posts/search';
+    }
     if (p === '/settings' && user) {
         const ws = app.querySelector('.account-workspace[data-settings-workspace="1"]');
         if (ws && typeof ws.__switchSettingsTab === 'function') {
@@ -151,6 +156,7 @@ function startPollingForRoute(p, e) {
 function mountResolvedView(p, e, resolved) {
     if (p === '/') viewState.cleanup = mountHome(app);
     else if (p === '/posts') viewState.cleanup = mountExplore(app);
+    else if (p === '/posts/search') viewState.cleanup = mountAdvancedSearch(app, { nav });
     else if (resolved.detailPid) viewState.cleanup = mountDetail(app, resolved.detailPid);
     else if (resolved.profileUid) viewState.cleanup = mountPublicProfile(app, resolved.profileUid);
     if (p === '/login' || p === '/register') return mountAuthPage(p, e, setSession, nav);

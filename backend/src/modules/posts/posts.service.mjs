@@ -255,10 +255,13 @@ async function listPosts(d, u, q, mode) {
     const { conds, params } = postFiltersSql(q, mode, u);
     const keyword = (q.get('q') || '').trim().toLocaleLowerCase('vi');
     const locationQuery = (q.get('location') || '').trim().toLocaleLowerCase('vi');
-    const sortByReward = q.get('sort') === 'reward';
-    const orderBy = sortByReward
-        ? ' ORDER BY p.has_reward DESC, p.created_at DESC, p.id ASC'
-        : ' ORDER BY p.created_at DESC, p.id ASC';
+    const sortParam = q.get('sort');
+    const orderBy =
+        sortParam === 'reward'
+            ? ' ORDER BY p.has_reward DESC, p.created_at DESC, p.id ASC'
+            : sortParam === 'oldest'
+              ? ' ORDER BY p.created_at ASC, p.id ASC'
+              : ' ORDER BY p.created_at DESC, p.id ASC';
     const limit = Math.min(50, Math.max(1, Math.floor(Number(q.get('limit')) || 24)));
     const pageNum = Math.max(1, Math.floor(Number(q.get('page')) || 1));
     const isPg = dbInfo().isPg;

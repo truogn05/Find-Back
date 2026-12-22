@@ -36,18 +36,20 @@ export async function searchImage({ d, u, b }) {
     rate('search:' + u.id, 20, 60000);
     const v = vector(b);
     if (!v) fail(422, 'INVALID_EMBEDDING', 'Thiếu vector ảnh.');
-    const type = choice(b.type, ['LOST', 'FOUND']);
+    const rawType = typeof b.type === 'string' ? b.type.trim().toUpperCase() : '';
+    const type = !rawType || rawType === 'ALL' ? null : choice(rawType, ['LOST', 'FOUND']);
     const filters = new URLSearchParams(
         Object.entries(b.filters || {}).filter(
-            ([k, v]) => ['categoryId', 'areaId', 'from', 'to'].includes(k) && typeof v === 'string'
+            ([k, val]) => ['categoryId', 'areaId', 'from', 'to'].includes(k) && typeof val === 'string'
         )
     );
+    const typeClause = type ? ' AND p.type=?' : '';
+    const queryParams = type ? [type, u.id] : [u.id];
     const rows = filterPosts(
         await d.all(
             selectPost +
-                " WHERE p.status='OPEN' AND p.type=? AND p.author_id<>? ORDER BY p.created_at DESC,p.id ASC",
-            type,
-            u.id
+                ` WHERE p.status='OPEN'${typeClause} AND p.author_id<>? ORDER BY p.created_at DESC,p.id ASC`,
+            ...queryParams
         ),
         filters
     );
@@ -60,7 +62,7 @@ export async function searchImage({ d, u, b }) {
                 row: x,
             });
     }
-    const top = scored.sort((a, b) => b.score - a.score).slice(0, 20);
+    const top = scored.sort((a, b) => b.score - a.score).slice(0, 48);
     const views = await postViews(
         d,
         top.map((x) => x.row),

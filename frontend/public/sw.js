@@ -1,4 +1,4 @@
-const CACHE = 'findback-shell-v32';
+const CACHE = 'findback-shell-v33';
 const SHELL = [
     '/',
     '/style.css',
@@ -16,10 +16,12 @@ const SHELL = [
     '/src/app/events.js',
     '/src/app/router.js',
     '/src/components/account-shell.js',
+    '/src/components/category-fallback.js',
     '/src/components/custom-select.js',
     '/src/components/dialog.js',
     '/src/components/icons.js',
     '/src/components/listing-card.js',
+    '/src/components/loading-overlay.js',
     '/src/components/panel-events.js',
     '/src/components/post-card.js',
     '/src/components/review-modal.js',
@@ -40,6 +42,10 @@ const SHELL = [
     '/src/features/map/location-picker.js',
     '/src/features/map/map.js',
     '/src/features/map/page.js',
+    '/src/features/matching/advanced-search.js',
+    '/src/features/matching/advanced-search/actions.js',
+    '/src/features/matching/advanced-search/results.js',
+    '/src/features/matching/advanced-search/views.js',
     '/src/features/matching/embedder.js',
     '/src/features/matching/pages.js',
     '/src/features/messenger/messenger.js',
