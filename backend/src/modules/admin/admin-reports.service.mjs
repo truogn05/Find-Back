@@ -3,6 +3,7 @@ import { uuid, choice } from '../../middlewares/security.mjs';
 import { conflict, need, reason } from '../common/errors.mjs';
 import { audit } from './audit.service.mjs';
 import { paginateArray } from './admin-cases.service.mjs';
+import { mapAccountAppeal } from './admin-appeals.service.mjs';
 
 function mapUserReport(r) {
     return {
@@ -138,7 +139,7 @@ export async function listAllReportsService({ d, q }) {
     const statusFilter = q.get('status') || '';
     const term = (q.get('q') || '').trim().toLocaleLowerCase('vi');
 
-    const [userReports, postReports, disputes, chatReports] = await Promise.all([
+    const [userReports, postReports, disputes, chatReports, appeals] = await Promise.all([
         d.all(
             'SELECT r.*,ru.display_name AS reporter_name,tu.display_name AS target_name,tu.username AS target_username,tu.status AS target_status,tu.role AS target_role FROM user_reports r JOIN users ru ON ru.id=r.reporter_id JOIN users tu ON tu.id=r.target_user_id ORDER BY r.created_at DESC LIMIT 200'
         ),
@@ -151,6 +152,9 @@ export async function listAllReportsService({ d, q }) {
         d.all(
             'SELECT cr.*,ru.display_name AS reporter_name,m.body AS message_body,m.sender_id AS target_user_id,tu.display_name AS target_name,tu.username AS target_username,tu.status AS target_status,tu.role AS target_role FROM chat_reports cr JOIN users ru ON ru.id=cr.reporter_id JOIN chat_messages m ON m.id=cr.message_id LEFT JOIN users tu ON tu.id=m.sender_id ORDER BY cr.created_at DESC LIMIT 200'
         ),
+        d.all(
+            'SELECT a.*,u.display_name AS user_name,u.username AS user_username,u.email AS user_email,u.status AS user_status,u.role AS user_role FROM account_appeals a JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 200'
+        ),
     ]);
 
     const unified = [
@@ -158,6 +162,7 @@ export async function listAllReportsService({ d, q }) {
         ...postReports.map(mapPostReport),
         ...disputes.map(mapDispute),
         ...chatReports.map(mapChatReport),
+        ...appeals.map(mapAccountAppeal),
     ].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
     const openCount = unified.filter((x) => x.status === 'OPEN').length;

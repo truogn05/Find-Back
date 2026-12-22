@@ -1,4 +1,5 @@
-import { authenticate, fail } from '../middlewares/security.mjs';
+import { authenticate, checkLockedBearer, fail } from '../middlewares/security.mjs';
+import { throwAccountLocked } from '../modules/auth/appeal.service.mjs';
 import { registerV2 } from '../modules/index.mjs';
 import { notfound } from '../modules/common/errors.mjs';
 import { register as accounts } from '../modules/auth/auth.routes.mjs';
@@ -39,8 +40,11 @@ export async function dispatch(ctx, path) {
     if (!r) notfound();
     ctx.p = Object.fromEntries(r.keys.map((k, i) => [k, r.re.exec(path)[i + 1]]));
     ctx.u = r.auth === 'static' ? null : await authenticate(ctx.d, ctx.req);
-    if (r.auth !== 'public' && r.auth !== 'static' && !ctx.u)
+    if (r.auth !== 'public' && r.auth !== 'static' && !ctx.u) {
+        const locked = await checkLockedBearer(ctx.d, ctx.req);
+        if (locked) await throwAccountLocked(ctx.d, locked);
         fail(401, 'UNAUTHORIZED', 'Vui lòng đăng nhập.');
+    }
     if (r.auth === 'admin' && ctx.u.role !== 'ADMIN')
         fail(403, 'FORBIDDEN', 'Bạn không có quyền quản trị.');
     return r.fn(ctx);

@@ -7,6 +7,8 @@ import {
     login,
     refreshSession,
     logout,
+    submitAppeal,
+    checkAuthStatus,
 } from './auth.controller.mjs';
 import { registerUsers } from '../users/users.routes.mjs';
 
@@ -20,5 +22,7 @@ export function register(route) {
     route('POST', '/auth/login', 'public', login);
     route('POST', '/auth/refresh', 'public', refreshSession);
     route('POST', '/auth/logout', 'public', logout);
+    route('POST', '/auth/appeal', 'public', submitAppeal);
+    route('GET', '/auth/status', 'public', checkAuthStatus);
     registerUsers(route);
 }

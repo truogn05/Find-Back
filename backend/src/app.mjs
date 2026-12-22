@@ -185,6 +185,7 @@ export async function createApp({ sendRegistrationEmail = sendToEmail } = {}) {
                             ? e.message
                             : 'Hệ thống tạm thời không xử lý được yêu cầu.',
                     requestId,
+                    ...(e instanceof HttpError && e.extra ? e.extra : {}),
                 },
             });
         }

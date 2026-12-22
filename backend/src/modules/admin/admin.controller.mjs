@@ -17,6 +17,7 @@ import {
     listUserReportsService,
     resolveUserReportService,
 } from './admin-reports.service.mjs';
+import { resolveAccountAppealService } from './admin-appeals.service.mjs';
 
 export const createReport = (ctx) => createReportRecord(ctx);
 export const listCases = (ctx, table) => listCasesPage(ctx, table);
@@ -42,3 +43,4 @@ export const listAudit = (ctx) => listAuditService(ctx);
 export const listAllReports = (ctx) => listAllReportsService(ctx);
 export const listUserReports = (ctx) => listUserReportsService(ctx);
 export const resolveUserReport = (ctx) => resolveUserReportService(ctx);
+export const resolveAccountAppeal = (ctx) => resolveAccountAppealService(ctx);

@@ -3,13 +3,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { local, id, now } from '../database/connection.mjs';
 export class HttpError extends Error {
-    constructor(status, code, message) {
+    constructor(status, code, message, extra = null) {
         super(message);
-        Object.assign(this, { status, code });
+        Object.assign(this, { status, code, ...(extra ? { extra } : {}) });
     }
 }
-export const fail = (s, c, m) => {
-    throw new HttpError(s, c, m);
+export const fail = (s, c, m, extra = null) => {
+    throw new HttpError(s, c, m, extra);
 };
 export const hash = (v) => createHash('sha256').update(v).digest('hex');
 export function passwordHash(p) {
@@ -166,6 +166,25 @@ export function invalidateAuthCache({ sid, userId, familyId } = {}) {
     }
 }
 
+export function signAppealToken(userId, ttlMs = 3600000) {
+    const p = enc({ purpose: 'ACCOUNT_APPEAL', sub: String(userId), exp: Date.now() + ttlMs, jti: randomBytes(10).toString('hex') });
+    return p + '.' + sign(p);
+}
+export function verifyAppealToken(token) {
+    try {
+        const [p, sig, ...extra] = String(token || '').split('.');
+        const exp = sign(p);
+        if (extra.length || !sig || sig.length !== exp.length || !timingSafeEqual(Buffer.from(exp), Buffer.from(sig))) return null;
+        const data = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
+        return data?.purpose === 'ACCOUNT_APPEAL' && data.sub && Number(data.exp) > Date.now() ? data : null;
+    } catch { return null; }
+}
+export async function checkLockedBearer(d, req) {
+    const p = decode((req.headers.authorization || '').replace(/^Bearer /, ''));
+    if (!p?.sub) return null;
+    const row = await d.get('SELECT * FROM users WHERE id=?', p.sub);
+    return row && row.status === 'LOCKED' ? row : null;
+}
 export async function authenticate(d, req) {
     const p = decode((req.headers.authorization || '').replace(/^Bearer /, ''));
     if (!p) return null;

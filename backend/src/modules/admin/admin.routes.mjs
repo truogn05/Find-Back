@@ -5,6 +5,7 @@ import {
     resolveCase,
     listUserReports,
     resolveUserReport,
+    resolveAccountAppeal,
     listAllReports,
     listUsers,
     createAdminUser,
@@ -20,6 +21,7 @@ export function register(route) {
     route('GET', '/admin/all-reports', 'admin', listAllReports);
     route('GET', '/admin/user-reports', 'admin', listUserReports);
     route('POST', '/admin/user-reports/:rid/resolve', 'admin', resolveUserReport);
+    route('POST', '/admin/appeals/:rid/resolve', 'admin', resolveAccountAppeal);
     for (const table of ['reports', 'disputes']) {
         route('GET', '/admin/' + table, 'admin', (ctx) => listCases(ctx, table));
         route('GET', '/admin/' + table + '/:rid', 'admin', (ctx) => getCase(ctx, table));

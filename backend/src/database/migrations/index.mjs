@@ -320,6 +320,19 @@ export async function runMigrations({ db, pool }) {
                 await addColumnIfMissing('posts', 'hide_contact', 'INTEGER NOT NULL DEFAULT 0');
             },
         },
+        {
+            version: '011_account_lock_and_appeals',
+            name: 'Add lock_reason column on users and account_appeals table',
+            async up() {
+                await addColumnIfMissing('users', 'lock_reason', 'TEXT');
+                await exec(
+                    "CREATE TABLE IF NOT EXISTS account_appeals(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), lock_reason TEXT, reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','APPROVED','REJECTED')), resolved_by TEXT REFERENCES users(id), resolution TEXT, resolved_at TEXT, created_at TEXT NOT NULL);"
+                );
+                await exec(
+                    'CREATE INDEX IF NOT EXISTS idx_account_appeals_user ON account_appeals(user_id, status, created_at DESC);'
+                );
+            },
+        },
     ];
 
     for (const m of migrations) {

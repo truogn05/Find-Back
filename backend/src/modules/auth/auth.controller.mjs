@@ -14,8 +14,15 @@ import { requireMfa } from './mfa.routes.mjs';
 import { notice } from '../notifications/notification.service.mjs';
 import { sendRegisterOtpService, verifyRegisterOtpService } from './auth-otp.service.mjs';
 import { registerUserService } from './auth-register.service.mjs';
+import {
+    checkAuthStatusService,
+    submitAppealService,
+    throwAccountLocked,
+} from './appeal.service.mjs';
 
 export const health = async () => ({ status: 'ok' });
+export const submitAppeal = (ctx) => submitAppealService(ctx);
+export const checkAuthStatus = (ctx) => checkAuthStatusService(ctx);
 export const sendRegisterOtp = (ctx) => sendRegisterOtpService(ctx);
 export const verifyRegisterOtp = (ctx) => verifyRegisterOtpService(ctx);
 export const registerUser = (ctx) => registerUserService(ctx);
@@ -36,8 +43,9 @@ export async function login({ d, b, ip, res }) {
             identifier
         );
     }
-    if (!u || !passwordOK(pw, u.password_hash) || u.status !== 'ACTIVE')
+    if (!u || !passwordOK(pw, u.password_hash))
         fail(401, 'AUTH_FAILED', 'Tài khoản hoặc mật khẩu không đúng.');
+    if (u.status !== 'ACTIVE') await throwAccountLocked(d, u);
     await requireMfa(d, u, b.mfaCode);
     const existed = await d.get('SELECT id FROM sessions WHERE user_id=? LIMIT 1', u.id);
     const remember = b.remember !== undefined ? b.remember === true : b.rememberMe === true;
@@ -81,7 +89,8 @@ export async function refreshSession({ d, req, res }) {
         };
     }
     const u = await d.get('SELECT * FROM users WHERE id=?', s.user_id);
-    if (u.status !== 'ACTIVE') fail(401, 'SESSION_EXPIRED', 'Phiên đăng nhập không hợp lệ.');
+    if (!u) fail(401, 'SESSION_EXPIRED', 'Phiên đăng nhập không hợp lệ.');
+    if (u.status !== 'ACTIVE') await throwAccountLocked(d, u);
     const pref = await d.get(
         'SELECT remember FROM session_preferences WHERE family_id=?',
         s.family_id

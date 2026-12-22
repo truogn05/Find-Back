@@ -10,6 +10,7 @@ import {
     passwordHash,
 } from '../../middlewares/security.mjs';
 import { requireMfa } from './mfa.routes.mjs';
+import { throwAccountLocked } from './appeal.service.mjs';
 import { settings, conflict } from '../common/access.mjs';
 
 async function identity(b) {
@@ -95,7 +96,7 @@ export async function googleLogin({ d, b, ip, res }) {
         row = await d.get('SELECT * FROM users WHERE id=?', uid);
         isNewUser = true;
     }
-    if (row.status !== 'ACTIVE') fail(403, 'LOCKED', 'Tài khoản bị khóa.');
+    if (row.status !== 'ACTIVE') await throwAccountLocked(d, row);
     await requireMfa(d, row, b.mfaCode);
     const s = await session(d, row);
     res.setHeader('Set-Cookie', cookie(s.token));

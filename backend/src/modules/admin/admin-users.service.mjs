@@ -195,7 +195,14 @@ export async function setUserStatusService({ d, u, b, p, requestId }) {
     if (x.role === 'ADMIN') conflict('Không thể khóa quản trị viên.');
     const s = choice(b.status, ['ACTIVE', 'LOCKED']);
     const r = reason(b);
-    await d.run('UPDATE users SET status=?,updated_at=? WHERE id=?', s, now(), x.id);
+    const lockReason = s === 'LOCKED' ? r : null;
+    await d.run(
+        'UPDATE users SET status=?,lock_reason=?,updated_at=? WHERE id=?',
+        s,
+        lockReason,
+        now(),
+        x.id
+    );
     if (s === 'LOCKED')
         await d.run(
             'UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL',
