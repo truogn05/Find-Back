@@ -1263,6 +1263,23 @@
         "saveUserBtn": "Lưu tài khoản",
         "userCreated": "Đã tạo tài khoản mới.",
         "userUpdated": "Đã cập nhật thông tin & phân quyền tài khoản.",
+        "kindAccountAppeal": "Kháng nghị mở khóa",
+        "appealApproveBtn": "Duyệt & Mở khóa",
+        "appealRejectBtn": "Từ chối",
+        "lockModalTitle": "Khóa tài khoản: {name}",
+        "lockModalSub": "Chọn lý do khóa nhanh bên dưới và bổ sung chi tiết nếu cần. Người dùng sẽ nhìn thấy lý do này.",
+        "lockPresetLabel": "Lý do khóa nhanh",
+        "lockNoteLabel": "Chi tiết bổ sung (tùy chọn)",
+        "lockNotePh": "Nhập thêm thông tin cụ thể (bắt buộc nếu chọn Lý do khác)...",
+        "lockOtherRequired": "Vui lòng nhập lý do chi tiết (tối thiểu 5 ký tự) khi chọn Lý do khác.",
+        "lockConfirmBtn": "Xác nhận khóa",
+        "lockPresets": {
+            "fake": "Đăng tin giả mạo / thông tin sai sự thật",
+            "scam": "Hành vi lừa đảo / trục lợi",
+            "spam": "Spam hoặc quấy rối thành viên khác",
+            "community": "Vi phạm quy định cộng đồng",
+            "other": "Lý do khác"
+        },
         "roleModalBadge": "Quản trị hệ thống",
         "roleModalTitle": "Phân quyền: {name}",
         "roleModalSub": "Chỉ cho phép thay đổi vai trò và quyền truy cập trên hệ thống. Các thông tin định danh được khóa để đảm bảo an toàn.",
@@ -1454,5 +1471,21 @@
         "running": "Đang tải và suy luận thật…",
         "notice": "Chỉ kiểm tra khả năng chạy; không chứng minh chất lượng nhận diện.",
         "failed": "FAIL_REAL_INFERENCE: {message}"
+    },
+    "lockedModal": {
+        "badge": "Tài khoản bị khóa",
+        "title": "Tài khoản của bạn đã bị khóa",
+        "subtitle": "Bạn tạm thời không thể sử dụng hoặc đăng nhập vào FindBack bằng tài khoản này.",
+        "reasonLabel": "Lý do từ quản trị viên",
+        "defaultReason": "Tài khoản vi phạm quy định sử dụng của FindBack.",
+        "pendingNote": "Bạn đã gửi kháng nghị và đang chờ quản trị viên xem xét.",
+        "appealBtn": "Gửi kháng nghị",
+        "appealTitle": "Gửi kháng nghị mở khóa",
+        "appealSub": "Trình bày rõ lý do hoặc bằng chứng để quản trị viên xem xét lại quyết định khóa tài khoản.",
+        "appealReasonLabel": "Nội dung kháng nghị",
+        "appealReasonPh": "Nhập lý do kháng nghị của bạn (tối thiểu 10 ký tự)...",
+        "appealMinLen": "Vui lòng nhập lý do kháng nghị tối thiểu 10 ký tự.",
+        "appealSubmitBtn": "Gửi kháng nghị",
+        "appealSentToast": "Đã gửi kháng nghị. Quản trị viên sẽ sớm xem xét."
     }
 }

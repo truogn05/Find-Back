@@ -12,6 +12,17 @@ const SWR_MAX = 60;
 export let user = null;
 export let token = null;
 let refreshing = null;
+let onAccountLocked = null;
+export function setAccountLockedHandler(fn) {
+    onAccountLocked = typeof fn === 'function' ? fn : null;
+}
+function attachLockedInfo(error, errObj) {
+    error.lockReason = errObj?.lockReason || '';
+    error.appealToken = errObj?.appealToken || '';
+    error.hasPendingAppeal = Boolean(errObj?.hasPendingAppeal);
+    error.displayName = errObj?.displayName || '';
+    error.email = errObj?.email || '';
+}
 const swrCache = new Map();
 const inflightPrefetch = new Map();
 
@@ -141,6 +152,12 @@ export async function refresh() {
                 body: '{}',
             });
             if (!r.ok) {
+                try {
+                    const j = await r.json();
+                    if (j?.error?.code === 'ACCOUNT_LOCKED') {
+                        onAccountLocked?.(j.error);
+                    }
+                } catch {}
                 token = null;
                 user = null;
                 saveUserHint(null);
@@ -193,6 +210,12 @@ export async function api(
         const error = Error(j?.error?.message || t('common.networkError'));
         error.code = j?.error?.code;
         error.status = r.status;
+        if (error.code === 'ACCOUNT_LOCKED') {
+            attachLockedInfo(error, j?.error);
+            if (!path.startsWith('/auth/login') && !path.startsWith('/auth/google') && user) {
+                onAccountLocked?.(j?.error);
+            }
+        }
         throw error;
     }
     if (method !== 'GET' && method !== 'HEAD') {

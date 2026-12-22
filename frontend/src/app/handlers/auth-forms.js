@@ -1,6 +1,7 @@
 import { $, app } from '../../utils/dom.js';
 import { api, post, setSession, setUser } from '../../services/api.js';
 import { toast } from '../../components/toast.js';
+import { showAccountLockedModal } from '../../components/account-locked-modal.js';
 import { nav } from '../router.js';
 import { syncPreferencesFromUser, t } from '../../utils/preferences.js';
 import { esc } from '../../components/ui.js';
@@ -105,6 +106,15 @@ export async function handleLoginSubmit(f, b) {
         const fallback = r.user?.role === 'ADMIN' ? '/admin' : '/';
         nav(next && /^\/(?![\/\\])/.test(next) ? next : fallback);
     } catch (err) {
+        if (err.code === 'ACCOUNT_LOCKED') {
+            showAccountLockedModal({
+                lockReason: err.lockReason,
+                appealToken: err.appealToken,
+                hasPendingAppeal: err.hasPendingAppeal,
+                isLoggedIn: false,
+            });
+            return;
+        }
         if (err.code === 'MFA_REQUIRED') {
             const box = $('#mfa-fallback-box');
             if (box && !box.querySelector('[name=mfaCode]')) {

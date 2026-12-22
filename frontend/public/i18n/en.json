@@ -1263,6 +1263,23 @@
         "saveUserBtn": "Save account",
         "userCreated": "New account created.",
         "userUpdated": "Account info and role updated.",
+        "kindAccountAppeal": "Unlock Appeal",
+        "appealApproveBtn": "Approve & Unlock",
+        "appealRejectBtn": "Reject",
+        "lockModalTitle": "Lock account: {name}",
+        "lockModalSub": "Choose a quick reason below and add optional details. The user will see this reason.",
+        "lockPresetLabel": "Quick lock reason",
+        "lockNoteLabel": "Additional details (optional)",
+        "lockNotePh": "Add specific context (required when choosing Other)...",
+        "lockOtherRequired": "Please enter at least 5 characters when choosing Other.",
+        "lockConfirmBtn": "Confirm lock",
+        "lockPresets": {
+            "fake": "Fake or misleading post content",
+            "scam": "Fraudulent or scam activity",
+            "spam": "Spam or harassing other members",
+            "community": "Community guidelines violation",
+            "other": "Other reason"
+        },
         "roleModalBadge": "System Administration",
         "roleModalTitle": "Permissions: {name}",
         "roleModalSub": "Only role and access permissions can be changed here. Identity fields are locked for security.",
@@ -1454,5 +1471,21 @@
         "running": "Loading model and running real inference…",
         "notice": "Checks runtime feasibility only; does not prove recognition quality.",
         "failed": "FAIL_REAL_INFERENCE: {message}"
+    },
+    "lockedModal": {
+        "badge": "Account Locked",
+        "title": "Your account has been locked",
+        "subtitle": "You currently cannot access or sign in to FindBack with this account.",
+        "reasonLabel": "Reason from administrator",
+        "defaultReason": "This account violated FindBack community guidelines.",
+        "pendingNote": "You have already submitted an appeal pending administrator review.",
+        "appealBtn": "Submit appeal",
+        "appealTitle": "Submit Unlock Appeal",
+        "appealSub": "Explain your situation clearly so administrators can review the lock decision.",
+        "appealReasonLabel": "Appeal reason",
+        "appealReasonPh": "Enter your appeal reason (at least 10 characters)...",
+        "appealMinLen": "Please enter at least 10 characters for your appeal.",
+        "appealSubmitBtn": "Send appeal",
+        "appealSentToast": "Appeal submitted. Administrators will review it shortly."
     }
 }

@@ -28,6 +28,7 @@ function renderReportsShell(defaultKind) {
                         <option value="POST_REPORT"${sel('POST_REPORT')}>${esc(t('admin.kindPostReport'))}</option>
                         <option value="CHAT_REPORT"${sel('CHAT_REPORT')}>${esc(t('admin.kindChatReport'))}</option>
                         <option value="DISPUTE"${sel('DISPUTE')}>${esc(t('admin.kindDispute'))}</option>
+                        <option value="ACCOUNT_APPEAL"${sel('ACCOUNT_APPEAL')}>${esc(t('admin.kindAccountAppeal'))}</option>
                     </select>
                 </div>
                 <div class="explore-filter-group">
@@ -62,6 +63,10 @@ function buildResolveButtons(r) {
         DISPUTE: [
             ['RESUME', t('admin.actResumeHandover'), 'adm-btn--primary'],
             ['CANCEL', t('admin.actCancelDeal'), 'adm-btn--danger'],
+        ],
+        ACCOUNT_APPEAL: [
+            ['APPROVE', t('admin.appealApproveBtn'), 'adm-btn--primary'],
+            ['REJECT', t('admin.appealRejectBtn'), 'adm-btn--danger'],
         ],
     };
     const items = map[r.kind] || [];
@@ -117,6 +122,7 @@ async function resolveReportCase(resBtn, toast, refresh) {
         else if (kind === 'POST_REPORT') await post(`/admin/reports/${rid}/resolve`, { ...r, action });
         else if (kind === 'CHAT_REPORT') await post(`/admin/chat-reports/${rid}/resolve`, { status: action, reason: r.reason });
         else if (kind === 'DISPUTE') await post(`/admin/disputes/${rid}/resolve`, { ...r, action });
+        else if (kind === 'ACCOUNT_APPEAL') await post(`/admin/appeals/${rid}/resolve`, { ...r, action });
         toast(t('admin.resolvedToast'));
         header(null, { forceBell: true });
         await refresh();

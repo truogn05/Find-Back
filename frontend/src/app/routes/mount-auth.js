@@ -1,6 +1,7 @@
 import { get, post } from '../../services/api.js';
 import { $ } from '../../utils/dom.js';
 import { toast } from '../../components/toast.js';
+import { showAccountLockedModal } from '../../components/account-locked-modal.js';
 import { viewState } from '../../stores/view-state.js';
 import { googleButton, antiBot } from '../../features/auth/identity.js';
 import { mountWardPicker, groupedAreaOptions } from '../../components/ward-picker.js';
@@ -98,6 +99,15 @@ export async function mountAuthPage(p, e, setSession, nav) {
                     const fallback = r.user?.role === 'ADMIN' ? '/admin' : '/';
                     nav(r.needsProfileSetup ? '/onboarding' : fallback);
                 } catch (err) {
+                    if (err.code === 'ACCOUNT_LOCKED') {
+                        showAccountLockedModal({
+                            lockReason: err.lockReason,
+                            appealToken: err.appealToken,
+                            hasPendingAppeal: err.hasPendingAppeal,
+                            isLoggedIn: false,
+                        });
+                        return;
+                    }
                     toast(err.message);
                 }
             },

@@ -5,6 +5,7 @@ import { ask } from '../../../components/dialog.js';
 import { formatNumber, t } from '../../../utils/preferences.js';
 import { formatShortDate, userModalMarkup, deleteModalMarkup } from './shared.js';
 import { roleModalMarkup, createRoleModalController } from './role-modal.js';
+import { lockModalMarkup, createLockModalController } from './lock-modal.js';
 
 function renderUsersShell() {
     return `<div class="adm-page">
@@ -46,7 +47,7 @@ function renderUsersShell() {
                 <div id="adm-u-pager"></div>
             </section>
         </div>
-    </div>${userModalMarkup()}${roleModalMarkup()}${deleteModalMarkup()}`;
+    </div>${userModalMarkup()}${roleModalMarkup()}${lockModalMarkup()}${deleteModalMarkup()}`;
 }
 
 function renderUserRow(u) {
@@ -85,7 +86,7 @@ function openCreateUserModal(root, userDlg, userForm) {
     userDlg?.showModal();
 }
 
-function bindUserEvents(root, { toast, fetchUsers, getRows, getPage, roleModal }) {
+function bindUserEvents(root, { toast, fetchUsers, getRows, getPage, roleModal, lockModal }) {
     const qInput = root.querySelector('#adm-u-q');
     const roleSelect = root.querySelector('#adm-u-role');
     const statusSelect = root.querySelector('#adm-u-status');
@@ -123,12 +124,12 @@ function bindUserEvents(root, { toast, fetchUsers, getRows, getPage, roleModal }
         if (lockBtn && !lockBtn.disabled) {
             const target = getRows().find((x) => x.id === lockBtn.dataset.uLock);
             if (!target) return;
-            const nextStatus = target.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
-            const r = await ask(t(nextStatus === 'LOCKED' ? 'admin.lockTitle' : 'admin.unlockTitle'), t(nextStatus === 'LOCKED' ? 'admin.lockReasonPrompt' : 'admin.unlockReasonPrompt', { name: target.display_name }));
+            if (target.status === 'ACTIVE') return lockModal.open(target);
+            const r = await ask(t('admin.unlockTitle'), t('admin.unlockReasonPrompt', { name: target.display_name }));
             if (!r) return;
             try {
-                await api(`/admin/users/${target.id}/status`, 'PATCH', { ...r, status: nextStatus });
-                toast(t(nextStatus === 'LOCKED' ? 'admin.userLocked' : 'admin.userUnlocked'));
+                await api(`/admin/users/${target.id}/status`, 'PATCH', { ...r, status: 'ACTIVE' });
+                toast(t('admin.userUnlocked'));
                 await fetchUsers(getPage());
             } catch (err) { toast(err.message); }
             return;
@@ -235,7 +236,8 @@ export async function mountUsers(root, ctx) {
     }
 
     const roleModal = createRoleModalController(root, { api, toast, onSaved: () => fetchUsers(currentPage) });
-    const stopEvents = bindUserEvents(root, { toast, fetchUsers, getRows: () => currentRows, getPage: () => currentPage, roleModal });
+    const lockModal = createLockModalController(root, { api, toast, onSaved: () => fetchUsers(currentPage) });
+    const stopEvents = bindUserEvents(root, { toast, fetchUsers, getRows: () => currentRows, getPage: () => currentPage, roleModal, lockModal });
     try { await fetchUsers(1); } catch (err) { if (!disposed) toast(err.message); }
     return () => { disposed = true; stopEvents(); };
 }

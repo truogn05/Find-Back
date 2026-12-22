@@ -35,6 +35,7 @@ export function reportKindLabel(kind) {
             POST_REPORT: t('admin.kindPostReport'),
             CHAT_REPORT: t('admin.kindChatReport'),
             DISPUTE: t('admin.kindDispute'),
+            ACCOUNT_APPEAL: t('admin.kindAccountAppeal'),
         }[kind] || kind
     );
 }
