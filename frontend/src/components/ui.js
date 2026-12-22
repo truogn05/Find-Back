@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { formatDateTime, t, tCategory } from '../utils/preferences.js';
+import { formatDateTime, formatNumber, t, tCategory } from '../utils/preferences.js';
 
 export const names = new Proxy(
     {},
@@ -55,25 +55,24 @@ export const pager = (m) =>
         ? `<div class="pagination">${btn(t('common.nextPageBtn'), 'next', 'secondary', { cursor: m.nextCursor })}</div>`
         : '';
 
-export function numberedPager({
-    page = 1,
-    totalPages = 1,
-    attr = 'data-page',
-    ariaLabel,
-    compact = false,
-} = {}) {
-    const cur = Math.max(1, Math.floor(Number(page) || 1));
-    const total = Math.max(1, Math.floor(Number(totalPages) || 1));
-    if (total <= 1) return '';
+function buildPageSlots(cur, total) {
+    if (total <= 7) {
+        return Array.from({ length: total }, (_, idx) => idx + 1);
+    }
+    if (cur <= 4) return [1, 2, 3, 4, 5, '…', total];
+    if (cur >= total - 3) {
+        return [1, '…', total - 4, total - 3, total - 2, total - 1, total];
+    }
+    return [1, '…', cur - 1, cur, cur + 1, '…', total];
+}
 
+function renderCompactPager(cur, total, attr, ariaLabel) {
     const pages = [];
     const addPage = (n) => {
         if (!pages.includes(n)) pages.push(n);
     };
     addPage(1);
-    for (let n = Math.max(2, cur - 1); n <= Math.min(total - 1, cur + 1); n++) {
-        addPage(n);
-    }
+    for (let n = Math.max(2, cur - 1); n <= Math.min(total - 1, cur + 1); n++) addPage(n);
     if (total > 1) addPage(total);
     pages.sort((a, b) => a - b);
 
@@ -88,10 +87,50 @@ export function numberedPager({
         );
         prev = n;
     }
-
-    return `<nav class="fb-pagination${compact ? ' fb-pagination--compact' : ''}" aria-label="${esc(ariaLabel || t('common.pagination'))}">
+    return `<nav class="fb-pagination fb-pagination--compact" aria-label="${esc(ariaLabel || t('common.pagination'))}">
         <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.max(1, cur - 1)}" ${cur <= 1 ? 'disabled' : ''} aria-label="${esc(t('common.prevPage'))}">${icon('chevronLeft', 'ico-xs', '2')}</button>
         ${parts.join('')}
         <button type="button" class="fb-page-btn fb-page-nav" ${attr}="${Math.min(total, cur + 1)}" ${cur >= total ? 'disabled' : ''} aria-label="${esc(t('common.nextPage'))}">${icon('chevronRight', 'ico-xs', '2')}</button>
+    </nav>`;
+}
+
+export function numberedPager({
+    page = 1,
+    totalPages = 1,
+    total = null,
+    pageSize = null,
+    attr = 'data-page',
+    ariaLabel,
+    compact = false,
+    showSinglePage = false,
+} = {}) {
+    const cur = Math.max(1, Math.floor(Number(page) || 1));
+    const totalP = Math.max(1, Math.floor(Number(totalPages) || 1));
+    if (totalP <= 1 && !showSinglePage) return '';
+    if (compact) return renderCompactPager(cur, totalP, attr, ariaLabel);
+
+    const slots = buildPageSlots(cur, totalP);
+    const buttons = slots
+        .map((slot) =>
+            slot === '…'
+                ? '<span class="adv-page-ellipsis" aria-hidden="true">…</span>'
+                : `<button type="button" class="adv-page-btn${slot === cur ? ' is-active' : ''}" ${attr}="${slot}"${slot === cur ? ' aria-current="page"' : ''}>${slot}</button>`
+        )
+        .join('');
+
+    const hasRange = total != null && pageSize != null && Number(total) > 0;
+    const startIdx = hasRange ? (cur - 1) * Number(pageSize) + 1 : 0;
+    const endIdx = hasRange ? Math.min(cur * Number(pageSize), Number(total)) : 0;
+    const infoHtml = hasRange
+        ? `<span class="adv-page-info">${esc(t('advSearch.paginationInfo', { start: formatNumber(startIdx), end: formatNumber(endIdx), total: formatNumber(Number(total)) }))}</span>`
+        : '';
+
+    return `<nav class="adv-pagination-bar${hasRange ? '' : ' is-right-only'}" aria-label="${esc(ariaLabel || t('common.pagination'))}">
+        ${infoHtml}
+        <div class="adv-page-controls">
+            <button type="button" class="adv-page-nav" ${attr}="${Math.max(1, cur - 1)}"${cur <= 1 ? ' disabled' : ''} aria-label="${esc(t('common.prevPage'))}">${icon('chevronLeft', 'ico-xs', '2')}<span>${esc(t('advSearch.prev'))}</span></button>
+            ${buttons}
+            <button type="button" class="adv-page-nav" ${attr}="${Math.min(totalP, cur + 1)}"${cur >= totalP ? ' disabled' : ''} aria-label="${esc(t('common.nextPage'))}"><span>${esc(t('advSearch.next'))}</span>${icon('chevronRight', 'ico-xs', '2')}</button>
+        </div>
     </nav>`;
 }

@@ -9,6 +9,7 @@ import {
     buildFiltersSummary,
     executeAiSearch,
     executeManualSearch,
+    loadWardsForSelection,
     syncInputsIntoState,
 } from './advanced-search/actions.js';
 
@@ -23,6 +24,10 @@ function defaultState() {
         type: 'ALL',
         categoryId: '',
         areaId: '',
+        ward: '',
+        wards: [],
+        wardsLoading: false,
+        hasReward: false,
         from: '',
         to: '',
         file: null,
@@ -156,6 +161,7 @@ export function mountAdvancedSearch(root, { nav }) {
             if (typeBtn) {
                 syncInputsIntoState(root, state);
                 state.type = typeBtn.dataset.advType;
+                if (state.type !== 'LOST') state.hasReward = false;
                 return renderCurrent();
             }
             const catBtn = ev.target.closest('[data-adv-cat]');
@@ -197,7 +203,18 @@ export function mountAdvancedSearch(root, { nav }) {
         'change',
         (ev) => {
             if (ev.target.id === 'adv-file-input') return applyFile(ev.target.files?.[0]);
-            if (ev.target.id === 'adv-area') state.areaId = ev.target.value;
+            if (ev.target.id === 'adv-area') {
+                syncInputsIntoState(root, state);
+                state.areaId = ev.target.value;
+                return loadWardsForSelection({
+                    areaId: state.areaId,
+                    state,
+                    signal,
+                    renderCurrent,
+                });
+            }
+            if (ev.target.id === 'adv-ward') state.ward = ev.target.value;
+            if (ev.target.id === 'adv-has-reward') state.hasReward = ev.target.checked;
             if (ev.target.id === 'adv-date-from') state.from = ev.target.value;
             if (ev.target.id === 'adv-date-to') state.to = ev.target.value;
             if (ev.target.id === 'adv-ai-feature') {

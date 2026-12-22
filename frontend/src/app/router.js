@@ -19,6 +19,15 @@ import { t } from '../utils/preferences.js';
 import { mountAuthPage, mountRegisterCompletePage } from './routes/mount-auth.js';
 import { mountPostEditorRoute } from './routes/mount-post-editor.js';
 
+const EXPLORE_SHELL_PATHS = new Set([
+    '/posts',
+    '/me/posts',
+    '/admin/posts',
+    '/admin/users',
+    '/admin/reports',
+    '/admin/audit',
+]);
+
 export async function nav(p, replace = false, { skipGuard = false } = {}) {
     if (!skipGuard && typeof viewState.beforeLeave === 'function') {
         const ok = await viewState.beforeLeave(p);
@@ -181,6 +190,7 @@ export async function render() {
     viewState.urls = [];
     header();
     document.body.classList.toggle('is-map-page', p === '/map');
+    document.body.classList.toggle('is-explore-page', EXPLORE_SHELL_PATHS.has(p));
     app.classList.toggle('is-home', p === '/');
     app.classList.toggle('is-messenger', p === '/messenger' || p.startsWith('/messenger/'));
     app.innerHTML = shellForPath(p);

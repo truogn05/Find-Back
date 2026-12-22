@@ -64,7 +64,25 @@ function renderAreaOptions(areas, activeAreaId) {
     return allOpt + rest;
 }
 
-function renderUploadColumn(state) {
+function renderWardOptions(state) {
+    if (!state.areaId) {
+        return `<option value="">${esc(t('advSearch.selectAreaFirst'))}</option>`;
+    }
+    if (state.wardsLoading) {
+        return `<option value="">${esc(t('advSearch.loadingWards'))}</option>`;
+    }
+    const allOpt = `<option value="">${esc(t('advSearch.allWards'))}</option>`;
+    const list = Array.isArray(state.wards) ? state.wards : [];
+    const rest = list
+        .map((w) => {
+            const sel = state.ward === w.name ? ' selected' : '';
+            return `<option value="${esc(w.name)}"${sel}>${esc(w.name)}</option>`;
+        })
+        .join('');
+    return allOpt + rest;
+}
+
+function renderUploadColumn(state, isLoggedIn) {
     const hasFile = Boolean(state.previewUrl);
     const badgeText = hasFile ? '1 / 1' : '0 / 1';
     const fileLabel = esc(state.fileName || '');
@@ -101,6 +119,9 @@ function renderUploadColumn(state) {
                     <small>${esc(t('advSearch.extractDesc'))}</small>
                 </span>
             </label>
+        </div>
+        <div class="adv-card adv-actions-card">
+            ${renderAiStatusAndButtons(state, isLoggedIn)}
         </div>
         <div class="adv-privacy-note">
             <div class="adv-privacy-ico">${icon('shieldCheck', 'ico-sm', '1.9')}</div>
@@ -140,6 +161,21 @@ function renderAiStatusAndButtons(state, isLoggedIn) {
     </div>`;
 }
 
+function renderRewardFilter(state) {
+    if (state.type !== 'LOST') return '';
+    const checked = state.hasReward ? ' checked' : '';
+    return `<label class="adv-reward-box" for="adv-has-reward">
+        <span class="adv-reward-left">
+            <span class="adv-reward-ico">${icon('gift', 'ico-sm', '1.9')}</span>
+            <span class="adv-reward-text">
+                <strong>${esc(t('explore.rewardOnly'))}</strong>
+                <small>${esc(t('advSearch.rewardOnlyDesc'))}</small>
+            </span>
+        </span>
+        <input id="adv-has-reward" type="checkbox"${checked}>
+    </label>`;
+}
+
 export function renderAdvancedSearchView({ cats, areas, state, isLoggedIn }) {
     return `<div class="adv-page">
         <div class="adv-head">
@@ -151,7 +187,7 @@ export function renderAdvancedSearchView({ cats, areas, state, isLoggedIn }) {
             <p class="adv-lead">${esc(t('advSearch.lead'))}</p>
         </div>
         <div class="adv-layout">
-            ${renderUploadColumn(state)}
+            ${renderUploadColumn(state, isLoggedIn)}
             <section class="adv-filter-col adv-card">
                 <div class="adv-section-head">
                     <div class="adv-section-ico">${icon('sliders', 'ico-sm', '1.9')}</div>
@@ -164,17 +200,25 @@ export function renderAdvancedSearchView({ cats, areas, state, isLoggedIn }) {
                     <div class="adv-field-group">
                         <span class="adv-field-label">${esc(t('advSearch.postTypeLabel'))}</span>
                         <div class="adv-type-grid" id="adv-type-grid">${renderTypeCards(state.type)}</div>
+                        ${renderRewardFilter(state)}
                     </div>
                     <div class="adv-field-group">
                         <span class="adv-field-label">${esc(t('explore.category'))}</span>
                         <div class="adv-cat-chips" id="adv-cat-chips">${renderCategoryChips(cats, state.categoryId)}</div>
                     </div>
                     <div class="adv-field-group">
-                        <label class="adv-field-label" for="adv-area">${esc(t('advSearch.areaLabel'))}</label>
-                        <div class="adv-select-wrap">
-                            ${icon('mapPin', 'ico-sm', '1.9')}
-                            <select id="adv-area">${renderAreaOptions(areas, state.areaId)}</select>
-                            ${icon('chevronDown', 'ico-xs', '2')}
+                        <span class="adv-field-label">${esc(t('advSearch.areaLabel'))}</span>
+                        <div class="adv-area-grid">
+                            <div class="adv-select-wrap">
+                                ${icon('mapPin', 'ico-sm', '1.9')}
+                                <select id="adv-area" aria-label="${esc(t('advSearch.areaLabel'))}">${renderAreaOptions(areas, state.areaId)}</select>
+                                ${icon('chevronDown', 'ico-xs', '2')}
+                            </div>
+                            <div class="adv-select-wrap">
+                                ${icon('mapPin', 'ico-sm', '1.9')}
+                                <select id="adv-ward" aria-label="${esc(t('advSearch.wardLabel'))}"${!state.areaId || state.wardsLoading ? ' disabled' : ''}>${renderWardOptions(state)}</select>
+                                ${icon('chevronDown', 'ico-xs', '2')}
+                            </div>
                         </div>
                     </div>
                     <div class="adv-field-group">
@@ -184,7 +228,6 @@ export function renderAdvancedSearchView({ cats, areas, state, isLoggedIn }) {
                             <label class="adv-date-field"><span>${esc(t('explore.toDate'))}</span><input id="adv-date-to" type="date" value="${esc(state.to)}"></label>
                         </div>
                     </div>
-                    ${renderAiStatusAndButtons(state, isLoggedIn)}
                 </div>
             </section>
         </div>

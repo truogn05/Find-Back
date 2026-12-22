@@ -408,18 +408,14 @@ header {
 
 /* ==================== 2. EXPLORE PAGE (/posts) ==================== */
 .explore-head {
-    position: sticky;
-    top: 64px;
-    z-index: 20;
-    background: var(--bg);
-    padding: 16px 0 14px;
-    border-bottom: 1px solid var(--line);
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 18px;
+    padding: 0 0 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--line);
 }
 
 .explore-head h1 {
@@ -467,11 +463,6 @@ header {
 }
 
 .explore-sidebar {
-    position: sticky;
-    top: 154px;
-    max-height: calc(100vh - 174px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
     background: #ffffff;
     border: 1px solid #e5ece9;
     border-radius: 18px;
@@ -480,6 +471,62 @@ header {
     flex-direction: column;
     gap: 14px;
     box-shadow: 0 2px 10px rgba(15, 41, 36, 0.03);
+}
+
+@media (min-width: 901px) {
+    body.is-explore-page {
+        height: 100vh;
+        overflow: hidden;
+    }
+    body.is-explore-page footer {
+        display: none;
+    }
+    body.is-explore-page main {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        padding-top: 16px;
+        padding-bottom: 14px;
+    }
+    body.is-explore-page main > section,
+    body.is-explore-page .adm-page {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    body.is-explore-page .explore-head,
+    body.is-explore-page .adm-head {
+        flex-shrink: 0;
+        padding: 0 0 14px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid var(--line);
+    }
+    body.is-explore-page .explore-layout {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        align-items: stretch;
+    }
+    body.is-explore-page .explore-sidebar {
+        height: 100%;
+        max-height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    body.is-explore-page .explore-layout > section,
+    body.is-explore-page .explore-layout > .explore-main,
+    body.is-explore-page .explore-layout > .adm-content-col {
+        height: 100%;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-right: 4px;
+        padding-bottom: 24px;
+    }
 }
 
 .explore-sidebar-head {
@@ -6116,6 +6163,51 @@ dialog.password-modal::backdrop {
     font-size: 11px;
     color: #64748b;
 }
+.adv-reward-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 2px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    cursor: pointer;
+}
+.adv-reward-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.adv-reward-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #fef3c7;
+    color: #b45309;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.adv-reward-text strong {
+    display: block;
+    font-size: 12.5px;
+    color: #78350f;
+}
+.adv-reward-text small {
+    display: block;
+    font-size: 11.5px;
+    color: #92400e;
+}
+.adv-reward-box input {
+    width: 18px;
+    height: 18px;
+    accent-color: #b45309;
+    flex-shrink: 0;
+    cursor: pointer;
+}
 .adv-cat-chips {
     display: flex;
     flex-wrap: wrap;
@@ -6147,10 +6239,19 @@ dialog.password-modal::backdrop {
     color: #0d5c4d;
     font-weight: 700;
 }
+.adv-area-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
 .adv-select-wrap {
     position: relative;
     display: flex;
     align-items: center;
+}
+.adv-select-wrap select:disabled {
+    opacity: 0.58;
+    cursor: not-allowed;
 }
 .adv-select-wrap > svg:first-child {
     position: absolute;
@@ -6196,6 +6297,18 @@ dialog.password-modal::backdrop {
     background: #f8faf9;
     color: #0f2924;
     font-size: 13.5px;
+}
+.adv-actions-card {
+    padding: 16px 18px;
+}
+.adv-actions-card .adv-actions-block {
+    border-top: 0;
+    padding-top: 0;
+}
+.adv-actions-card .adv-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
 }
 .adv-actions-block {
     border-top: 1px solid #edf1ef;
@@ -6410,6 +6523,7 @@ dialog.password-modal::backdrop {
     color: #64748b;
 }
 .adv-pagination-bar {
+    margin-top: 20px;
     background: #ffffff;
     border: 1px solid #e5ece9;
     border-radius: 16px;
@@ -6419,6 +6533,17 @@ dialog.password-modal::backdrop {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+}
+.adv-pagination-bar.is-right-only {
+    justify-content: flex-end;
+}
+.adv-page-ellipsis {
+    min-width: 24px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #64748b;
+    user-select: none;
 }
 .adv-page-info {
     font-size: 12.5px;
@@ -6567,6 +6692,7 @@ dialog.password-modal::backdrop {
 :root[data-theme='dark'] .adv-res-summary,
 :root[data-theme='dark'] .adv-empty p,
 :root[data-theme='dark'] .adv-page-info,
+:root[data-theme='dark'] .adv-page-ellipsis,
 :root[data-theme='dark'] .fb-loading-text {
     color: var(--muted);
 }
@@ -6654,6 +6780,23 @@ dialog.password-modal::backdrop {
     background: rgba(239, 68, 68, 0.18);
     color: #f87171;
 }
+:root[data-theme='dark'] .adv-reward-box {
+    background: rgba(245, 158, 11, 0.1);
+    border-color: rgba(245, 158, 11, 0.34);
+}
+:root[data-theme='dark'] .adv-reward-ico {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .adv-reward-text strong {
+    color: #fde68a;
+}
+:root[data-theme='dark'] .adv-reward-text small {
+    color: #fcd34d;
+}
+:root[data-theme='dark'] .adv-reward-box input {
+    accent-color: #f59e0b;
+}
 :root[data-theme='dark'] .adv-ai-btn.is-ready,
 :root[data-theme='dark'] .adv-page-btn.is-active,
 :root[data-theme='dark'] .fb-loading-bar {
@@ -6691,6 +6834,7 @@ dialog.password-modal::backdrop {
 }
 @media (max-width: 640px) {
     .adv-type-grid,
+    .adv-area-grid,
     .adv-date-grid,
     .adv-results-grid {
         grid-template-columns: 1fr;

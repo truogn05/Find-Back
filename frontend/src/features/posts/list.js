@@ -3,7 +3,7 @@ import { numberedPager } from '../../components/ui.js';
 import { renderListingCard } from '../../components/listing-card.js';
 import { formatNumber, t } from '../../utils/preferences.js';
 import { catalogs, peekCatalogs } from './catalogs.js';
-import { sortCategories, skeletonCards, buildPublicApiParams, buildNonPublicApiParams, renderExploreMarkup, renderNonPublicExplore } from './list/views.js';
+import { EXPLORE_PAGE_SIZE, sortCategories, skeletonCards, buildPublicApiParams, buildNonPublicApiParams, renderExploreMarkup, renderNonPublicExplore } from './list/views.js';
 
 let exploreState = null;
 
@@ -93,8 +93,23 @@ export function mountExplore(root) {
                 totalEl.textContent = t('explore.showingPrefix', { count: countStr });
             }
             grid.innerHTML = list.length ? list.map(renderListingCard).join('') : `<div class="explore-empty">${t('explore.empty')}</div>`;
-            if (paginationEl) paginationEl.innerHTML = numberedPager({ page: currentPage, totalPages: Number(meta.totalPages || 1), attr: 'data-page' });
-            if (scrollTop) root.querySelector('.explore-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (paginationEl) {
+                paginationEl.innerHTML = numberedPager({
+                    page: currentPage,
+                    totalPages: Number(meta.totalPages || 1),
+                    total: Number(meta.total || 0),
+                    pageSize: Number(meta.limit || EXPLORE_PAGE_SIZE),
+                    attr: 'data-page',
+                });
+            }
+            if (scrollTop) {
+                const scroller = grid.closest('section');
+                if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) {
+                    scroller.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                    root.querySelector('.explore-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
         } catch (err) {
             if (err?.name !== 'AbortError') grid.innerHTML = `<div class="explore-empty">${t('explore.loadError')}</div>`;
         }

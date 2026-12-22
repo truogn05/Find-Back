@@ -73,7 +73,13 @@ export function renderExploreMarkup({ posts, meta, cats, areas, q, isSkeleton = 
           : `<div class="explore-empty">${esc(t('explore.empty'))}</div>`;
     const pagerHtml = isSkeleton
         ? ''
-        : numberedPager({ page: Number(meta?.page || 1), totalPages: Number(meta?.totalPages || 1), attr: 'data-page' });
+        : numberedPager({
+              page: Number(meta?.page || 1),
+              totalPages: Number(meta?.totalPages || 1),
+              total: Number(meta?.total ?? posts.length ?? 0),
+              pageSize: Number(meta?.limit || EXPLORE_PAGE_SIZE),
+              attr: 'data-page',
+          });
 
     return `<div class="explore-head">
         <div><h1>${esc(t('explore.title'))}</h1><p id="explore-total-wrap">${esc(t('explore.showingPrefix', { count: totalCount }))}</p></div>
@@ -106,7 +112,14 @@ export function renderNonPublicExplore({ mode, path, q, cats, areas, r, isSkelet
         : t('explore.showingShort', { count: t('explore.countPosts', { count: formatNumber(r.meta.total) }) });
     const mainHtml = isSkeleton
         ? `<div class="grid">${skeletonCards(6)}</div>`
-        : cards(r.data) + numberedPager({ page: Number(r?.meta?.page || q.get('page') || 1), totalPages: Number(r?.meta?.totalPages || 1), attr: 'data-nav-page' });
+        : cards(r.data) +
+          numberedPager({
+              page: Number(r?.meta?.page || q.get('page') || 1),
+              totalPages: Number(r?.meta?.totalPages || 1),
+              total: Number(r?.meta?.total ?? r.data?.length ?? 0),
+              pageSize: Number(r?.meta?.limit || EXPLORE_PAGE_SIZE),
+              attr: 'data-nav-page',
+          });
     const allLabel = t('common.all');
     return `<div class="explore-head"><div><h1>${esc(pageTitle)}</h1><p>${esc(subText)}</p></div></div>
         ${mode === 'admin' ? adminNav() : ''}

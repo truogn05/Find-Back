@@ -91,7 +91,13 @@ export async function mountAudit(root, ctx) {
                 : `<div class="adm-audit-empty">${esc(t('admin.emptyAuditFiltered'))}</div>`;
         }
         if (pagerEl) {
-            pagerEl.innerHTML = numberedPager({ page: meta.page || 1, totalPages: meta.totalPages || 1, attr: 'data-a-page' });
+            pagerEl.innerHTML = numberedPager({
+                page: meta.page || 1,
+                totalPages: meta.totalPages || 1,
+                total: Number(meta.total || 0),
+                pageSize: Number(meta.limit || 20),
+                attr: 'data-a-page',
+            });
         }
     }
 

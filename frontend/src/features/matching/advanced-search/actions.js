@@ -1,4 +1,4 @@
-import { api, post, user } from '../../../services/api.js';
+import { api, get, post, user } from '../../../services/api.js';
 import { toast } from '../../../components/toast.js';
 import { choose } from '../../../components/dialog.js';
 import { withLoadingOverlay } from '../../../components/loading-overlay.js';
@@ -6,6 +6,41 @@ import { shortProvince } from '../../../components/listing-card.js';
 import { embed } from '../embedder.js';
 import { t, tCategory } from '../../../utils/preferences.js';
 import { ADV_RESULTS_PER_PAGE } from './results.js';
+
+const wardsCache = new Map();
+
+export async function loadWardsForSelection({ areaId, state, signal, renderCurrent }) {
+    state.ward = '';
+    if (!areaId) {
+        state.wards = [];
+        state.wardsLoading = false;
+        return renderCurrent();
+    }
+    if (wardsCache.has(areaId)) {
+        state.wards = wardsCache.get(areaId);
+        state.wardsLoading = false;
+        return renderCurrent();
+    }
+    state.wards = [];
+    state.wardsLoading = true;
+    renderCurrent();
+    try {
+        const list = await get(`/areas/${encodeURIComponent(areaId)}/wards`);
+        const normalized = Array.isArray(list) ? list : [];
+        wardsCache.set(areaId, normalized);
+        if (!signal.aborted && state.areaId === areaId) {
+            state.wards = normalized;
+            state.wardsLoading = false;
+            renderCurrent();
+        }
+    } catch {
+        if (!signal.aborted && state.areaId === areaId) {
+            state.wards = [];
+            state.wardsLoading = false;
+            renderCurrent();
+        }
+    }
+}
 
 export function buildFiltersSummary(state, cats, areas) {
     const typeLabel =
@@ -17,17 +52,26 @@ export function buildFiltersSummary(state, cats, areas) {
     const cat = cats.find((c) => c.id === state.categoryId);
     const catLabel = cat ? tCategory(cat.name) : t('advSearch.allCategories');
     const area = areas.find((a) => a.id === state.areaId);
-    const areaLabel = area ? shortProvince(area.name) : t('common.nationwide');
+    const areaLabel = area
+        ? state.ward
+            ? `${state.ward}, ${shortProvince(area.name)}`
+            : shortProvince(area.name)
+        : t('common.nationwide');
     const parts = [typeLabel, catLabel, areaLabel];
+    if (state.type === 'LOST' && state.hasReward) parts.push(t('explore.hasReward'));
     if (state.from || state.to) parts.push(`${state.from || '…'} → ${state.to || '…'}`);
     return parts.join(' • ');
 }
 
 export function syncInputsIntoState(root, state) {
     const areaEl = root.querySelector('#adv-area');
+    const wardEl = root.querySelector('#adv-ward');
+    const rewardEl = root.querySelector('#adv-has-reward');
     const fromEl = root.querySelector('#adv-date-from');
     const toEl = root.querySelector('#adv-date-to');
     if (areaEl) state.areaId = areaEl.value;
+    if (wardEl) state.ward = wardEl.value;
+    if (rewardEl) state.hasReward = rewardEl.checked;
     if (fromEl) state.from = fromEl.value;
     if (toEl) state.to = toEl.value;
 }
@@ -39,6 +83,8 @@ function buildManualApiQuery(state, page) {
     if (state.type === 'LOST' || state.type === 'FOUND') qs.set('type', state.type);
     if (state.categoryId) qs.set('categoryId', state.categoryId);
     if (state.areaId) qs.set('areaId', state.areaId);
+    if (state.ward) qs.set('ward', state.ward);
+    if (state.type === 'LOST' && state.hasReward) qs.set('hasReward', '1');
     if (state.from) qs.set('from', state.from);
     if (state.to) qs.set('to', state.to);
     return qs.toString();
@@ -94,8 +140,11 @@ export async function executeAiSearch({ state, nav, onDone }) {
     if (!state.file) return toast(t('advSearch.uploadFirstError'));
     if (!state.useAi) return toast(t('advSearch.enableAiFirst'));
     const filters = Object.fromEntries(
-        ['categoryId', 'areaId', 'from', 'to'].filter((k) => state[k]).map((k) => [k, state[k]])
+        ['categoryId', 'areaId', 'ward', 'from', 'to']
+            .filter((k) => state[k])
+            .map((k) => [k, state[k]])
     );
+    if (state.type === 'LOST' && state.hasReward) filters.hasReward = '1';
     try {
         const rows = await withLoadingOverlay(
             {

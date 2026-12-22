@@ -40,7 +40,9 @@ export async function searchImage({ d, u, b }) {
     const type = !rawType || rawType === 'ALL' ? null : choice(rawType, ['LOST', 'FOUND']);
     const filters = new URLSearchParams(
         Object.entries(b.filters || {}).filter(
-            ([k, val]) => ['categoryId', 'areaId', 'from', 'to'].includes(k) && typeof val === 'string'
+            ([k, val]) =>
+                ['categoryId', 'areaId', 'ward', 'from', 'to', 'hasReward'].includes(k) &&
+                typeof val === 'string'
         )
     );
     const typeClause = type ? ' AND p.type=?' : '';

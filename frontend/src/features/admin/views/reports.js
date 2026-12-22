@@ -160,7 +160,13 @@ export async function mountReports(root, ctx, defaultKind = '') {
                 : `<div class="adm-empty">${esc(t('admin.emptyReportsFiltered'))}</div>`;
         }
         if (pagerEl) {
-            pagerEl.innerHTML = numberedPager({ page: meta.page || 1, totalPages: meta.totalPages || 1, attr: 'data-r-page' });
+            pagerEl.innerHTML = numberedPager({
+                page: meta.page || 1,
+                totalPages: meta.totalPages || 1,
+                total: Number(meta.total || 0),
+                pageSize: Number(meta.limit || 20),
+                attr: 'data-r-page',
+            });
         }
     }
 

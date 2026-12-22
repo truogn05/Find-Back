@@ -156,6 +156,8 @@ function filterPosts(rows, q) {
             (!q.get('status') || p.status === q.get('status')) &&
             (!q.get('categoryId') || p.category_id === q.get('categoryId')) &&
             (!q.get('areaId') || p.area_id === q.get('areaId')) &&
+            (!q.get('ward') || p.ward === q.get('ward')) &&
+            (q.get('hasReward') !== '1' || Boolean(p.has_reward)) &&
             (!q.get('from') ||
                 new Date(Date.parse(p.event_at) + 7 * 3600000).toISOString().slice(0, 10) >=
                     q.get('from')) &&

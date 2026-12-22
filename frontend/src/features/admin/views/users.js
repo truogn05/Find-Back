@@ -234,7 +234,13 @@ export async function mountUsers(root, ctx) {
                 : `<tr><td colspan="5" class="adm-table-empty">${esc(t('admin.emptyUsers'))}</td></tr>`;
         }
         if (pagerEl) {
-            pagerEl.innerHTML = numberedPager({ page: meta.page || 1, totalPages: meta.totalPages || 1, attr: 'data-u-page' });
+            pagerEl.innerHTML = numberedPager({
+                page: meta.page || 1,
+                totalPages: meta.totalPages || 1,
+                total: Number(meta.total || 0),
+                pageSize: Number(meta.limit || 20),
+                attr: 'data-u-page',
+            });
         }
     }
 
