@@ -201,7 +201,7 @@
 #turnstile-box:empty {
     display: none;
 }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
     .guest-hero {
         grid-template-columns: 1fr;
         gap: 10px;
@@ -618,7 +618,7 @@ label.auth-checkbox,
     margin-top: 14px;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 900px) {
     .auth-card-body,
     .onboarding-card {
         padding: 24px 20px;
@@ -626,6 +626,13 @@ label.auth-checkbox,
 
     .onboarding-grid-2 {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 420px) {
+    .auth-card-body,
+    .onboarding-card {
+        padding: 20px 16px;
     }
 }
 

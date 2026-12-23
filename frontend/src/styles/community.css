@@ -2021,6 +2021,28 @@ main.is-messenger {
     .fb-related-grid {
         grid-template-columns: 1fr;
     }
+    .fb-profile-head-inner {
+        padding: 14px 16px 18px;
+    }
+    .fb-profile-avatar-lg {
+        width: 72px;
+        height: 72px;
+        margin-top: -42px;
+        font-size: 24px;
+    }
+    .fb-profile-id {
+        gap: 12px;
+    }
+    .fb-profile-tabs {
+        display: flex;
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+    }
+    .fb-profile-tab {
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
     .fb-profile-list-item {
         flex-direction: column;
         align-items: stretch;
