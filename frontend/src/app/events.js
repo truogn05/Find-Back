@@ -25,6 +25,20 @@ app.addEventListener('click', (event) => {
         sidebarBtn.setAttribute('aria-expanded', String(isOpen));
         return;
     }
+    const navItem = event.target.closest('#account-sidebar .account-nav-item');
+    if (navItem) {
+        const sidebar = app.querySelector('#account-sidebar');
+        if (sidebar?.classList.contains('is-mobile-open')) {
+            sidebar.classList.remove('is-mobile-open');
+            const btn = app.querySelector('[data-toggle-sidebar="#account-sidebar"]');
+            btn?.setAttribute('aria-expanded', 'false');
+        }
+        if (navItem.hasAttribute('data-settings-tab')) {
+            const labelEl = app.querySelector('.account-sidebar-toggle-text small');
+            const text = navItem.querySelector('span')?.textContent?.trim();
+            if (labelEl && text) labelEl.textContent = text;
+        }
+    }
     const toggle = event.target.closest('[data-toggle-pw]');
     if (toggle) {
         const input = document.getElementById(toggle.dataset.togglePw);
