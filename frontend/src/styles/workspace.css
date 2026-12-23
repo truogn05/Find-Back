@@ -4959,6 +4959,13 @@ dialog.password-modal::backdrop {
     color: #cbd5e1;
 }
 
+@media (max-width: 1180px) {
+    .pf-grid {
+        grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+        gap: 18px;
+    }
+}
+
 @media (max-width: 1024px) {
     .pf-grid {
         grid-template-columns: 1fr;
@@ -4968,6 +4975,21 @@ dialog.password-modal::backdrop {
 @media (max-width: 640px) {
     .pf-row-2,
     .pf-type-grid {
+        grid-template-columns: 1fr;
+    }
+    .pf-existing-grid,
+    .pf-preview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pf-card {
+        padding: 16px;
+    }
+}
+
+@media (max-width: 380px) {
+    .pf-existing-grid,
+    .pf-preview-grid,
+    .pf-btn-row-2 {
         grid-template-columns: 1fr;
     }
 }
