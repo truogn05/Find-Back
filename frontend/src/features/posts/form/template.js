@@ -149,7 +149,6 @@ function renderImagesCard(p) {
         </label>
         <div class="pf-preview-grid" id="pf-image-previews" hidden></div>
         <div class="pf-ai-box">
-            <label class="pf-check-row"><input type="checkbox" name="useAI" checked><span>${esc(t('postForm.useAiLabel'))}</span></label>
             <p class="pf-photo-hint" id="pf-photo-hint"></p>
             <p class="pf-ai-progress" id="ai-progress"></p>
         </div>

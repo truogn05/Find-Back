@@ -15,13 +15,9 @@ function validateFiles(files) {
     }
 }
 
-async function extractFeatures(files, useAI) {
+async function extractFeatures(files) {
     const features = [];
     for (const [i, file] of files.entries()) {
-        if (!useAI) {
-            features.push({ embedding: null });
-            continue;
-        }
         $('#ai-progress').textContent = t('matching.processingImage', {
             current: i + 1,
             total: files.length,
@@ -72,7 +68,7 @@ export async function handlePostOrImageSearch(f, a, b) {
         throw Error(t('postFormMsg.requireValidWard'));
     }
 
-    const features = await extractFeatures(files, Boolean(b.useAI));
+    const features = await extractFeatures(files);
     const form = new FormData();
     const pid = f.dataset.id;
     form.append(
@@ -106,7 +102,7 @@ export async function handlePostOrImageSearch(f, a, b) {
     }
     toast(
         t(
-            features.some((x) => !x.embedding) && b.useAI
+            features.some((x) => !x.embedding)
                 ? 'postFormMsg.publishedPartialAi'
                 : 'postFormMsg.publishedSuccess'
         )

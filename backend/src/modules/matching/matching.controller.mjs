@@ -6,6 +6,8 @@ import { selectPost, getPost } from '../posts/posts.repository.mjs';
 import { owner, active, postViews, filterPosts } from '../posts/posts.service.mjs';
 import { vectors, matches } from './matching.service.mjs';
 
+const MIN_IMAGE_SEARCH_SCORE = 0.75;
+
 export async function updateEmbedding({ d, u, b, p }) {
     const x = await getPost(d, p.pid);
     owner(x, u);
@@ -58,11 +60,11 @@ export async function searchImage({ d, u, b }) {
     const scored = [];
     for (const x of rows) {
         const vv = await vectors(d, x.id);
-        if (vv.length)
-            scored.push({
-                score: Math.max(...vv.map((y) => similarity(v, y))),
-                row: x,
-            });
+        if (!vv.length) continue;
+        const best = Math.max(...vv.map((y) => similarity(v, y)));
+        if (best > MIN_IMAGE_SEARCH_SCORE) {
+            scored.push({ score: best, row: x });
+        }
     }
     const top = scored.sort((a, b) => b.score - a.score).slice(0, 48);
     const views = await postViews(
