@@ -117,6 +117,13 @@ function bindHeaderEvents() {
         if (!ev.target.closest('#header-bell-wrap') && bellDrop) bellDrop.hidden = true;
         if (!ev.target.closest('#header-user-wrap') && userDrop) userDrop.hidden = true;
     });
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        const bellDrop = $('#header-bell-dropdown');
+        const userDrop = $('#header-user-dropdown');
+        if (bellDrop) bellDrop.hidden = true;
+        if (userDrop) userDrop.hidden = true;
+    });
 }
 
 export function header(overrideUser = null, { forceBell = false } = {}) {
@@ -135,7 +142,7 @@ export function header(overrideUser = null, { forceBell = false } = {}) {
             if (ud) ud.hidden = true;
             return hydrateAdminOpenBadge(forceBell);
         }
-        host.querySelectorAll('.navlinks a[data-nav]').forEach((a) => {
+        host.querySelectorAll('.navlinks a[data-nav], #public-mobile-nav a[data-nav]').forEach((a) => {
             const href = a.getAttribute('href');
             const isExploreGroup =
                 href === '/posts' &&

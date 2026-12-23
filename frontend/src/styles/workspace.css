@@ -110,6 +110,21 @@ header {
     font-weight: 700;
 }
 
+.public-mobile-subnav {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-top: 1px solid #e5ece9;
+    background: #ffffff;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.public-mobile-subnav::-webkit-scrollbar {
+    display: none;
+}
+
 /* ==================== BELL DROPDOWN & USER MENU ==================== */
 .nav-bell-wrap,
 .nav-user-wrap {
@@ -2693,7 +2708,38 @@ body.is-map-page main > section {
 }
 
 /* ==================== RESPONSIVE ==================== */
+@media (max-width: 1240px) {
+    header .shell.nav {
+        gap: 12px;
+    }
+    .header-left {
+        gap: 12px;
+    }
+    .nav-pill {
+        padding: 7px 10px;
+        font-size: 13px;
+        gap: 5px;
+    }
+}
+
+@media (max-width: 1180px) {
+    .nav-user-meta {
+        display: none;
+    }
+}
+
 @media (max-width: 1023px) {
+    header .shell.nav {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        min-height: 58px;
+    }
+    .header-left .navlinks {
+        display: none;
+    }
+    .public-mobile-subnav {
+        display: flex;
+    }
     .map-panel {
         width: 100%;
         border-right: 0;
@@ -2770,8 +2816,31 @@ body.is-map-page main > section {
     .publish-grid-2 {
         grid-template-columns: 1fr;
     }
-    .nav-bell-dropdown {
-        width: 280px;
+    .nav-bell-dropdown,
+    .nav-user-dropdown {
+        position: fixed;
+        top: 62px;
+        right: 12px;
+        left: auto;
+        width: min(320px, calc(100vw - 24px));
+        max-height: calc(100dvh - 80px);
+        overflow-y: auto;
+    }
+}
+
+@media (max-width: 420px) {
+    .cta-orange {
+        padding: 0 11px;
+        height: 36px;
+        font-size: 12.5px;
+        gap: 5px;
+    }
+    .nav-bell-btn {
+        width: 36px;
+        height: 36px;
+    }
+    .nav-user-btn {
+        padding: 4px 6px 4px 4px;
     }
 }
 
@@ -2966,6 +3035,7 @@ dialog.delete-warning-dialog::backdrop {
 :root[data-theme='dark'] .nav-user-btn,
 :root[data-theme='dark'] .nav-bell-dropdown,
 :root[data-theme='dark'] .nav-user-dropdown,
+:root[data-theme='dark'] .public-mobile-subnav,
 :root[data-theme='dark'] .account-sidebar,
 :root[data-theme='dark'] .account-panel,
 :root[data-theme='dark'] .explore-sidebar,

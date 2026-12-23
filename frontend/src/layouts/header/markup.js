@@ -116,8 +116,9 @@ export function renderPublicHeaderMarkup(u) {
     const authLinks = u
         ? `${navPill('/messenger', 'messageSquare', t('header.messages'))}${navPill('/me/posts', 'fileText', t('header.myPosts'))}${navPill('/profile', 'user', t('header.menuProfile'))}`
         : '';
+    const navItems = `${navPill('/posts', 'compass', t('header.explore'))}${navPill('/map', 'mapPin', t('header.map'))}${authLinks}`;
     const rightEnd = u
-        ? `${bellDropdownMarkup(u)}<a href="/new" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span>${esc(t('header.postItem'))}</span></a>${userDropdownMarkup(u)}`
+        ? `${bellDropdownMarkup(u)}<a href="/new" data-nav class="cta-orange">${icon('plus', 'ico-sm', '2.2')}<span class="cta-orange-label">${esc(t('header.postItem'))}</span></a>${userDropdownMarkup(u)}`
         : link('/login', t('header.login'), 'nav-login-link');
-    return `<div class="shell nav"><div class="header-left"><a href="/" data-nav class="brand"><span class="logo" aria-hidden="true"><img src="/logo.svg" alt="" class="brand-logo-img"></span>FindBack</a><nav class="navlinks">${navPill('/posts', 'compass', t('header.explore'))}${navPill('/map', 'mapPin', t('header.map'))}${authLinks}</nav></div><div class="navend">${rightEnd}</div></div>`;
+    return `<div class="shell nav"><div class="header-left"><a href="/" data-nav class="brand"><span class="logo" aria-hidden="true"><img src="/logo.svg" alt="" class="brand-logo-img"></span>FindBack</a><nav class="navlinks">${navItems}</nav></div><div class="navend">${rightEnd}</div></div><nav class="public-mobile-subnav" id="public-mobile-nav" aria-label="Primary navigation">${navItems}</nav>`;
 }
