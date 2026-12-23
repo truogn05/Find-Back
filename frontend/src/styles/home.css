@@ -1076,10 +1076,23 @@ main.is-home {
 }
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
+@media (max-width: 1200px) {
+    .home-hero-grid {
+        grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+        gap: 24px;
+    }
+    .home-listings-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 1024px) {
     .home-hero-grid {
         grid-template-columns: 1fr;
     }
+}
+
+@media (max-width: 899px) {
     .home-listings-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1091,6 +1104,15 @@ main.is-home {
     .home-category-bar {
         padding-left: 16px;
         padding-right: 16px;
+    }
+    .home-search-tabs {
+        overflow-x: auto;
+        white-space: nowrap;
+        gap: 16px;
+    }
+    .home-listings-head {
+        flex-wrap: wrap;
+        gap: 10px;
     }
 }
 
@@ -1115,9 +1137,6 @@ main.is-home {
     .home-steps-grid {
         grid-template-columns: 1fr;
     }
-    .home-listings-grid {
-        grid-template-columns: 1fr;
-    }
     .home-scanner-stack {
         width: 96px;
     }
@@ -1126,9 +1145,30 @@ main.is-home {
     }
 }
 
+@media (max-width: 559px) {
+    .home-listings-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (max-width: 480px) {
     main.is-home {
         padding: 0 0 40px;
+    }
+    .home-map-stage {
+        height: 230px;
+    }
+    .home-map-pins {
+        width: 138px;
+        gap: 6px;
+    }
+    .home-scanner-stack {
+        width: 84px;
+    }
+    .home-cta-row > a,
+    .home-cta-row > button {
+        width: 100%;
+        justify-content: center;
     }
 }
 
