@@ -145,6 +145,10 @@ export async function mapPage(root, ctx) {
         refreshView(shouldFitBounds);
     };
     const runFetch = (fit = false) => fetchPosts(fit).catch((e) => toast(e.message));
+    const onWindowResize = () => {
+        clearTimeout(state.resizeTimer);
+        state.resizeTimer = setTimeout(() => !state.disposed && state.map?.invalidateSize(), 180);
+    };
 
     try {
         const [L, viewport] = await Promise.all([library(), resolveInitialViewport(user, get, isDisposed)]);
@@ -156,6 +160,7 @@ export async function mapPage(root, ctx) {
         if (isPanelCoveringLeft()) state.map.panBy([-220, 0], { animate: false });
         requestAnimationFrame(() => !state.disposed && state.map?.invalidateSize());
         state.resizeTimer = setTimeout(() => !state.disposed && state.map?.invalidateSize(), 250);
+        window.addEventListener('resize', onWindowResize);
         bindMapEvents({ root, els, state, ctx, viewport, isDisposed, isPanelCoveringLeft, loadWards, matchAddress, runFetch, refreshView, selectPost, closePreview, toggleMobileView, renderCurrentList });
         const applied = !focusPostId ? await applyDefaultUserLocation({ user, get, areas, areaSelect: els.areaSelect, wardSelect: els.wardSelect, loadWards, matchAddress, isDisposed }) : false;
         if (state.disposed) return () => {};
@@ -168,6 +173,7 @@ export async function mapPage(root, ctx) {
     }
     return () => {
         state.disposed = true;
+        window.removeEventListener('resize', onWindowResize);
         document.body.classList.remove('is-map-page');
         clearTimeout(state.resizeTimer);
         clearTimeout(state.keywordTimer);

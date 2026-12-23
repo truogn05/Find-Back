@@ -1761,6 +1761,9 @@ dialog.avatar-picker-dialog::backdrop {
 /* ==================== MAP SPLIT-SCREEN WORKSPACE (/map) ==================== */
 body.is-map-page {
     height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
 }
 
@@ -1775,7 +1778,7 @@ body.is-map-page main {
     margin: 0;
     padding: 0;
     min-height: 0;
-    height: calc(100vh - 65px);
+    height: auto;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1789,6 +1792,7 @@ body.is-map-page main > section {
 }
 
 .map-workspace {
+    --map-panel-w: 440px;
     flex: 1;
     display: flex;
     position: relative;
@@ -1801,7 +1805,7 @@ body.is-map-page main > section {
     top: 0;
     bottom: 0;
     left: 0;
-    width: 440px;
+    width: var(--map-panel-w);
     max-width: 100%;
     background: #ffffff;
     border-right: 1px solid #dfe5e1;
@@ -2326,7 +2330,7 @@ body.is-map-page main > section {
 .map-hud-tl {
     position: absolute;
     top: 16px;
-    left: 456px;
+    left: calc(var(--map-panel-w) + 16px);
     z-index: 500;
     display: flex;
     flex-wrap: wrap;
@@ -2429,11 +2433,11 @@ body.is-map-page main > section {
 .map-active-preview {
     position: absolute;
     bottom: 20px;
-    left: calc(50% + 220px);
+    left: calc(50% + var(--map-panel-w) / 2);
     transform: translateX(-50%);
     z-index: 500;
     width: calc(100% - 32px);
-    max-width: min(540px, calc(100% - 472px));
+    max-width: min(540px, calc(100% - var(--map-panel-w) - 32px));
     border-radius: 18px;
     padding: 14px;
     transition:
@@ -2708,6 +2712,12 @@ body.is-map-page main > section {
 }
 
 /* ==================== RESPONSIVE ==================== */
+@media (max-width: 1279px) {
+    .map-workspace {
+        --map-panel-w: 360px;
+    }
+}
+
 @media (max-width: 1240px) {
     header .shell.nav {
         gap: 12px;
@@ -2758,6 +2768,7 @@ body.is-map-page main > section {
     }
     .map-active-preview {
         left: 50%;
+        bottom: 72px;
         max-width: calc(100% - 32px);
     }
     .map-hud-icon-btn--collapse {
@@ -2848,6 +2859,26 @@ body.is-map-page main > section {
     .explore-sort select {
         flex: 1 1 auto;
         min-width: 0;
+    }
+    .map-hud-tl {
+        top: 10px;
+        left: 10px;
+        right: 62px;
+        gap: 6px;
+    }
+    .map-hud-tr {
+        top: 10px;
+        right: 10px;
+    }
+    .map-stat-pill {
+        padding: 6px 10px;
+        gap: 8px;
+        font-size: 11.5px;
+    }
+    .map-hud-pill-btn {
+        height: 34px;
+        padding: 0 10px;
+        font-size: 11.5px;
     }
 }
 
