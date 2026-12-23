@@ -33,7 +33,6 @@ function defaultState() {
         file: null,
         fileName: '',
         previewUrl: '',
-        useAi: true,
         mode: 'manual',
         items: [],
         allAiItems: [],
@@ -217,11 +216,6 @@ export function mountAdvancedSearch(root, { nav }) {
             if (ev.target.id === 'adv-has-reward') state.hasReward = ev.target.checked;
             if (ev.target.id === 'adv-date-from') state.from = ev.target.value;
             if (ev.target.id === 'adv-date-to') state.to = ev.target.value;
-            if (ev.target.id === 'adv-ai-feature') {
-                syncInputsIntoState(root, state);
-                state.useAi = ev.target.checked;
-                renderCurrent();
-            }
         },
         { signal }
     );

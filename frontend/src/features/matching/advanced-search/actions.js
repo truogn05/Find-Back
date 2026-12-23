@@ -138,7 +138,6 @@ export async function executeAiSearch({ state, nav, onDone }) {
         return;
     }
     if (!state.file) return toast(t('advSearch.uploadFirstError'));
-    if (!state.useAi) return toast(t('advSearch.enableAiFirst'));
     const filters = Object.fromEntries(
         ['categoryId', 'areaId', 'ward', 'from', 'to']
             .filter((k) => state[k])

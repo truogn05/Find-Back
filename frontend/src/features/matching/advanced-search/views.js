@@ -88,7 +88,6 @@ function renderUploadColumn(state, isLoggedIn) {
     const fileLabel = esc(state.fileName || '');
     const dropEmptyCls = hasFile ? ' is-hidden' : '';
     const dropPreviewCls = hasFile ? '' : ' is-hidden';
-    const aiChecked = state.useAi ? ' checked' : '';
     const previewSrc = hasFile ? `src="${esc(state.previewUrl)}"` : '';
 
     return `<aside class="adv-upload-col">
@@ -112,13 +111,6 @@ function renderUploadColumn(state, isLoggedIn) {
                     </div>
                 </div>
             </div>
-            <label class="adv-ai-toggle">
-                <input id="adv-ai-feature" type="checkbox"${aiChecked}>
-                <span>
-                    <strong>${esc(t('advSearch.extractTitle'))}</strong>
-                    <small>${esc(t('advSearch.extractDesc'))}</small>
-                </span>
-            </label>
         </div>
         <div class="adv-card adv-actions-card">
             ${renderAiStatusAndButtons(state, isLoggedIn)}
@@ -131,7 +123,7 @@ function renderUploadColumn(state, isLoggedIn) {
 }
 
 function renderAiStatusAndButtons(state, isLoggedIn) {
-    const canRunAi = isLoggedIn && Boolean(state.file) && Boolean(state.useAi);
+    const canRunAi = isLoggedIn && Boolean(state.file);
     const disableAttr = isLoggedIn && !canRunAi ? ' disabled' : '';
     const aiBtnCls = canRunAi
         ? 'adv-ai-btn is-ready'
@@ -147,9 +139,7 @@ function renderAiStatusAndButtons(state, isLoggedIn) {
         ? t('advSearch.aiHintGuest')
         : !state.file
           ? t('advSearch.aiHintNeedImage')
-          : !state.useAi
-            ? t('advSearch.aiHintDisabled')
-            : t('advSearch.aiHintReady');
+          : t('advSearch.aiHintReady');
 
     return `<div class="adv-actions-block">
         ${warnBanner}
