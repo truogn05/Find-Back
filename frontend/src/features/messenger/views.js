@@ -53,6 +53,7 @@ export function renderThreadHeadMarkup(c, showRightContext, esc) {
     const onlineCls = c.online ? ' is-online' : '';
     return `
         <div class="fb-msg-peer">
+            <button type="button" id="msg-mobile-back" class="fb-icon-btn fb-msg-back-btn" aria-label="${esc(t('common.back'))}">${icon('arrowLeft', 'ico-sm', '2')}</button>
             <a href="/users/${esc(c.peer?.id || '')}" data-nav class="fb-msg-peer-link">
                 <div class="fb-avatar-box fb-msg-head-avatar">${avatarHtml(c.peer, esc)}<span class="fb-online-dot${onlineCls}"></span></div>
                 <div class="fb-msg-min0">

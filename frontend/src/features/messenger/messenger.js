@@ -31,6 +31,7 @@ export async function messenger(root, ctx, cid) {
     const controller = new AbortController();
     root.innerHTML = renderMessengerShell();
     const $ = (s) => root.querySelector(s);
+    $('.fb-msg-shell')?.classList.toggle('has-active-thread', Boolean(state.active));
     const safe = (fn) => async (...a) => {
         try { await fn(...a); } catch (e) { toast(e.message); }
     };
@@ -179,6 +180,7 @@ export async function messenger(root, ctx, cid) {
             if (state.disposed) return;
             if (!state.active) {
                 state.activeConv = null;
+                $('.fb-msg-shell')?.classList.remove('has-active-thread');
                 $('#thread-head').innerHTML = `<div><strong class="fb-msg-empty-title">${esc(t('messenger.emptyHeaderTitle'))}</strong><div class="fb-msg-empty-sub">${esc(t('messenger.emptyHeaderSub'))}</div></div>`;
                 $('#thread-head').dataset.sig = '';
                 $('#pending-banner').hidden = true;
@@ -189,6 +191,7 @@ export async function messenger(root, ctx, cid) {
             }
             if (targetActive !== state.active || !c || !rows) return;
             state.activeConv = c;
+            $('.fb-msg-shell')?.classList.add('has-active-thread');
             const prefillKey = 'fb_prefill_chat:' + state.active;
             const prefillVal = sessionStorage.getItem(prefillKey);
             if (prefillVal && $('#msg-body-input')) { $('#msg-body-input').value = prefillVal; sessionStorage.removeItem(prefillKey); }

@@ -10,6 +10,7 @@ export function bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreM
             const nextCid = convLink.dataset.openConv;
             if (!nextCid || nextCid === state.active) return;
             state.active = nextCid;
+            root.querySelector('.fb-msg-shell')?.classList.add('has-active-thread');
             history.pushState({}, '', '/messenger/' + nextCid);
             root.querySelectorAll('.fb-msg-item').forEach((item) => item.classList.toggle('is-active', item.dataset.openConv === nextCid));
             state.replyId = null;
@@ -57,6 +58,16 @@ export function bindMessengerClicks({ root, $, state, ctx, esc, safe, closeMoreM
             $('#thread-search-input').value = '';
             $('#thread-search-bar').hidden = true;
             return applySearch();
+        }
+        if (e.target.closest('#msg-mobile-back')) {
+            state.active = '';
+            state.activeConv = null;
+            root.querySelector('.fb-msg-shell')?.classList.remove('has-active-thread');
+            const rc = $('#right-context');
+            if (rc) { rc.hidden = true; rc.classList.remove('is-open-mobile'); }
+            history.pushState({}, '', '/messenger');
+            root.querySelectorAll('.fb-msg-item').forEach((item) => item.classList.remove('is-active'));
+            return;
         }
         if (e.target.closest('#toggle-right-panel')) {
             state.showRightContext = !state.showRightContext;
