@@ -46,8 +46,6 @@ export function mountExplore(root) {
     const grid = root.querySelector('#explore-grid');
     const totalEl = root.querySelector('#explore-total-wrap');
     const paginationEl = root.querySelector('#explore-pagination');
-    const sidebarEl = root.querySelector('#explore-sidebar');
-    const filterToggleBtn = root.querySelector('#explore-filter-toggle');
     const filterBadgeEl = root.querySelector('#explore-filter-badge');
     if (!grid) return () => {};
 
@@ -132,11 +130,6 @@ export function mountExplore(root) {
         if (ev.target.matches('input[name="explore-type"], .explore-cat, #explore-area, #explore-reward, #explore-sort')) loadPage(1);
     }, { signal });
     root.addEventListener('click', (ev) => {
-        if (ev.target.closest('#explore-filter-toggle') && sidebarEl && filterToggleBtn) {
-            const isOpen = sidebarEl.classList.toggle('is-mobile-open');
-            filterToggleBtn.setAttribute('aria-expanded', String(isOpen));
-            return;
-        }
         if (ev.target.closest('#explore-reset')) {
             if (qInput) qInput.value = '';
             const allRadio = root.querySelector('input[name="explore-type"][value=""]');

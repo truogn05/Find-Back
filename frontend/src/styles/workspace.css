@@ -2794,17 +2794,15 @@ body.is-map-page main > section {
         display: inline-flex;
     }
     .explore-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
     .explore-sidebar {
         position: static;
         max-height: none;
         overflow-y: visible;
-    }
-    #explore-sidebar {
         display: none;
     }
-    #explore-sidebar.is-mobile-open {
+    .explore-sidebar.is-mobile-open {
         display: flex;
     }
     .map-results-grid {

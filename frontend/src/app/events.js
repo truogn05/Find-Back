@@ -17,6 +17,14 @@ import { handlePostOrImageSearch } from './handlers/post-forms.js';
 import { dispatchDataAction } from './handlers/claim-actions.js';
 
 app.addEventListener('click', (event) => {
+    const sidebarBtn = event.target.closest('[data-toggle-sidebar]');
+    if (sidebarBtn) {
+        const target = app.querySelector(sidebarBtn.dataset.toggleSidebar);
+        if (!target) return;
+        const isOpen = target.classList.toggle('is-mobile-open');
+        sidebarBtn.setAttribute('aria-expanded', String(isOpen));
+        return;
+    }
     const toggle = event.target.closest('[data-toggle-pw]');
     if (toggle) {
         const input = document.getElementById(toggle.dataset.togglePw);

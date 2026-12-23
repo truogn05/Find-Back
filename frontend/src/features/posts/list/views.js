@@ -67,6 +67,9 @@ function countActiveExploreFilters(q) {
     count += catCount;
     if (q.get('areaId')) count++;
     if (q.get('hasReward') === '1') count++;
+    if (q.get('status')) count++;
+    if (q.get('from')) count++;
+    if (q.get('to')) count++;
     return count;
 }
 
@@ -97,7 +100,7 @@ export function renderExploreMarkup({ posts, meta, cats, areas, q, isSkeleton = 
     return `<div class="explore-head">
         <div><h1>${esc(t('explore.title'))}</h1><p id="explore-total-wrap">${esc(t('explore.showingPrefix', { count: totalCount }))}</p></div>
         <div class="explore-head-actions">
-            <button type="button" id="explore-filter-toggle" class="explore-filter-toggle" aria-expanded="false" aria-controls="explore-sidebar">${icon('filter', 'ico-sm')}<span>${esc(t('explore.filterTitle'))}</span><span class="explore-filter-badge" id="explore-filter-badge"${activeCount ? '' : ' hidden'}>${activeCount}</span></button>
+            <button type="button" id="explore-filter-toggle" class="explore-filter-toggle" data-toggle-sidebar="#explore-sidebar" aria-expanded="false" aria-controls="explore-sidebar">${icon('filter', 'ico-sm')}<span>${esc(t('explore.filterTitle'))}</span><span class="explore-filter-badge" id="explore-filter-badge"${activeCount ? '' : ' hidden'}>${activeCount}</span></button>
             <div class="explore-sort"><span>${esc(t('explore.sortLabel'))}</span><select id="explore-sort" aria-label="${esc(t('explore.sortAria'))}"><option value="newest"${initSort === 'newest' ? ' selected' : ''}>${esc(t('explore.sortNewest'))}</option><option value="oldest"${initSort === 'oldest' ? ' selected' : ''}>${esc(t('explore.sortOldest'))}</option><option value="reward"${initSort === 'reward' ? ' selected' : ''}>${esc(t('explore.sortReward'))}</option></select></div>
             <a href="/posts/search" data-nav class="explore-adv-btn">${icon('sparkles', 'ico-sm', '1.9')}<span>${esc(t('explore.advancedSearchBtn'))}</span></a>
         </div>
@@ -135,10 +138,11 @@ export function renderNonPublicExplore({ mode, path, q, cats, areas, r, isSkelet
               attr: 'data-nav-page',
           });
     const allLabel = t('common.all');
-    return `<div class="explore-head"><div><h1>${esc(pageTitle)}</h1><p>${esc(subText)}</p></div></div>
+    const activeCount = countActiveExploreFilters(q);
+    return `<div class="explore-head"><div><h1>${esc(pageTitle)}</h1><p>${esc(subText)}</p></div><div class="explore-head-actions"><button type="button" class="explore-filter-toggle" data-toggle-sidebar="#explore-sidebar-nonpublic" aria-expanded="false" aria-controls="explore-sidebar-nonpublic">${icon('filter', 'ico-sm')}<span>${esc(t('explore.filterTitle'))}</span><span class="explore-filter-badge"${activeCount ? '' : ' hidden'}>${activeCount}</span></button></div></div>
         ${mode === 'admin' ? adminNav() : ''}
         <div class="explore-layout">
-            <aside class="explore-sidebar">
+            <aside class="explore-sidebar" id="explore-sidebar-nonpublic">
                 <form class="explore-filter-form" data-form="filter">
                     <div class="explore-sidebar-head"><h2 class="explore-sidebar-title">${icon('filter', 'ico-sm')}<span>${esc(t('explore.filterPostsTitle'))}</span></h2><a href="${esc(path)}" data-nav class="explore-reset-btn">${esc(t('explore.reset'))}</a></div>
                     <div class="explore-filter-group explore-filter-group--first"><span class="explore-filter-label">${esc(t('explore.keyword'))}</span><div class="explore-search-input-wrap">${icon('search', 'ico-sm')}<input name="q" value="${esc(q.get('q'))}" placeholder="${esc(t('explore.keywordPostsPh'))}"></div></div>
